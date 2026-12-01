@@ -151,17 +151,82 @@ export function useRun(id: string | null) {
   React.useEffect(() => {
     dispatch({ type: "reset" })
     if (!id) return
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?session=${id}`)
-    ws.onmessage = (m) => {
-      const e = JSON.parse(m.data) as ServerEvent
-      if (e.type === "hello") return dispatch({ type: "hello", session: e.session, events: e.events })
-      dispatch({ type: "event", e })
-      if (e.type === "question") notify("clearspec needs your answer", e.questions?.[0]?.question ?? "")
-      if (e.type === "approval") notify("clearspec needs your approval", e.title)
-      if (e.type === "error") notify("clearspec stopped", String(e.message).split("\n")[0])
+    // A run outlives one socket: idle timeouts, Wi-Fi changes and a sleeping laptop all kill it, often without a
+    // close event. So: ping every 20 s, treat a connection that answered nothing for a full interval as dead,
+    // and reconnect with backoff. Every connect starts with a "hello" that replays the run, so nothing is missed.
+    let ws: WebSocket | null = null
+    let beat: ReturnType<typeof setInterval> | undefined
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let attempt = 0
+    let finished = false
+    let disposed = false
+    let lastReply = 0
+
+    const lost = (sock: WebSocket) => {
+      if (ws !== sock) return
+      clearInterval(beat)
+      sock.onclose = sock.onmessage = null
+      try { sock.close() } catch { /* already gone */ }
+      ws = null
+      dispatch({ type: "closed" })
+      if (disposed || finished) return
+      retry = setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(attempt++, 4)))
     }
-    ws.onclose = () => dispatch({ type: "closed" })
-    return () => ws.close()
+
+    const connect = () => {
+      if (disposed) return
+      const sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?session=${id}`)
+      ws = sock
+      let awaiting = false // a ping is out and nothing has come back
+      sock.onopen = () => {
+        attempt = 0
+        beat = setInterval(() => {
+          if (sock.readyState !== WebSocket.OPEN) return
+          if (awaiting) return lost(sock)
+          awaiting = true
+          sock.send("ping")
+        }, 20_000)
+      }
+      sock.onmessage = (m) => {
+        awaiting = false
+        lastReply = Date.now()
+        if (m.data === "pong") return
+        const e = JSON.parse(m.data) as ServerEvent
+        if (e.type === "hello") {
+          finished = ["done", "stopped", "error"].includes(e.session.state)
+          return dispatch({ type: "hello", session: e.session, events: e.events })
+        }
+        if (e.type === "status") finished = ["done", "stopped", "error"].includes(e.state)
+        dispatch({ type: "event", e })
+        if (e.type === "question") notify("clearspec needs your answer", e.questions?.[0]?.question ?? "")
+        if (e.type === "approval") notify("clearspec needs your approval", e.title)
+        if (e.type === "error") notify("clearspec stopped", String(e.message).split("\n")[0])
+      }
+      sock.onclose = () => lost(sock)
+    }
+
+    // Back on the tab or the network: reconnect now, or probe a socket that may have died while asleep.
+    const wake = () => {
+      if (disposed || finished || document.hidden) return
+      if (!ws) { clearTimeout(retry); return connect() }
+      const sock = ws
+      if (sock.readyState !== WebSocket.OPEN) return
+      const asked = Date.now()
+      sock.send("ping")
+      setTimeout(() => { if (ws === sock && lastReply < asked) lost(sock) }, 5_000)
+    }
+    window.addEventListener("online", wake)
+    document.addEventListener("visibilitychange", wake)
+
+    connect()
+    return () => {
+      disposed = true
+      clearInterval(beat)
+      clearTimeout(retry)
+      window.removeEventListener("online", wake)
+      document.removeEventListener("visibilitychange", wake)
+      if (ws) { ws.onclose = ws.onmessage = null; ws.close() }
+    }
   }, [id])
 
   const setPhase = React.useCallback((phase: number) => dispatch({ type: "phase", phase }), [])

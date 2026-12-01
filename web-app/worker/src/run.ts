@@ -32,6 +32,10 @@ export class Run extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (i INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, eid TEXT, json TEXT)`)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, data BLOB, mtime REAL)`)
+    // Browsers can't send WebSocket protocol pings, so they send the text "ping" every 20 s and treat silence as a
+    // dead connection. The runtime answers without waking this object. (The runner uses protocol pings, which the
+    // runtime answers on its own.)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"))
   }
 
   private get(k: string): any {
@@ -67,12 +71,15 @@ export class Run extends DurableObject<Env> {
   /** answer / message / stop / model from the browser, forwarded to the runner. */
   command(uid: string, cmd: string, body: unknown): { ok: boolean; error?: string } {
     if (!this.owns(uid)) return { ok: false, error: "not found" }
-    const runner = this.ctx.getWebSockets("runner")[0]
-    if (!runner) {
+    // Newest first: after a reconnect the replaced socket can linger, closing, until its dead peer times out.
+    let delivered = false
+    for (const runner of this.ctx.getWebSockets("runner").reverse()) {
+      try { runner.send(JSON.stringify({ t: "cmd", cmd, body })); delivered = true; break } catch { /* closing; try the next */ }
+    }
+    if (!delivered) {
       if (cmd === "stop") { this.markEnded("stopped", "Stopped"); return { ok: true } }
       return { ok: false, error: "The runner isn't connected right now. If this run uses your computer, check that `clearspec connect` is still running." }
     }
-    runner.send(JSON.stringify({ t: "cmd", cmd, body }))
     return { ok: true }
   }
 

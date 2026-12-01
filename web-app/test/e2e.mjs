@@ -62,6 +62,15 @@ try {
   });
   assert.ok(run.id);
 
+  // 4b. Keepalive: the run answers a browser's text "ping" with "pong" (the UI treats silence as a dead connection).
+  await new Promise((resolve, reject) => {
+    const w = new WebSocket(`${server.replace(/^http/, "ws")}/ws?session=${run.id}`, { headers: { cookie } });
+    const timer = setTimeout(() => reject(new Error("the run never answered a ping")), 5000);
+    w.on("open", () => w.send("ping"));
+    w.on("message", (raw) => { if (raw.toString() === "pong") { clearTimeout(timer); w.close(); resolve(); } });
+    w.on("error", reject);
+  });
+
   // 5. Watch it like the browser does; answer the question, confirm, wait for the spec.
   const events = [];
   let answered = false, confirmed = false;

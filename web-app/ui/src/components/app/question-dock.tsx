@@ -19,8 +19,23 @@ type ApprovalItem = Extract<Item, { kind: "approval" }>
  * The agent's question batch, one question at a time, in place of the message box.
  * Number keys pick options (Questionnaire shortcuts); Enter moves on; the last step sends every answer.
  */
+/**
+ * After sending an answer the buttons lock until the run reports it back. If that never happens (the connection died
+ * just as the answer went out), unlock after 15 s so the developer can send it again instead of waiting forever.
+ */
+function useUnlock(locked: boolean, unlock: () => void) {
+  const latest = React.useRef(unlock)
+  latest.current = unlock
+  React.useEffect(() => {
+    if (!locked) return
+    const t = setTimeout(() => latest.current(), 15_000)
+    return () => clearTimeout(t)
+  }, [locked])
+}
+
 export function QuestionDock({ runId, item }: { runId: string; item: QuestionItem }) {
   const [sending, setSending] = React.useState(false)
+  useUnlock(sending, () => setSending(false))
   const [previews, setPreviews] = React.useState<Record<number, string>>({})
   const items = React.useMemo(() => item.questions.map((q, i) => ({
     name: `q${i}`,
@@ -105,6 +120,7 @@ export function QuestionDock({ runId, item }: { runId: string; item: QuestionIte
 
 export function ApprovalDock({ runId, item }: { runId: string; item: ApprovalItem }) {
   const [busy, setBusy] = React.useState(false)
+  useUnlock(busy, () => setBusy(false))
   const choose = async (value: string) => {
     setBusy(true)
     try { await api(`/api/sessions/${runId}/answer`, { id: item.id, value }) } catch { setBusy(false) }

@@ -132,7 +132,7 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
       <RunHeader
         title={s ? `${s.agentName} · ${s.where ?? "your computer"}${s.projectDir ? ` · ${baseName(s.projectDir)}` : ""}` : "Connecting…"}
         subtitle={s?.projectDir}
-        status={state.connected ? state.status : "starting"}
+        status={state.connected ? state.status : state.session ? "reconnecting" : "starting"}
         limits={state.limits} usage={state.usage}
         onHome={onHome}
       />

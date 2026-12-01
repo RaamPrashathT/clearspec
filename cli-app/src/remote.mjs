@@ -14,6 +14,27 @@ const wsBase = (server) => server.replace(/^http/, "ws").replace(/\/$/, "");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
+// A long run outlives one connection: Wi-Fi changes, NAT idle timeouts and a sleeping laptop all kill it, usually without
+// any close event. Ping every PING_MS (the server answers protocol pings on its own); a connection that answered nothing
+// for a whole interval is dead, so cut it and let the caller reconnect.
+const PING_MS = Number(process.env.CLEARSPEC_PING_MS) || 20_000;
+function keepAlive(ws, what) {
+  let awaiting = false;
+  let tick = Date.now();
+  const mark = () => { awaiting = false; };
+  ws.on("pong", mark);
+  ws.on("message", mark);
+  const timer = setInterval(() => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    const late = Date.now() - tick > PING_MS * 1.5; // this process was stalled (busy, or the computer slept): a reply may be waiting unread
+    tick = Date.now();
+    if (awaiting && !late) { log(`${what}: no answer from the server, reconnecting…`); ws.terminate(); return; }
+    awaiting = true;
+    ws.ping();
+  }, PING_MS);
+  ws.on("close", () => clearInterval(timer));
+}
+
 /** The local engine: server.mjs on a random port, reachable only with our token. */
 export async function startLocalEngine({ skillDir, defaultProject }) {
   const token = randomBytes(18).toString("base64url");
@@ -70,29 +91,35 @@ export async function bridgeRun({ engine, server, runId, runToken, body }) {
     if (up?.readyState === WebSocket.OPEN) up.send(JSON.stringify(msg));
   };
 
+  let opened = false;
   const connect = () => new Promise((resolve) => {
+    opened = false;
     const ws = new WebSocket(`${wsBase(server)}/ws/runner/${runId}?token=${encodeURIComponent(runToken)}`);
-    ws.on("open", () => { up = ws; resolve(true); });
+    ws.on("open", () => { opened = true; });
+    keepAlive(ws, "run connection");
     ws.on("message", async (raw) => {
       const m = JSON.parse(raw.toString());
       if (m.t === "resume") {
+        // The cloud always opens with `resume`. Go live only now, in the same tick as the resend, so nothing is sent twice.
         for (const msg of sent.slice(m.received ?? 0)) ws.send(JSON.stringify(msg));
+        up = ws;
       } else if (m.t === "cmd" && session) {
         try { await engine.call(`/api/sessions/${session.id}/${m.cmd}`, m.body ?? {}); }
         catch (err) { push({ t: "event", e: { type: "notice", severity: "warning", title: `Couldn't ${m.cmd}`, description: err.message } }); }
       }
     });
-    ws.on("close", () => { if (up === ws) up = null; resolve(false); });
+    ws.on("close", () => { if (up === ws) up = null; resolve(); });
     ws.on("error", () => {});
   });
 
   // Keep the upstream connection alive until the run ends; reconnect with backoff.
   (async () => {
-    for (let attempt = 0; !finished; attempt++) {
-      await connect();
+    let attempt = 0;
+    while (!finished) {
+      await connect(); // settles when this connection closes
       if (finished) break;
-      while (up && !finished) await sleep(1000);
-      if (!finished) await sleep(Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5)));
+      if (opened) attempt = 0; // it had connected, so start the backoff over
+      await sleep(Math.min(30_000, 1000 * 2 ** Math.min(attempt++, 5)));
     }
   })();
   for (let i = 0; i < 50 && !up; i++) await sleep(200);
@@ -186,6 +213,7 @@ export async function connect({ code, server, project }) {
         ws.send(JSON.stringify({ t: "hello", name: cfg.name, platform: `${process.platform}-${process.arch}`, version: VERSION, cwd: path.resolve(project ?? process.cwd()) }));
         alive = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ t: "ping" })), 25_000);
       });
+      keepAlive(ws, "connection to the web app");
       ws.on("message", async (raw) => {
         const m = JSON.parse(raw.toString());
         if (m.t === "start") {

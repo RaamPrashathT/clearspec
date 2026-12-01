@@ -8,6 +8,7 @@ import type { Limit } from "@/lib/types"
 
 const STATUS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   starting: { label: "Starting", variant: "secondary" },
+  reconnecting: { label: "Reconnecting…", variant: "outline" },
   running: { label: "Working", variant: "secondary" },
   waiting: { label: "Needs you", variant: "default" },
   idle: { label: "Your turn", variant: "default" },

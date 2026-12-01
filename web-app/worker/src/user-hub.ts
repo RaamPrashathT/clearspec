@@ -56,7 +56,7 @@ export class UserHub extends DurableObject<Env> {
   }
 
   private socket(id: string) {
-    const ws = this.ctx.getWebSockets(id)[0]
+    const ws = this.ctx.getWebSockets(id).at(-1) // newest: a replaced socket can linger, closing, until its dead peer times out
     if (!ws) throw new Error("That computer is offline. Run `clearspec connect` on it.")
     return ws
   }
