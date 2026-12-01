@@ -50,7 +50,11 @@ export function formatAnswers(questions, answers) {
     const text = Array.isArray(a) ? a.join(", ") : a ?? "(no answer)";
     lines.push(`- ${q.header ? `[${q.header}] ` : ""}${q.question}\n  → ${text}`);
   }
-  lines.push("", "Continue the skill from here.");
+  // "Explain with an example" is sent as the answer. Telling the agent to carry on would contradict it.
+  const explaining = questions.some((q) => /^Please explain this question first/.test(String(answers?.[q.question] ?? "")));
+  lines.push("", explaining
+    ? "Explain first, as asked, then ask the same question again with the picker. Do not move on until it is answered."
+    : "Continue the skill from here.");
   return lines.join("\n");
 }
 
