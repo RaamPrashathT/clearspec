@@ -33,9 +33,17 @@ function useUnlock(locked: boolean, unlock: () => void) {
   }, [locked])
 }
 
+const NO_REPLY = "No reply from the run yet. Check your connection, then try again."
+
+/** Why a click did nothing, shown right where it happened. */
+function Problem({ text }: { text: string }) {
+  return text ? <p role="alert" className="text-xs text-destructive">{text}</p> : null
+}
+
 export function QuestionDock({ runId, item }: { runId: string; item: QuestionItem }) {
   const [sending, setSending] = React.useState(false)
-  useUnlock(sending, () => setSending(false))
+  const [problem, setProblem] = React.useState("")
+  useUnlock(sending, () => { setSending(false); setProblem(NO_REPLY) })
   const [previews, setPreviews] = React.useState<Record<number, string>>({})
   const items = React.useMemo(() => item.questions.map((q, i) => ({
     name: `q${i}`,
@@ -45,8 +53,9 @@ export function QuestionDock({ runId, item }: { runId: string; item: QuestionIte
 
   async function send(answers: Record<string, string | string[]>) {
     setSending(true)
+    setProblem("")
     try { await api(`/api/sessions/${runId}/answer`, { id: item.id, value: answers }) }
-    catch { setSending(false) }
+    catch (e: any) { setSending(false); setProblem(e.message) }
   }
 
   function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
@@ -113,6 +122,7 @@ export function QuestionDock({ runId, item }: { runId: string; item: QuestionIte
             <QuestionnaireSubmit disabled={sending}>{total > 1 ? "Send answers" : "Answer"}</QuestionnaireSubmit>
           </QuestionnaireActions>
         </Questionnaire>
+        <Problem text={problem} />
       </CardContent>
     </Card>
   )
@@ -120,10 +130,12 @@ export function QuestionDock({ runId, item }: { runId: string; item: QuestionIte
 
 export function ApprovalDock({ runId, item }: { runId: string; item: ApprovalItem }) {
   const [busy, setBusy] = React.useState(false)
-  useUnlock(busy, () => setBusy(false))
+  const [problem, setProblem] = React.useState("")
+  useUnlock(busy, () => { setBusy(false); setProblem(NO_REPLY) })
   const choose = async (value: string) => {
     setBusy(true)
-    try { await api(`/api/sessions/${runId}/answer`, { id: item.id, value }) } catch { setBusy(false) }
+    setProblem("")
+    try { await api(`/api/sessions/${runId}/answer`, { id: item.id, value }) } catch (e: any) { setBusy(false); setProblem(e.message) }
   }
   return (
     <Card className="w-full gap-3 border-primary/40 py-4 shadow-lg">
@@ -134,6 +146,7 @@ export function ApprovalDock({ runId, item }: { runId: string; item: ApprovalIte
         </CardContent>
       )}
       <CardFooter className="justify-end gap-2 px-4">
+        <span className="me-auto"><Problem text={problem} /></span>
         {item.options.map((o) => (
           <Button key={o.id} size="sm" disabled={busy} variant={o.kind?.startsWith("allow") ? "default" : "outline"} onClick={() => choose(o.id)}>
             {o.name}

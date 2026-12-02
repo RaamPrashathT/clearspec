@@ -123,9 +123,12 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
     return () => { document.title = "clearspec" }
   }, [state.status, busy])
 
-  const stop = () => api(`/api/sessions/${runId}/stop`, {}).catch(() => {})
-  const send = (text: string) => { api(`/api/sessions/${runId}/message`, { text }).catch(() => {}) }
-  const switchModel = (value: string) => { api(`/api/sessions/${runId}/model`, { value }).catch(() => {}) }
+  // A click that the server refuses (runner offline, run already ended...) must say so, not do nothing.
+  const [problem, setProblem] = React.useState("")
+  const call = (path: string, body: unknown) => { setProblem(""); return api(path, body).catch((e: Error) => setProblem(e.message)) }
+  const stop = () => call(`/api/sessions/${runId}/stop`, {})
+  const send = (text: string) => { call(`/api/sessions/${runId}/message`, { text }) }
+  const switchModel = (value: string) => { call(`/api/sessions/${runId}/model`, { value }) }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -144,6 +147,7 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
             {pending?.kind === "question" && <QuestionDock key={pending.id} runId={runId} item={pending} />}
             {pending?.kind === "approval" && <ApprovalDock key={pending.id} runId={runId} item={pending} />}
             {pending && <div className="mt-2 flex justify-end"><Button size="sm" variant="ghost" onClick={stop}><SquareIcon /> Stop run</Button></div>}
+            {problem && <p role="alert" className="mb-2 text-xs text-destructive">Couldn't send that: {problem}</p>}
             {!pending && (
               <Composer
                 placeholder="Reply to the agent (Enter to send, Shift+Enter for a new line)"
