@@ -15,6 +15,7 @@ export type Item =
   | { kind: "notice"; id: string; severity: string; title: string; description: string; tag?: string }
   | { kind: "error"; id: string; message: string; tag?: string }
   | { kind: "setup"; id: string; files: string[] }
+  | { kind: "skills"; id: string; installed: string[]; refreshed: string[]; kept: { name: string; commit: string | null }[] }
   | { kind: "attached"; id: string; files: string[] }
 
 export type RunState = {
@@ -116,6 +117,11 @@ function apply(s: RunState, e: ServerEvent): RunState {
       const given = e.value && typeof e.value === "object" ? Object.values(e.value as Answers).filter((v) => v != null && v !== "" && v !== EXPLAIN && !(Array.isArray(v) && !v.length)).length : 0
       const counts = q && !isReady(q.questions) ? given : 0
       return { ...s, answered: s.answered + counts, items: replaceItem(s.items, e.id, "question", (it) => ({ ...it, answers: e.value ?? null, cancelled: Boolean(e.cancelled) || !e.value })) }
+    }
+    case "skills": {
+      const installed: string[] = e.installed ?? [], refreshed: string[] = e.refreshed ?? [], kept = e.kept ?? []
+      if (!installed.length && !refreshed.length && !kept.length) return s // all up to date: nothing to say
+      return { ...s, items: [...s.items, { kind: "skills" as const, id: `k${e.seq}`, installed, refreshed, kept }] }
     }
     case "setup": {
       if (e.state === "needed") return { ...s, setup: "needed", phase: 0 }

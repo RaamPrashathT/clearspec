@@ -13,6 +13,7 @@ import { Session } from "./session.mjs";
 import { ClaudeSdkAdapter } from "./adapters/claude-sdk.mjs";
 import { AcpAdapter } from "./adapters/acp.mjs";
 import { CopilotSdkAdapter } from "./adapters/copilot-sdk.mjs";
+import { installSkills } from "./install-skills.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -73,14 +74,24 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
     const s = new Session({ agent, authMode: "cli", projectDir, idea, model: String(body.model ?? ""), effort: String(body.effort ?? ""), budgetUsd: Number(body.budgetUsd) || 0 });
     // The idea is the first chat message, so the run reads like a conversation from the start.
     s.emitEvent({ type: "text", role: "user", id: "idea", text: idea });
+    // Install the conductor and the skills it runs into the project; the run reads the project's copy.
+    let runDir = skillDir;
+    try {
+      const r = installSkills(projectDir, skillDir);
+      runDir = r.runDir;
+      s.emitEvent({ type: "skills", installed: r.installed, refreshed: r.refreshed, kept: r.kept, current: r.current });
+    } catch (err) {
+      s.emitEvent({ type: "notice", severity: "warning", title: "Couldn't install the skills into the project", description: `${err.message}
+Using the copy bundled with clearspec.` });
+    }
     s.startSetup();
     const appUrl = `http://127.0.0.1:${server.address().port}`;
     if (agent.kind === "claude-sdk") {
-      s.adapter = new ClaudeSdkAdapter(s, { skillDir });
+      s.adapter = new ClaudeSdkAdapter(s, { skillDir: runDir });
     } else if (agent.kind === "copilot-sdk") {
-      s.adapter = new CopilotSdkAdapter(s, { skillDir });
+      s.adapter = new CopilotSdkAdapter(s, { skillDir: runDir });
     } else {
-      s.adapter = new AcpAdapter(s, { skillDir, command, args, appUrl, token });
+      s.adapter = new AcpAdapter(s, { skillDir: runDir, command, args, appUrl, token });
     }
     sessions.set(s.id, s);
     const failed = (err) => { s.emitEvent({ type: "error", message: err.message }); s.setState("error", err.message); };
@@ -92,7 +103,7 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
       // Copilot without its SDK: fall back to the Copilot CLI over ACP, if that is installed.
       if (err.sdkUnavailable && agent.kind === "copilot-sdk" && which(command)) {
         s.emitEvent({ type: "text", role: "system", id: "fallback", text: "The Copilot SDK isn't available here; using the Copilot CLI over ACP instead." });
-        s.adapter = new AcpAdapter(s, { skillDir, command, args, appUrl, token });
+        s.adapter = new AcpAdapter(s, { skillDir: runDir, command, args, appUrl, token });
         s.adapter.start().catch(failed);
       } else failed(err);
     });

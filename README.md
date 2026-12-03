@@ -15,6 +15,7 @@ web-app/    the hosted app: React UI + Cloudflare Worker with Durable Objects
 Install it into a project with `npx skills add RaamPrashathT/clearspec`, or copy `skills/clearspec/` into `.claude/skills/clearspec/` by hand, then run `/clearspec "an app for roommates to split shared bills"`. It writes:
 
 ```
+.claude/skills/, .agents/skills/   clearspec + the Pocock skills it runs (and to-tickets), recorded in skills-lock.json
 docs/agents/              setup output (once per repo): issue tracker = local markdown, domain docs layout
 GLOSSARY.md, docs/adr/    terms and decisions, written while grilling (shared across features)
 .scratch/<slug>/spec.md   the spec

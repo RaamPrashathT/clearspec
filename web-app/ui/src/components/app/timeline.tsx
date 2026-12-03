@@ -152,6 +152,14 @@ export function Timeline({ items, busy, working, onStop, onSetup, empty }: {
                     <p className="mt-0.5">Wrote {it.files.map((f, i) => <span key={f}>{i > 0 && ", "}<code className="font-mono">{f}</code></span>)}</p>
                   </div>
                 )}
+                {it.kind === "skills" && (
+                  <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    <p className="font-medium text-foreground">Skills in this project</p>
+                    {it.installed.length > 0 && <p className="mt-0.5">Installed {it.installed.join(", ")} into <code className="font-mono">.claude/skills</code> and <code className="font-mono">.agents/skills</code></p>}
+                    {it.refreshed.length > 0 && <p className="mt-0.5">Updated {it.refreshed.join(", ")}</p>}
+                    {it.kept.map((k) => <p key={k.name} className="mt-0.5">Using your installed {k.name}{k.commit ? ` (${k.commit.slice(0, 7)})` : ""}</p>)}
+                  </div>
+                )}
                 {it.kind === "attached" && (
                   <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                     <PaperclipIcon className="size-3" /> Attached {it.files.map((f) => f.split("/").pop()).join(", ")}

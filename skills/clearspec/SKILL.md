@@ -7,27 +7,27 @@ disable-model-invocation: true
 
 # clearspec
 
-Turn `$ARGUMENTS` into `.scratch/<slug>/spec.md` by conducting the skills in `vendor/`. You do not invent method: the vendored skills hold it. This file only says which skill runs when, and how to talk to the developer.
+Turn `$ARGUMENTS` into `.scratch/<slug>/spec.md` by conducting the installed skills. You do not invent method: those skills hold it. This file only says which skill runs when, and how to talk to the developer.
 
 ```
 1. Setup (once per repo) → 2. Idea → 3. Grill → 4. Ready gate → 5. Spec
 ```
 
-Paths like `vendor/…` are relative to `${CLAUDE_SKILL_DIR}`. Vendored skills live in `vendor/mattpocock/<name>/SKILL.md` and are never edited.
+The skills it runs are installed next to this one (`../<name>/SKILL.md`, e.g. `.claude/skills/grilling/SKILL.md`). If a sibling is missing, use the bundled copy at `vendor/mattpocock/<name>/SKILL.md` (relative to `${CLAUDE_SKILL_DIR}`). Never edit either. Below, **skill X** means that file.
 
-## Reading a vendored skill
+## Reading a skill
 
-Read the skill's `SKILL.md` and follow it. Wherever it says **"Call the Skill tool with X"**, read `vendor/mattpocock/X/SKILL.md` instead and follow that too. Do not use the Skill tool for vendored skills (they cannot be invoked that way).
+Read the skill's `SKILL.md` and follow it. Wherever it says **"Call the Skill tool with X"**, read skill X instead and follow that too. Do not use the Skill tool for them (most cannot be invoked that way).
 
 ## Asking the developer
 
 - If you have an `ask_user` tool (from the `clearspec` MCP server or the app), every question goes through it. One call per round: put the whole round in `questions`. For each question set `recommended` to your recommended answer. Set `options` only when the choice is closed (2–4 fixed answers); otherwise leave it out and the developer types or accepts your recommendation. After calling `ask_user`, end your turn and write nothing more; answers arrive as the next message.
-- Without `ask_user`, ask in chat using the round format in `vendor/mattpocock/grilling/SKILL.md` (❓ **Qn** … ➡️ recommended).
+- Without `ask_user`, ask in chat using the round format in skill `grilling` (❓ **Qn** … ➡️ recommended).
 - An answer marked "not answered" stays on the frontier: ask it again next round. Never assume it.
 
 ## 1. Setup (once per repo)
 
-If `docs/agents/issue-tracker.md` exists, skip this step. Otherwise read `vendor/mattpocock/setup-matt-pocock-skills/SKILL.md` and run it, with one change: **the issue tracker is always "Local markdown"**. Do not ask Section A; record local markdown. Ask the rest through `ask_user`. When done, list the files you wrote in one line.
+If `docs/agents/issue-tracker.md` exists, skip this step. Otherwise read skill `setup-matt-pocock-skills` and run it, with one change: **the issue tracker is always "Local markdown"**. Do not ask Section A; record local markdown. Ask the rest through `ask_user`. When done, list the files you wrote in one line.
 
 ## 2. Idea
 
@@ -35,7 +35,7 @@ The idea is `$ARGUMENTS`. Your feature folder is `.scratch/<slug>/` (the app giv
 
 ## 3. Grill
 
-Read `vendor/mattpocock/grill-with-docs/SKILL.md` and follow it (it runs `grilling` and `domain-modeling`). Ask every round through `ask_user`. Write `GLOSSARY.md` and ADRs as the skills say, as terms and decisions settle. There is no question limit: the session ends when the frontier is empty.
+Read skill `grill-with-docs` and follow it (it runs `grilling` and `domain-modeling`). Ask every round through `ask_user`. Write `GLOSSARY.md` and ADRs as the skills say, as terms and decisions settle. There is no question limit: the session ends when the frontier is empty.
 
 ## 4. Ready gate
 
@@ -43,4 +43,4 @@ When the frontier is empty, call `ask_user` with exactly one question: header `R
 
 ## 5. Spec
 
-Read `vendor/mattpocock/to-spec/SKILL.md` and follow it. The issue tracker is local markdown, so "publish" means write `.scratch/<slug>/spec.md`. Its seams check goes through `ask_user`. Then report in at most 5 lines: the spec path, the glossary and ADR files touched, and the number of rounds asked.
+Read skill `to-spec` and follow it. The issue tracker is local markdown, so "publish" means write `.scratch/<slug>/spec.md`. Its seams check goes through `ask_user`. Then report in at most 5 lines: the spec path, the glossary and ADR files touched, the number of rounds asked, and that `/to-tickets` can split the spec into tickets next.

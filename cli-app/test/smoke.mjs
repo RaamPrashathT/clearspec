@@ -10,6 +10,7 @@ import { startServer, resolveSkillDir } from "../src/server.mjs";
 import { listAgents } from "../src/agents.mjs";
 import { Session } from "../src/session.mjs";
 import { formatAnswers, extractQuestions } from "../src/prompt.mjs";
+import { installSkills } from "../src/install-skills.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = resolveSkillDir();
@@ -110,5 +111,28 @@ assert.equal(extractQuestions("```clearspec-questions\n[{\"question\":\"Q?\"}]\n
 srv.close();
 await new Promise((r) => setTimeout(r, 500));
 try { fs.rmSync(project, { recursive: true, force: true }); } catch { /* the agent may still hold the folder on Windows */ }
-console.log("smoke: ok (registry, engine, ACP adapter, ask_user bridge, open and partly answered rounds, chat fallback, setup, outputs, attachments)");
+// skills installed into the project: fresh install, a developer's own copy kept, and a second run changes nothing
+{
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), "clearspec-install-"));
+  fs.mkdirSync(path.join(proj, ".claude/skills/grilling"), { recursive: true });
+  fs.writeFileSync(path.join(proj, ".claude/skills/grilling/SKILL.md"), "mine");
+  const r1 = installSkills(proj, skillDir);
+  for (const n of ["clearspec", "setup-matt-pocock-skills", "grill-with-docs", "domain-modeling", "to-spec", "to-tickets"]) {
+    assert.ok(r1.installed.includes(n), `${n} installed`);
+    for (const d of [".claude/skills", ".agents/skills"]) assert.ok(fs.existsSync(path.join(proj, d, n, "SKILL.md")), `${d}/${n}`);
+  }
+  assert.deepEqual(r1.kept.map((k) => k.name), ["grilling"], "the developer's own grilling is kept");
+  assert.equal(fs.readFileSync(path.join(proj, ".claude/skills/grilling/SKILL.md"), "utf8"), "mine");
+  assert.ok(!fs.existsSync(path.join(proj, ".claude/skills/clearspec/vendor")), "the conductor is installed without vendor/");
+  assert.equal(path.resolve(r1.runDir), path.resolve(proj, ".claude/skills/clearspec"), "runs the project's conductor");
+  const lock = JSON.parse(fs.readFileSync(path.join(proj, "skills-lock.json"), "utf8"));
+  assert.equal(lock.skills["to-spec"].installedBy, "clearspec");
+  assert.ok(!lock.skills.grilling, "no lock entry written for a kept skill");
+  const r2 = installSkills(proj, skillDir);
+  assert.equal(r2.installed.length + r2.refreshed.length, 0, "second run installs nothing");
+  assert.ok(r2.current.includes("clearspec"));
+  fs.rmSync(proj, { recursive: true, force: true });
+}
+
+console.log("smoke: ok (registry, engine, ACP adapter, ask_user bridge, open and partly answered rounds, chat fallback, setup, outputs, attachments, skill install)");
 process.exit(0);

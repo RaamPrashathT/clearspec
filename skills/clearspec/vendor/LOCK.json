@@ -3,7 +3,14 @@
     "source": "github:mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
     "license": "MIT",
-    "skills": ["setup-matt-pocock-skills", "grill-with-docs", "grilling", "domain-modeling", "to-spec"],
+    "skills": [
+      "setup-matt-pocock-skills",
+      "grill-with-docs",
+      "grilling",
+      "domain-modeling",
+      "to-spec",
+      "to-tickets"
+    ],
     "note": "Copied unedited. Update by re-copying from the pinned commit; never edit in place."
   }
 }

@@ -81,3 +81,7 @@ Round counter: rounds = number of `question` events after setup done (excluding 
 ## 8. Ready gate
 
 A `question` event whose single question has `header === "Ready"` is drawn as a prominent **Write the spec** button plus a smaller **Keep grilling** button, not as the normal dock. Clicking sends the matching option label as the answer.
+
+## 9. Skills installed into the project
+
+Before the kickoff the CLI (`src/install-skills.mjs`) copies the conductor (without `vendor/`) and `setup-matt-pocock-skills`, `grill-with-docs`, `grilling`, `domain-modeling`, `to-spec`, `to-tickets` into `<project>/.claude/skills/` and `.agents/skills/`, with entries in `skills-lock.json` (npx skills format, plus `installedBy: "clearspec"`). Missing → installed; ours at an older commit → refreshed; present without our lock entry → kept untouched. The kickoff's skill dir is the project's `clearspec` copy. Event: `{ type: "skills", installed: string[], refreshed: string[], kept: { name, commit }[], current: string[] }`.
