@@ -93,6 +93,7 @@ assert.ok(typeof out.spec.mtime === "number");
 assert.equal(out.glossary.path, "GLOSSARY.md");
 assert.deepEqual(out.adrs.map((a) => a.path), ["docs/adr/0001-mock.md"]);
 assert.deepEqual(out.attachments, [".scratch/tiny-reminder/attachments/my-shot-.png"]);
+assert.equal(out.mockups, null, "no mockups drawn, so mockups is null");
 assert.ok(fs.existsSync(path.join(project, ".scratch", "tiny-reminder", "spec.md")), "spec.md not written");
 
 // attachments: saved on disk, announced, and bad files refused

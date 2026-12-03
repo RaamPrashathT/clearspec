@@ -16,6 +16,8 @@ jobs:
           node-version: 22
       - name: Script syntax
         run: for f in skills/clearspec/scripts/*.mjs skills/clearspec/scripts/*/*.mjs; do node --check "$f"; done
+      - name: Mockup kit (every component + examples render)
+        run: node skills/clearspec/build/test.mjs
 
   helper:
     name: Helper (cli-app)

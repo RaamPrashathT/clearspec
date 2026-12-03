@@ -1,5 +1,5 @@
 import * as React from "react"
-import { BookOpenIcon, FileTextIcon, ScaleIcon } from "lucide-react"
+import { BookOpenIcon, ExternalLinkIcon, FileTextIcon, LayoutTemplateIcon, ScaleIcon } from "lucide-react"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -31,12 +31,21 @@ function Blank({ icon, title, children }: { icon: React.ReactNode; title: string
   return <Empty><EmptyHeader><EmptyMedia variant="icon">{icon}</EmptyMedia><EmptyTitle>{title}</EmptyTitle><EmptyDescription>{children}</EmptyDescription></EmptyHeader></Empty>
 }
 
-/** The spec, glossary and decision records, read live from the run. They can appear while the interview is still going. */
+/** The spec, glossary, decision records and UI mockups, read live from the run. They can appear while the interview is still going. */
 export function PreviewPane({ runId, outputs }: { runId: string; outputs: Outputs | null }) {
   const spec = outputs?.spec ?? null
   const glossary = outputs?.glossary ?? null
   const adrs = outputs?.adrs ?? []
+  const mockups = outputs?.mockups ?? null
+  // reload the compare page whenever any generated page changes
+  const mockupsVersion = mockups ? Math.max(...mockups.pages.map((p) => p.mtime)) : 0
   const [tab, setTab] = React.useState("spec")
+  const hadMockups = React.useRef(false)
+  // Jump to the mockups the first time they exist.
+  React.useEffect(() => {
+    if (mockups && !hadMockups.current) setTab("mockups")
+    hadMockups.current = Boolean(mockups)
+  }, [mockups])
   const hadSpec = React.useRef(false)
   // Jump to the spec the first time it exists.
   React.useEffect(() => {
@@ -55,7 +64,13 @@ export function PreviewPane({ runId, outputs }: { runId: string; outputs: Output
           <TabsTrigger value="spec"><FileTextIcon /> Spec</TabsTrigger>
           <TabsTrigger value="glossary"><BookOpenIcon /> Glossary</TabsTrigger>
           <TabsTrigger value="decisions"><ScaleIcon /> Decisions{adrs.length > 0 && ` (${adrs.length})`}</TabsTrigger>
+          <TabsTrigger value="mockups"><LayoutTemplateIcon /> Mockups{mockups && ` (${mockups.pages.length - 1})`}</TabsTrigger>
         </TabsList>
+        {tab === "mockups" && mockups && (
+          <a href={fileUrl(runId, mockups.index)} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+            <ExternalLinkIcon className="size-3.5" /> Open in new tab
+          </a>
+        )}
       </div>
       <TabsContent value="spec" className="min-h-0 flex-1 overflow-y-auto">
         {spec
@@ -80,6 +95,11 @@ export function PreviewPane({ runId, outputs }: { runId: string; outputs: Output
             </div>
           )
           : <Blank icon={<ScaleIcon />} title="No decisions yet">Hard-to-reverse choices are recorded as ADRs in docs/adr.</Blank>}
+      </TabsContent>
+      <TabsContent value="mockups" className="min-h-0 flex-1">
+        {mockups
+          ? <iframe key={mockupsVersion} title="UI mockups" src={fileUrl(runId, mockups.index)} className="size-full border-0 bg-white" />
+          : <Blank icon={<LayoutTemplateIcon />} title="No mockups yet">After the spec, the agent draws the screens it needs. They show up here.</Blank>}
       </TabsContent>
     </Tabs>
   )

@@ -257,7 +257,157 @@ const T = {
     return n.static ? d : `<div class="scrim">${d}</div>`;
   },
   toast: (n, p) => (need(n, p, 'text'), `<div class="toast">${ico(n.icon || 'check', 16, p)}${esc(n.text)}</div>`),
+
+  /* more layout + display */
+  split: (n, p) => `<div class="split${n.sideRight ? ' rt' : ''}" style="--sw:${esc(n.sideWidth || '260px')}"><aside class="split-s stack" style="--g:3">${R(n.side || [], `${p}.side`)}</aside><div class="split-m stack" style="--g:4">${R(n.main || [], `${p}.main`)}</div></div>`,
+  segmented: (n, p) => `<div class="segc" role="group">${(n.items || []).map((t, i) => `<button type="button" class="${i === (n.active ?? 0) ? 'on' : ''}">${n.icon?.[i] ? ico(n.icon[i], 15, p) : ''}${esc(t)}</button>`).join('')}</div>`,
+  navlist: (n, p) => `<nav class="navl">${n.title ? `<div class="navl-t">${esc(n.title)}</div>` : ''}${(n.items || []).map((t, i) => { const [l, c] = String(t).split('|'); return `<a class="navl-i${i === n.active ? ' on' : ''}" href="#"><span>${esc(l)}</span>${c ? `<span class="navl-c">${esc(c)}</span>` : ''}</a>`; }).join('')}</nav>`,
+  list: (n, p) => `<div class="lst${n.dividers === false ? '' : ' dv'}">${n.title ? `<div class="lst-t">${esc(n.title)}</div>` : ''}${(n.items || []).map((it, i) => {
+    const h = href(it.to, `${p}.items[${i}]`);
+    const lead = it.avatar ? avatar(it.avatar) : it.icon ? `<span class="lst-ic">${ico(it.icon, 16, p)}</span>` : '';
+    const inner = `${lead}<div class="lst-m"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</div>${it.badge ? R({ type: 'badge', label: it.badge, tone: it.tone }, p) : ''}${it.meta ? `<span class="lst-meta">${esc(it.meta)}</span>` : ''}`;
+    return h ? `<a class="lst-i${it.active ? ' on' : ''}" href="${h}">${inner}</a>` : `<div class="lst-i${it.active ? ' on' : ''}">${inner}</div>`;
+  }).join('')}</div>`,
+  details: (n, p) => `<dl class="dl" style="--dc:${n.cols || 2}">${(n.pairs || []).map((pr, i) => `<div><dt>${R(pr[0], `${p}.pairs[${i}]`)}</dt><dd>${R(pr[1] ?? '', `${p}.pairs[${i}]`)}</dd></div>`).join('')}</dl>`,
+  steps: (n, p) => `<ol class="steps">${(n.items || []).map((t, i) => { const c = n.current ?? 0; const s = i < c ? 'done' : i === c ? 'on' : ''; return `<li class="${s}"><span class="sn">${i < c ? ico('check', 14, p) : i + 1}</span><span>${esc(t)}</span></li>`; }).join('')}</ol>`,
+  timeline: (n, p) => `<ol class="tl">${(n.items || []).map((e) => `<li class="${esc(e.tone || '')}"><i></i><div><div class="tl-h"><b>${esc(e.title)}</b>${e.time ? `<span>${esc(e.time)}</span>` : ''}</div>${e.text ? `<p>${esc(e.text)}</p>` : ''}</div></li>`).join('')}</ol>`,
+  pagination: (n, p) => {
+    const pages = Math.max(1, n.pages || 1), cur = Math.min(Math.max(1, n.page || 1), pages);
+    const set = [...new Set([1, cur - 1, cur, cur + 1, pages].filter((x) => x >= 1 && x <= pages))].sort((a, b) => a - b);
+    const out = [];
+    set.forEach((x, i) => { if (i && x - set[i - 1] > 1) out.push('<span class="pg-gap">…</span>'); out.push(`<span class="pg${x === cur ? ' on' : ''}">${x}</span>`); });
+    return `<div class="pgn">${R({ type: 'button', icon: 'chevron-left', variant: 'ghost', size: 'sm' }, p)}${out.join('')}${R({ type: 'button', icon: 'chevron-right', variant: 'ghost', size: 'sm' }, p)}</div>`;
+  },
+  message: (n, p) => `<div class="msg${n.mine ? ' me' : ''}">${n.mine ? '' : avatar(n.author, 'sm')}<div><div class="msg-h"><b>${esc(n.author)}</b>${n.time ? `<span>${esc(n.time)}</span>` : ''}</div><div class="msg-b">${esc(n.text)}</div></div></div>`,
+  image: (n, p) => `<div class="img" style="${sty({ 'aspect-ratio': n.height ? null : esc(n.ratio || '16/9'), height: n.height ? esc(n.height) : null })}">${ico('image', 22, p)}${n.label ? `<span>${esc(n.label)}</span>` : ''}</div>`,
+  html: (n, p) => (need(n, p, 'html'), `<div class="htm">${cleanHtml(n.html)}</div>`),
+
+  /* patterns */
+  matrix: (n, p) => {
+    const cols = n.cols || [];
+    const rows = n.rows || [];
+    if (!cols.length) err(`${p}: needs "cols"`);
+    const shade = new Set(n.shade || []);
+    const cc = (i) => [shade.has(i) ? 'sh' : '', n.today === i ? 'td' : ''].filter(Boolean).join(' ');
+    const head = `<tr><th class="mx-corner">${esc(n.corner || '')}</th>${cols.map((c, i) => `<th class="${cc(i)}">${mxText(c, p)}</th>`).join('')}</tr>`;
+    const body = rows.map((r, ri) => {
+      if ((r.cells || []).length !== cols.length) warn(`${p}.rows[${ri}]: ${(r.cells || []).length} cells for ${cols.length} cols`);
+      return `<tr><th class="mx-rh"><div class="mx-rl">${r.avatar ? avatar(r.label, 'sm') : ''}<div class="mx-rn"><b>${esc(r.label)}</b>${r.sub ? `<span>${esc(r.sub)}</span>` : ''}</div>${r.aside ? `<span class="mx-as">${mxText(r.aside, p)}</span>` : ''}</div></th>${cols.map((_, i) => { const v = (r.cells || [])[i]; return `<td class="${cc(i)}">${v == null || v === '' ? '' : typeof v === 'object' ? R(v, `${p}.rows[${ri}].cells[${i}]`) : mxText(v, p)}</td>`; }).join('')}</tr>`;
+    }).join('');
+    const legend = n.legend?.length ? `<div class="mx-lg">${n.legend.map((l) => { const [k, ...m] = String(l).split(' = '); return `<span>${mxText(k, p)}${m.length ? `<em>${esc(m.join(' = '))}</em>` : ''}</span>`; }).join('')}</div>` : '';
+    return `<div class="mx-wrap"><div class="mx-scroll"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>${legend}</div>`;
+  },
+  timegrid: (n, p) => {
+    const days = n.days || [];
+    if (!days.length) err(`${p}: needs "days"`);
+    const s = n.start ?? 0, e = n.end ?? 24, rh = n.rowHeight || 44;
+    const shade = new Set(n.shade || []);
+    const hm = (t, w) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t)); if (!m) { err(`${w}: time "${t}" must be HH:MM`); return s; } return +m[1] + +m[2] / 60; };
+    const hours = Array.from({ length: e - s }, (_, i) => s + i);
+    const head = `<div class="tg-h"><div class="tg-gut"></div>${days.map((d, i) => `<div class="tg-d${shade.has(i) ? ' sh' : ''}${n.today === i ? ' td' : ''}"><div>${mxText(d, p)}</div>${n.add ? R({ type: 'button', icon: 'plus', variant: 'ghost', size: 'sm' }, p) : ''}</div>`).join('')}</div>`;
+    const gut = `<div class="tg-gut">${hours.map((h) => `<span style="height:${rh}px">${String(h).padStart(2, '0')}:00</span>`).join('')}</div>`;
+    const cols = days.map((_, di) => {
+      const evs = (n.events || []).filter((ev) => ev.day === di).map((ev, k) => {
+        const w = `${p}.events(day ${di} #${k})`;
+        const a = Math.max(s, hm(ev.start, w)), b = Math.min(e, hm(ev.end, w));
+        if (b <= a) { warn(`${w}: ends before it starts or outside ${s}:00–${e}:00`); return ''; }
+        return `<div class="tg-ev ${esc(ev.tone || '')}" style="top:${(a - s) * rh + 1}px;height:${(b - a) * rh - 3}px"><b>${esc(ev.title)}</b><span>${esc(ev.start)} – ${esc(ev.end)}${ev.sub ? ` · ${esc(ev.sub)}` : ''}</span></div>`;
+      }).join('');
+      return `<div class="tg-c${shade.has(di) ? ' sh' : ''}${n.today === di ? ' td' : ''}" style="height:${hours.length * rh}px">${evs}</div>`;
+    }).join('');
+    (n.events || []).forEach((ev, k) => { if (!(ev.day >= 0 && ev.day < days.length)) err(`${p}.events[${k}]: day ${ev.day} is outside 0–${days.length - 1}`); });
+    return `<div class="tg" style="--tgn:${days.length};--rh:${rh}px">${head}<div class="tg-b">${gut}${cols}</div></div>`;
+  },
+  board: (n, p) => `<div class="bd">${(n.columns || []).map((c, ci) => {
+    const cards = c.cards || [];
+    const title = c.avatar ? `<div class="person">${avatar(c.title, 'sm')}<div class="pn"><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</div></div>` : `<div class="pn"><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</div>`;
+    return `<section class="bd-c"><div class="bd-h">${title}<span class="bd-n">${esc(c.count ?? cards.length)}</span></div>${c.add ? `<button type="button" class="bd-add">${ico('plus', 14, p)}${esc(c.add)}</button>` : ''}<div class="bd-l">${cards.map((k) => `<article class="bd-k"><div class="bd-kt"><b>${esc(k.title)}</b>${k.avatar ? avatar(k.avatar, 'sm') : ''}</div>${k.badge ? R({ type: 'badge', label: k.badge, tone: k.tone || 'outline' }, `${p}.columns[${ci}]`) : ''}${(k.meta || []).length ? `<div class="bd-km">${k.meta.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}</article>`).join('')}</div></section>`;
+  }).join('')}</div>`,
+  month: (n, p) => {
+    const wd = n.weekdays || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const shade = new Set(n.shade || [5, 6]);
+    const first = ((n.first ?? 0) % 7 + 7) % 7, days = n.days || 30;
+    const cells = [];
+    for (let i = 0; i < first; i++) cells.push(`<div class="mo-d out${shade.has(i) ? ' sh' : ''}"></div>`);
+    for (let d = 1; d <= days; d++) {
+      const col = (first + d - 1) % 7;
+      const evs = (n.events || []).filter((x) => x.day === d);
+      cells.push(`<div class="mo-d${shade.has(col) ? ' sh' : ''}${n.today === d ? ' td' : ''}"><span class="mo-n">${d}</span>${evs.slice(0, 3).map((x) => `<span class="mo-e ${esc(x.tone || '')}">${esc(x.label)}</span>`).join('')}${evs.length > 3 ? `<span class="mo-more">+${evs.length - 3} more</span>` : ''}</div>`);
+    }
+    while (cells.length % 7) cells.push(`<div class="mo-d out${shade.has(cells.length % 7) ? ' sh' : ''}"></div>`);
+    return `<div class="mo">${n.title ? `<div class="mo-t">${esc(n.title)}</div>` : ''}<div class="mo-g">${wd.map((w) => `<div class="mo-w">${esc(w)}</div>`).join('')}${cells.join('')}</div></div>`;
+  },
+  chart: (n, p) => chart(n, p),
 };
+
+/* cell text mini-format for matrix/timegrid headers: "a|b" = two lines; first char ! alert, ~ muted, * strong, # filled */
+function mxText(s, p) {
+  if (s != null && typeof s === 'object') return R(s, p);
+  let t = String(s ?? '');
+  let tone = '';
+  const m = { '!': 'al', '~': 'mu', '*': 'st', '#': 'fi' }[t[0]];
+  if (m && t.length > 1) { tone = m; t = t.slice(1); }
+  const [a, b] = t.split('|');
+  return `<span class="mxt${tone ? ` ${tone}` : ''}">${b != null ? `<b>${esc(a)}</b><small>${esc(b)}</small>` : esc(a)}</span>`;
+}
+
+function cleanHtml(h) {
+  return String(h)
+    .replace(/<\s*(script|style|iframe|object|template|noscript)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*\/?\s*(script|style|iframe|object|embed|link|meta|base|template|noscript)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
+}
+
+const SHADES = ['#161616', '#7a7a7a', '#b4b4b4', '#d9d9d9', '#4a4a4a', '#9a9a9a'];
+function chart(n, p) {
+  const labels = n.labels || [];
+  const series = (n.series || []).filter(Boolean);
+  if (!series.length) err(`${p}: needs "series"`);
+  const H = n.height || 220, W = 640, pad = { l: 40, r: 12, t: 12, b: 28 };
+  const legend = series.length > 1 || ['pie', 'donut'].includes(n.kind)
+    ? `<div class="ch-lg">${(['pie', 'donut'].includes(n.kind) ? labels : series.map((s) => s.name)).map((l, i) => `<span><i style="background:${SHADES[i % SHADES.length]}"></i>${esc(l)}</span>`).join('')}</div>` : '';
+  const title = n.title ? `<div class="card-t">${esc(n.title)}</div>` : '';
+  let svg = '';
+  if (n.kind === 'pie' || n.kind === 'donut') {
+    const v = series[0].values || [];
+    const tot = v.reduce((a, b) => a + b, 0) || 1;
+    const cx = H / 2, cy = H / 2, r = H / 2 - 6;
+    let a0 = -Math.PI / 2;
+    svg = v.map((x, i) => {
+      const a1 = a0 + (x / tot) * Math.PI * 2;
+      const large = a1 - a0 > Math.PI ? 1 : 0;
+      const d = `M${cx},${cy} L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)} Z`;
+      a0 = a1;
+      return `<path d="${d}" fill="${SHADES[i % SHADES.length]}" stroke="#fff" stroke-width="2"/>`;
+    }).join('') + (n.kind === 'donut' ? `<circle cx="${cx}" cy="${cy}" r="${r * 0.58}" fill="#fff"/>` : '');
+    return `<figure class="ch">${title}<div class="ch-pie"><svg viewBox="0 0 ${H} ${H}" width="${H}" height="${H}">${svg}</svg>${legend}</div></figure>`;
+  }
+  const all = series.flatMap((s) => s.values || []);
+  const max = Math.max(1, ...all);
+  const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / e) * e; })();
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = pad.t + ih * (1 - f); return `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="#ebebeb"/><text x="${pad.l - 6}" y="${y + 4}" text-anchor="end">${+(nice * f).toFixed(2)}</text>`; }).join('');
+  if (n.kind === 'hbar') {
+    const bh = ih / Math.max(1, labels.length);
+    svg = labels.map((l, i) => series.map((s, si) => { const w = ((s.values?.[i] || 0) / nice) * (iw - 60); const h = (bh * 0.7) / series.length; return `<rect x="${pad.l + 60}" y="${pad.t + i * bh + bh * 0.15 + si * h}" width="${w}" height="${h}" rx="2" fill="${SHADES[si % SHADES.length]}"/>`; }).join('') + `<text x="${pad.l + 54}" y="${pad.t + i * bh + bh / 2 + 4}" text-anchor="end">${esc(l)}</text>`).join('');
+    return `<figure class="ch">${title}<svg viewBox="0 0 ${W} ${H}" class="ch-svg">${svg}</svg>${legend}</figure>`;
+  }
+  const step = iw / Math.max(1, labels.length);
+  const xl = labels.map((l, i) => `<text x="${pad.l + step * i + step / 2}" y="${H - 8}" text-anchor="middle">${esc(l)}</text>`).join('');
+  if (n.kind === 'bar') {
+    const bw = (step * 0.7) / series.length;
+    svg = series.map((s, si) => (s.values || []).map((v, i) => { const h = (v / nice) * ih; return `<rect x="${pad.l + step * i + step * 0.15 + si * bw}" y="${pad.t + ih - h}" width="${bw - 2}" height="${h}" rx="2" fill="${SHADES[si % SHADES.length]}"/>`; }).join('')).join('');
+  } else {
+    svg = series.map((s, si) => {
+      const pts = (s.values || []).map((v, i) => [pad.l + step * i + step / 2, pad.t + ih - (v / nice) * ih]);
+      const d = pts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ');
+      const area = n.kind === 'area' && pts.length ? `<path d="${d} L${pts.at(-1)[0]},${pad.t + ih} L${pts[0][0]},${pad.t + ih} Z" fill="${SHADES[si % SHADES.length]}" opacity=".15"/>` : '';
+      return `${area}<path d="${d}" fill="none" stroke="${SHADES[si % SHADES.length]}" stroke-width="2"/>${pts.map((q) => `<circle cx="${q[0]}" cy="${q[1]}" r="2.5" fill="${SHADES[si % SHADES.length]}"/>`).join('')}`;
+    }).join('');
+  }
+  return `<figure class="ch">${title}<svg viewBox="0 0 ${W} ${H}" class="ch-svg">${grid}${svg}${xl}</svg>${legend}</figure>`;
+}
 
 /* ---------- screens ---------- */
 const VPS = [['mobile', 'Mobile'], ['tablet', 'Tablet'], ['desktop', 'Desktop']];
@@ -326,7 +476,7 @@ if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data
 const FIELD = new Set(['input', 'select', 'textarea']);
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
 const wordCount = (s) => String(s || '').trim().split(/s+/).filter(Boolean).length;
-const kidsOf = (n) => [...(n.children || []), ...(n.actions || []), ...(n.footer || []), ...(n.items || []).flatMap((i) => i.children || []), ...(n.rows && n.type === 'status-grid' ? n.rows.map((r) => r.meta).filter(Boolean) : [])];
+const kidsOf = (n) => [...(n.children || []), ...(n.side || []), ...(n.main || []), ...(n.actions || []), ...(n.footer || []), ...(n.items || []).flatMap((i) => i.children || []), ...(n.rows && n.type === 'status-grid' ? n.rows.map((r) => r.meta).filter(Boolean) : [])];
 function walk(n, f, ctx = {}) {
   if (Array.isArray(n)) return n.forEach((x) => walk(x, f, ctx));
   if (!n || typeof n !== 'object' || !n.type) return;
@@ -363,6 +513,14 @@ function est(n) {
     case 'tabs': return 44;
     case 'accordion': return (n.items || []).length * 52;
     case 'skeleton': return 80;
+    case 'split': return Math.max(est(n.side || []), est(n.main || []));
+    case 'matrix': return 70 + (n.rows || []).length * 46 + (n.legend ? 30 : 0);
+    case 'timegrid': return 60 + ((n.end ?? 24) - (n.start ?? 0)) * (n.rowHeight || 44);
+    case 'board': return 120 + Math.max(0, ...(n.columns || []).map((c) => (c.cards || []).length)) * 96;
+    case 'month': return 80 + Math.ceil(((n.first ?? 0) + (n.days || 30)) / 7) * 104;
+    case 'chart': return (n.height || 220) + 50;
+    case 'list': return (n.items || []).length * 56;
+    case 'html': return 200;
     default: return 26;
   }
 }

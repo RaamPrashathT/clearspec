@@ -1,0 +1,8 @@
+root = Screen("Planner", [head, board], ["FR-7"], [empty])
+head = Heading("Sprint 14 planner", 1, "1 – 14 Dec", [Segmented(["Board", "List"], 0), Button("New task", "primary", "plus")])
+board = Board([c1, c2, c3, c4])
+c1 = Column("Ana Silva", [BoardCard("Timesheet export to CSV", ["Due 4 Dec", "HR-201"], "In progress", "solid"), BoardCard("Fix weekend rule", ["Due 5 Dec", "HR-207"], "Blocked", "danger")], "Backend", true, "Add task")
+c2 = Column("Raj Patel", [BoardCard("Approval inbox", ["Due 8 Dec", "HR-188"], "Review", "outline"), BoardCard("Leave balance API", ["Due 9 Dec", "HR-190"], "To do", "dashed"), BoardCard("Holiday calendar import", ["Due 10 Dec", "HR-211"], "To do", "dashed")], "Frontend", true, "Add task")
+c3 = Column("Mei Chen", [BoardCard("Attendance report grid", ["Due 3 Dec", "HR-176"], "Done", "neutral")], "Design", true, "Add task")
+c4 = Column("Unassigned", [BoardCard("Audit log retention", ["No date", "HR-215"]), BoardCard("SSO for contractors", ["No date", "HR-219"])], "Backlog", false, "Add task")
+empty = State("empty", "No tasks", [head, Empty("No tasks in this sprint", "Create a task or pull one from the backlog.", "calendar", Button("New task", "primary", "plus"))])

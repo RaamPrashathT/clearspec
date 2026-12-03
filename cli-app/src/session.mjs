@@ -184,11 +184,17 @@ export class Session extends EventEmitter {
     let adrs = [];
     try { adrs = fs.readdirSync(adrDir).filter((f) => f.endsWith(".md")).map((f) => stat(path.join(adrDir, f))).filter(Boolean).sort((x, y) => x.path.localeCompare(y.path)); } catch {}
     const spec = stat(path.join(this.featureDir, "spec.md"));
+    // generated mockup pages: .scratch/<slug>/mockups/index.html (compare page) + SCR-*.html
+    const mdir = path.join(this.featureDir, "mockups");
+    let pages = [];
+    try { pages = fs.readdirSync(mdir).filter((f) => f === "index.html" || /^SCR-[a-z0-9-]+\.html$/.test(f)).sort().map((f) => stat(path.join(mdir, f))).filter(Boolean); } catch {}
+    const index = pages.find((x) => x.path.endsWith("/index.html")) || null;
     return {
       spec: spec && spec.mtime >= this.startedAt - 1000 ? spec : null,
       glossary: stat(path.join(this.projectDir, "GLOSSARY.md")),
       adrs,
       attachments: this.attachmentPaths(),
+      mockups: index ? { index: index.path, pages } : null,
     };
   }
 

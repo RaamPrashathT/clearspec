@@ -23,7 +23,7 @@ export type RunState = {
   status: string
   detail: string
   items: Item[]
-  /** Stepper position: 0 Setup, 1 Idea, 2 Grilling, 3 Spec. Derived from events only. */
+  /** Stepper position: 0 Setup, 1 Idea, 2 Grilling, 3 Spec, 4 Mockups. Derived from events only. */
   phase: number
   setup: "unknown" | "needed" | "done"
   rounds: number
@@ -40,7 +40,7 @@ export type RunState = {
   connected: boolean
 }
 
-export const PHASES = ["Setup", "Idea", "Grilling", "Spec"] as const
+export const PHASES = ["Setup", "Idea", "Grilling", "Spec", "Mockups"] as const
 
 export const isReady = (qs: Question[]) => qs.length === 1 && qs[0].header === "Ready"
 
@@ -143,8 +143,8 @@ function apply(s: RunState, e: ServerEvent): RunState {
       return { ...s, items: [...s.items, { kind: "error", id: `e${e.seq}`, message: e.message, tag: e.kind }] }
     case "outputs": {
       const o = (e.outputs ?? e) as Outputs
-      const next = { ...s, outputs: { ...o, adrs: o.adrs ?? [], attachments: o.attachments ?? [] } }
-      return o.spec ? advance(next, 3) : next
+      const next = { ...s, outputs: { ...o, adrs: o.adrs ?? [], attachments: o.attachments ?? [], mockups: o.mockups ?? null } }
+      return o.mockups ? advance(next, 4) : o.spec ? advance(next, 3) : next
     }
     case "models":
       return { ...s, models: { current: e.current ?? "", options: e.options } }

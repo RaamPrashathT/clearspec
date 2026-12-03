@@ -1,0 +1,1 @@
+root = App("Kit", [Nav("Kit", "SCR-kit"), Nav("Bare", "SCR-bare")], "Sam Lee", "Admin")
