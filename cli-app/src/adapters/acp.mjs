@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isWin } from "../agents.mjs";
-import { buildKickoff, formatAnswers, extractQuestionBlock, withReminder } from "../prompt.mjs";
+import { buildKickoff, formatAnswers, extractQuestions, withReminder } from "../prompt.mjs";
 
 const BRIDGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "mcp-bridge.mjs");
 
@@ -98,7 +98,7 @@ export class AcpAdapter {
       const name = init.agentInfo?.title ?? init.agentInfo?.name ?? s.agent.name;
       s.emitEvent({ type: "text", role: "system", id: "init", text: `Connected to ${name}${init.agentInfo?.version ? " " + init.agentInfo.version : ""} over ACP.` });
       s.watchOutputs();
-      this.prompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, channel: "mcp" }), { silent: true });
+      this.prompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), channel: "mcp" }), { silent: true });
     } catch (err) {
       const hint = err.code === -32000 || /auth/i.test(err.message) ? `\n${s.agent.loginHint}` : "";
       this.fail(`${err.message}${hint}`, hint ? "login" : "other");
@@ -273,9 +273,9 @@ export class AcpAdapter {
       this.turnActive = false;
       this.s.refreshOutputs();
       if (res.stopReason === "cancelled") return this.s.setState("stopped");
-      // Fallback channel: questions written as a fenced block instead of the MCP tool.
+      // Fallback channel: questions written in chat (fenced block or ❓/➡️ round) instead of the MCP tool.
       if (!this.askedThisTurn) {
-        const qs = extractQuestionBlock(this.turnText);
+        const qs = extractQuestions(this.turnText);
         if (qs) { this.askFromAgent(qs); return; }
       }
       if (this.queue.length) return this.prompt(this.queue.shift(), { silent: true });

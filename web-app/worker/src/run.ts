@@ -21,7 +21,13 @@ const MIME: Record<string, string> = {
   html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
   json: "application/json", md: "text/markdown; charset=utf-8", yaml: "text/yaml; charset=utf-8", yml: "text/yaml; charset=utf-8",
   svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", txt: "text/plain; charset=utf-8",
+  csv: "text/csv; charset=utf-8", pdf: "application/pdf",
 }
+
+/** Uploaded attachments live here until the runner fetches them. Never served through /files. */
+export const ATTACH_DIR = ".attachments-in/"
+
+const mimeOf = (path: string) => MIME[path.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream"
 
 export class Run extends DurableObject<Env> {
   sql: SqlStorage
@@ -83,12 +89,37 @@ export class Run extends DurableObject<Env> {
     return { ok: true }
   }
 
-  file(uid: string, path: string): { data: ArrayBuffer; type: string } | null {
-    if (!this.owns(uid)) return null
+  private blob(path: string): { data: ArrayBuffer; type: string } | null {
     const row = this.sql.exec(`SELECT data FROM files WHERE path = ?`, path).toArray()[0]
-    if (!row) return null
-    const ext = path.split(".").pop()?.toLowerCase() ?? ""
-    return { data: row.data as ArrayBuffer, type: MIME[ext] ?? "application/octet-stream" }
+    return row ? { data: row.data as ArrayBuffer, type: mimeOf(path) } : null
+  }
+
+  file(uid: string, path: string): { data: ArrayBuffer; type: string } | null {
+    if (!this.owns(uid) || path.startsWith(ATTACH_DIR)) return null
+    return this.blob(path)
+  }
+
+  /** Keep uploaded attachments until the runner has fetched them. False if the user doesn't own the run. */
+  storeAttachments(uid: string, files: { name: string; data: ArrayBuffer }[]): boolean {
+    if (!this.owns(uid)) return false
+    for (const f of files) {
+      this.sql.exec(
+        `INSERT INTO files (path, data, mtime) VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, mtime = excluded.mtime`,
+        ATTACH_DIR + f.name, f.data, Date.now(),
+      )
+    }
+    return true
+  }
+
+  /** The runner's run token (same check as the runner WebSocket). */
+  checkToken(token: string): boolean {
+    const t = this.get("token")
+    return !!t && safeEqual(token, t)
+  }
+
+  /** An attachment's bytes, for the runner. Caller checks the token first. */
+  attachment(name: string): { data: ArrayBuffer; type: string } | null {
+    return this.blob(ATTACH_DIR + name)
   }
 
   private events(): unknown[] {

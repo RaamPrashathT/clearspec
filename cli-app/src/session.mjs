@@ -4,6 +4,10 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+const ATTACH_EXT = /\.(png|jpe?g|pdf|md|txt|csv)$/i;
+const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
+const ATTACH_MAX_FILES = 5;
+
 export class Session extends EventEmitter {
   constructor({ agent, authMode, projectDir, idea, model, effort, budgetUsd }) {
     super();
@@ -23,7 +27,9 @@ export class Session extends EventEmitter {
     this.usage = { costUsd: 0, inputTokens: 0, outputTokens: 0 };
     this.outputsKey = "";
     this.startedAt = Date.now();
-    this.preexisting = this.snapshotSpecs(); // spec folders from earlier runs stay hidden unless this run changes them
+    this.slug = this.pickSlug();
+    try { fs.mkdirSync(this.featureDir, { recursive: true }); } catch {} // reserves the slug
+    this.setupState = "needed";
     this.watcher = null;
   }
 
@@ -101,61 +107,93 @@ export class Session extends EventEmitter {
     }
   }
 
+  // ---------- slug, setup, attachments ----------
+
+  /** kebab-case of the idea's first 6 words (a–z0–9, ≤ 40 chars); -2, -3… while .scratch/<slug>/ exists. */
+  pickSlug() {
+    let base = this.idea.toLowerCase().trim().split(/\s+/).slice(0, 6).join(" ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "idea";
+    let slug = base;
+    for (let n = 2; fs.existsSync(path.join(this.projectDir, ".scratch", slug)); n++) slug = `${base.slice(0, 40 - String(n).length - 1)}-${n}`;
+    return slug;
+  }
+
+  get featureDir() { return path.join(this.projectDir, ".scratch", this.slug); }
+  get attachDir() { return path.join(this.featureDir, "attachments"); }
+  get issueTracker() { return path.join(this.projectDir, "docs", "agents", "issue-tracker.md"); }
+
+  /** Emit the setup state once at start; while it is "needed", refreshOutputs() notices the file appearing. */
+  startSetup() {
+    this.setupState = fs.existsSync(this.issueTracker) ? "done" : "needed";
+    this.emitEvent({ type: "setup", state: this.setupState });
+  }
+
+  checkSetup() {
+    if (this.setupState !== "needed" || !fs.existsSync(this.issueTracker)) return;
+    this.setupState = "done";
+    const files = ["CLAUDE.md", "AGENTS.md"].filter((f) => fs.existsSync(path.join(this.projectDir, f)));
+    try { for (const f of fs.readdirSync(path.join(this.projectDir, "docs", "agents")).sort()) if (f.endsWith(".md")) files.push(`docs/agents/${f}`); } catch {}
+    this.emitEvent({ type: "setup", state: "done", files });
+  }
+
+  rel(p) { return path.relative(this.projectDir, p).split(path.sep).join("/"); }
+
+  /** Attachment paths saved so far, relative to projectDir. */
+  attachmentPaths() {
+    try { return fs.readdirSync(this.attachDir).filter((f) => fs.statSync(path.join(this.attachDir, f)).isFile()).sort().map((f) => this.rel(path.join(this.attachDir, f))); }
+    catch { return []; }
+  }
+
+  /** Save files [{ name, base64 }] into .scratch/<slug>/attachments/ (contract §5.4). Throws on a bad file. */
+  saveAttachments(files) {
+    if (!Array.isArray(files) || !files.length || files.length > ATTACH_MAX_FILES) throw new Error(`Attach 1–${ATTACH_MAX_FILES} files at a time.`);
+    const decoded = files.map((f) => {
+      const name = String(f?.name ?? "").replace(/[^a-zA-Z0-9._-]/g, "-").replace(/^\.+/, "");
+      if (!name || !ATTACH_EXT.test(name)) throw new Error(`${name || "File"}: only png, jpg, pdf, md, txt and csv can be attached.`);
+      if (typeof f.base64 !== "string") throw new Error(`${name}: no content.`);
+      const data = Buffer.from(f.base64, "base64");
+      if (data.length > ATTACH_MAX_BYTES) throw new Error(`${name} is larger than 10 MB.`);
+      return { name, data };
+    });
+    fs.mkdirSync(this.attachDir, { recursive: true });
+    const saved = decoded.map(({ name, data }) => {
+      const ext = path.extname(name), stem = name.slice(0, name.length - ext.length);
+      let target = path.join(this.attachDir, name);
+      for (let n = 2; fs.existsSync(target); n++) target = path.join(this.attachDir, `${stem}-${n}${ext}`);
+      fs.writeFileSync(target, data);
+      return this.rel(target);
+    });
+    this.emitEvent({ type: "attachments", files: saved });
+    this.refreshOutputs();
+    this.attachedOnce?.();
+    return saved;
+  }
+
   // ---------- outputs on disk ----------
 
-  get specRoot() {
-    return path.join(this.projectDir, "clearspec");
-  }
-
-  /** Newest modification time of a spec folder's REQUIREMENTS.md and mockups. */
-  specMtime(dir) {
-    let newest = 0;
-    const visit = (p, depth) => {
-      let st; try { st = fs.statSync(p); } catch { return; }
-      newest = Math.max(newest, st.mtimeMs);
-      if (st.isDirectory() && depth > 0) for (const f of fs.readdirSync(p)) visit(path.join(p, f), depth - 1);
-    };
-    visit(path.join(dir, "REQUIREMENTS.md"), 0);
-    visit(path.join(dir, "mockups"), 2);
-    return newest;
-  }
-
-  snapshotSpecs() {
-    const root = this.specRoot;
-    if (!fs.existsSync(root)) return new Set();
-    return new Set(fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name));
-  }
-
-  /** clearspec/<name>/ folders this run created or changed, with what they contain. */
+  /** Outputs per contract §3: this run's spec, the shared glossary and ADRs, and the saved attachments. */
   scanOutputs() {
-    const root = this.specRoot;
-    if (!fs.existsSync(root)) return [];
-    return fs.readdirSync(root, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && !d.name.startsWith("."))
-      .filter((d) => !this.preexisting.has(d.name) || this.specMtime(path.join(root, d.name)) > this.startedAt)
-      .map((d) => {
-        const dir = path.join(root, d.name);
-        const req = path.join(dir, "REQUIREMENTS.md");
-        const mockDir = path.join(dir, "mockups");
-        const entry = ["index.html", "api.html", "cli.html"].find((f) => fs.existsSync(path.join(mockDir, f)));
-        const screens = fs.existsSync(mockDir)
-          ? fs.readdirSync(mockDir).filter((f) => f.endsWith(".html")).sort()
-          : [];
-        return {
-          name: d.name,
-          requirements: fs.existsSync(req) ? { mtime: fs.statSync(req).mtimeMs } : null,
-          mockupEntry: entry ? `${d.name}/mockups/${entry}` : null,
-          screens: screens.map((f) => `${d.name}/mockups/${f}`),
-        };
-      });
+    const stat = (abs) => {
+      try { const st = fs.statSync(abs); return st.isFile() ? { path: this.rel(abs), mtime: st.mtimeMs } : null; } catch { return null; }
+    };
+    const adrDir = path.join(this.projectDir, "docs", "adr");
+    let adrs = [];
+    try { adrs = fs.readdirSync(adrDir).filter((f) => f.endsWith(".md")).map((f) => stat(path.join(adrDir, f))).filter(Boolean).sort((x, y) => x.path.localeCompare(y.path)); } catch {}
+    const spec = stat(path.join(this.featureDir, "spec.md"));
+    return {
+      spec: spec && spec.mtime >= this.startedAt - 1000 ? spec : null,
+      glossary: stat(path.join(this.projectDir, "GLOSSARY.md")),
+      adrs,
+      attachments: this.attachmentPaths(),
+    };
   }
 
   refreshOutputs() {
+    this.checkSetup();
     const outputs = this.scanOutputs();
     const key = JSON.stringify(outputs);
     if (key !== this.outputsKey) {
       this.outputsKey = key;
-      this.emitEvent({ type: "outputs", outputs });
+      this.emitEvent({ type: "outputs", ...outputs });
     }
   }
 
@@ -163,13 +201,13 @@ export class Session extends EventEmitter {
     let timer = null;
     const kick = () => { clearTimeout(timer); timer = setTimeout(() => this.refreshOutputs(), 400); };
     try {
-      fs.mkdirSync(this.specRoot, { recursive: true });
-      this.watcher = fs.watch(this.specRoot, { recursive: true }, kick);
+      fs.mkdirSync(this.featureDir, { recursive: true });
+      this.watcher = fs.watch(this.featureDir, { recursive: true }, kick);
     } catch {
       this.watcher = null;
     }
-    // Poll as a backstop: recursive watch is unreliable on some file systems.
-    this.poll = setInterval(() => this.refreshOutputs(), 4000);
+    // Poll as a backstop (and for GLOSSARY.md, docs/): recursive watch is unreliable on some file systems.
+    this.poll = setInterval(() => this.refreshOutputs(), 2000);
   }
 
   dispose() {
@@ -183,7 +221,7 @@ export class Session extends EventEmitter {
   summary() {
     return {
       id: this.id, agent: this.agent.id, agentName: this.agent.name, authMode: this.authMode,
-      projectDir: this.projectDir, idea: this.idea, model: this.model, budgetUsd: this.budgetUsd, state: this.state, createdAt: this.createdAt, usage: this.usage,
+      projectDir: this.projectDir, slug: this.slug, idea: this.idea, model: this.model, budgetUsd: this.budgetUsd, state: this.state, createdAt: this.createdAt, usage: this.usage,
     };
   }
 }

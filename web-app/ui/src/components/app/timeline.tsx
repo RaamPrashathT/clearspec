@@ -1,6 +1,6 @@
 import * as React from "react"
 import {
-  AlertTriangleIcon, BrainIcon, CircleCheckIcon, CircleXIcon, CopyIcon, FileTextIcon, GlobeIcon,
+  AlertTriangleIcon, BrainIcon, PaperclipIcon, CircleCheckIcon, CircleXIcon, CopyIcon, FileTextIcon, GlobeIcon,
   PencilIcon, SearchIcon, SquareTerminalIcon, UsersIcon, WrenchIcon,
 } from "lucide-react"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -95,7 +95,7 @@ function AnswerSummary({ item }: { item: Extract<Item, { kind: "question" }> }) 
       {Object.entries(item.answers).map(([q, a]) => (
         <div key={q} className="grid gap-0.5">
           <span className="text-xs text-muted-foreground">{q}</span>
-          <span>{a === EXPLAIN ? "Asked for an example first" : Array.isArray(a) ? a.join(", ") : a}</span>
+          <span className={a == null ? "text-muted-foreground" : undefined}>{a == null ? "Skipped" : a === EXPLAIN ? "Asked for an example first" : Array.isArray(a) ? a.join(", ") || "Skipped" : a}</span>
         </div>
       ))}
     </div>
@@ -146,6 +146,17 @@ export function Timeline({ items, busy, working, onStop, onSetup, empty }: {
             {items.map((it, idx) => (
               <MessageScrollerItem key={`${it.kind}-${it.id}`} messageId={`${it.kind}-${it.id}`} scrollAnchor={it.kind === "user"}>
                 {it.kind === "sys" && <p className="text-center text-xs text-muted-foreground">{it.text}</p>}
+                {it.kind === "setup" && (
+                  <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    <p className="font-medium text-foreground">Project set up</p>
+                    <p className="mt-0.5">Wrote {it.files.map((f, i) => <span key={f}>{i > 0 && ", "}<code className="font-mono">{f}</code></span>)}</p>
+                  </div>
+                )}
+                {it.kind === "attached" && (
+                  <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                    <PaperclipIcon className="size-3" /> Attached {it.files.map((f) => f.split("/").pop()).join(", ")}
+                  </p>
+                )}
                 {it.kind === "user" && <div className="ms-auto w-fit max-w-[85%] rounded-xl bg-muted px-3.5 py-2.5 text-sm whitespace-pre-wrap">{it.text}</div>}
                 {it.kind === "agent" && <Markdown text={it.text} className="text-sm" />}
                 {it.kind === "thought" && <Thought text={it.text} active={busy && it === lastThought && idx === lastIdx} />}

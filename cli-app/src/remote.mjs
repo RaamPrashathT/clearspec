@@ -55,24 +55,6 @@ export async function startLocalEngine({ skillDir, defaultProject }) {
   return { call, watch, close: srv.close };
 }
 
-/** Every file of a spec folder (REQUIREMENTS.md, mockups/**), relative to clearspec/. */
-function listSpecFiles(specRoot, name) {
-  const out = [];
-  const walk = (dir, rel, depth) => {
-    let entries;
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    for (const d of entries) {
-      if (d.name.startsWith(".") || d.name === "node_modules") continue;
-      const full = path.join(dir, d.name);
-      const r = `${rel}/${d.name}`;
-      if (d.isDirectory() && depth < 4) walk(full, r, depth + 1);
-      else if (d.isFile()) out.push({ full, rel: r });
-    }
-  };
-  walk(path.join(specRoot, name), name, 0);
-  return out;
-}
-
 /**
  * Relay one run between the local engine and the cloud.
  * Upstream protocol (JSON over WebSocket to /ws/runner/:runId?token=…):
@@ -104,7 +86,10 @@ export async function bridgeRun({ engine, server, runId, runToken, body }) {
         for (const msg of sent.slice(m.received ?? 0)) ws.send(JSON.stringify(msg));
         up = ws;
       } else if (m.t === "cmd" && session) {
-        try { await engine.call(`/api/sessions/${session.id}/${m.cmd}`, m.body ?? {}); }
+        try {
+          if (m.cmd === "attach") await attach(m.body);
+          else await engine.call(`/api/sessions/${session.id}/${m.cmd}`, m.body ?? {});
+        }
         catch (err) { push({ t: "event", e: { type: "notice", severity: "warning", title: `Couldn't ${m.cmd}`, description: err.message } }); }
       }
     });
@@ -124,17 +109,31 @@ export async function bridgeRun({ engine, server, runId, runToken, body }) {
   })();
   for (let i = 0; i < 50 && !up; i++) await sleep(200);
 
-  function syncFiles(outputs) {
+  /** Download the attachments the cloud holds, then hand them to the engine (contract §5.3). */
+  async function attach(body) {
+    const files = [];
+    for (const { name } of body?.files ?? []) {
+      const res = await fetch(`${server.replace(/\/$/, "")}/runner/${runId}/attachment/${encodeURIComponent(name)}?token=${encodeURIComponent(runToken)}`);
+      if (!res.ok) throw new Error(`${name}: download failed (HTTP ${res.status})`);
+      files.push({ name, base64: Buffer.from(await res.arrayBuffer()).toString("base64") });
+    }
+    await engine.call(`/api/sessions/${session.id}/attach`, { files });
+  }
+
+  /** Upload the run's outputs and docs/agents/*, paths relative to projectDir (contract §4). Only changed files are sent. */
+  function syncFiles(o) {
     if (!session) return;
-    const root = path.join(session.projectDir, "clearspec");
-    for (const o of outputs) {
-      for (const f of listSpecFiles(root, o.name)) {
-        let st; try { st = fs.statSync(f.full); } catch { continue; }
-        if (fileTimes.get(f.rel) === st.mtimeMs) continue;
-        fileTimes.set(f.rel, st.mtimeMs);
-        if (st.size > MAX_FILE) { push({ t: "event", e: { type: "notice", severity: "warning", title: "File too large to preview", description: f.rel } }); continue; }
-        push({ t: "file", path: f.rel, data: fs.readFileSync(f.full).toString("base64"), mtime: st.mtimeMs });
-      }
+    const rels = [o.spec?.path, o.glossary?.path, ...(o.adrs ?? []).map((a) => a.path), ...(o.attachments ?? [])].filter(Boolean);
+    try {
+      for (const f of fs.readdirSync(path.join(session.projectDir, "docs", "agents"))) rels.push(`docs/agents/${f}`);
+    } catch {}
+    for (const rel of rels) {
+      const full = path.join(session.projectDir, rel);
+      let st; try { st = fs.statSync(full); } catch { continue; }
+      if (!st.isFile() || fileTimes.get(rel) === st.mtimeMs) continue;
+      fileTimes.set(rel, st.mtimeMs);
+      if (st.size > MAX_FILE) { push({ t: "event", e: { type: "notice", severity: "warning", title: "File too large to preview", description: rel } }); continue; }
+      push({ t: "file", path: rel, data: fs.readFileSync(full).toString("base64"), mtime: st.mtimeMs });
     }
   }
 
@@ -157,7 +156,8 @@ export async function bridgeRun({ engine, server, runId, runToken, body }) {
       const events = e.type === "hello" ? e.events : [e];
       for (const ev of events) {
         push({ t: "event", e: ev });
-        if (ev.type === "outputs") syncFiles(ev.outputs);
+        if (ev.type === "outputs") syncFiles(ev);
+        if (ev.type === "setup" && ev.state === "done") syncFiles({}); // docs/agents/* written by setup
         if (ev.type === "status" && ["done", "stopped", "error"].includes(ev.state)) setTimeout(resolve, 500);
       }
     });

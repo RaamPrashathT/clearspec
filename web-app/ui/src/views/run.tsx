@@ -10,7 +10,7 @@ import { ApprovalDock, QuestionDock } from "@/components/app/question-dock"
 import { LimitBar, RunHeader, Stepper } from "@/components/app/run-header"
 import { Timeline } from "@/components/app/timeline"
 import { pendingItem, useRun } from "@/hooks/use-run"
-import { api, baseName, loadForm, saveForm } from "@/lib/api"
+import { api, baseName, loadForm, saveForm, uploadAttachments } from "@/lib/api"
 import type { Config, ModelOption, Pending, ProbeInfo } from "@/lib/types"
 
 const EXAMPLES = [
@@ -48,13 +48,15 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
 
   const efforts = info?.models.find((m) => m.value === model)?.efforts ?? info?.efforts ?? null
 
-  async function start(text: string) {
+  async function start(text: string, files: File[] = []) {
     setStarting(true)
     setError("")
     const e = efforts?.includes(effort) ? effort : ""
     saveForm({ models: { ...(loadForm().models ?? {}), ...(model ? { [key]: model } : {}) }, effort: e, budget })
     try {
-      const s = await api<{ id: string }>("/api/sessions", { ...pending, idea: text, model, effort: e, budgetUsd: Number(budget) || undefined })
+      const s = await api<{ id: string }>("/api/sessions", { ...pending, idea: text, model, effort: e, budgetUsd: Number(budget) || undefined, ...(files.length ? { attachments: files.length } : {}) })
+      // The run holds its kickoff briefly for these; a failed upload shouldn't lose the run.
+      if (files.length) await uploadAttachments(s.id, files).catch(() => {})
       onStarted(s.id)
     } catch (err: any) {
       setIdea(text)
@@ -110,12 +112,12 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
 }
 
 export function RunView({ runId, onHome }: { runId: string; onHome: () => void }) {
-  const { state, setPhase } = useRun(runId)
+  const { state } = useRun(runId)
   const s = state.session
   const pending = pendingItem(state.items)
   const busy = ["running", "starting"].includes(state.status) && !pending
-  const showPreview = state.phase >= 3
-  const onConfirmed = React.useCallback(() => setPhase(3), [setPhase])
+  const o = state.outputs
+  const showPreview = Boolean(o && (o.spec || o.glossary || o.adrs.length))
 
   // Tab title tells you when it's your move, even from another tab.
   React.useEffect(() => {
@@ -127,7 +129,30 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
   const [problem, setProblem] = React.useState("")
   const call = (path: string, body: unknown) => { setProblem(""); return api(path, body).catch((e: Error) => setProblem(e.message)) }
   const stop = () => call(`/api/sessions/${runId}/stop`, {})
-  const send = (text: string) => { call(`/api/sessions/${runId}/message`, { text }) }
+  // Attachments are uploaded first; the message then names where they landed so the agent can read them.
+  const latest = React.useRef(state)
+  latest.current = state
+  const send = async (text: string, files: File[] = []) => {
+    let message = text
+    if (files.length) {
+      setProblem("")
+      const before = latest.current.attached.n
+      try {
+        const up = await uploadAttachments(runId, files)
+        // The runner reports the saved paths in an `attachments` event; give it a few seconds.
+        for (let i = 0; i < 30 && latest.current.attached.n === before; i++) await new Promise((r) => setTimeout(r, 250))
+        const slug = latest.current.session?.slug
+        const paths = latest.current.attached.n > before
+          ? latest.current.attached.files
+          : up.files.map((f) => `.scratch/${slug ?? "<slug>"}/attachments/${f.name}`)
+        message = `${text}\n\nAttached: ${paths.join(", ")}`
+      } catch (e: any) {
+        setProblem(`Couldn't attach files: ${e.message}`)
+        return
+      }
+    }
+    call(`/api/sessions/${runId}/message`, { text: message })
+  }
   const switchModel = (value: string) => { call(`/api/sessions/${runId}/model`, { value }) }
 
   return (
@@ -141,7 +166,7 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
       />
       <div className={cn("grid min-h-0 flex-1", showPreview ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" : "grid-cols-1")}>
         <section className="flex min-h-0 min-w-0 flex-col">
-          <div className="shrink-0 border-b px-4 py-2.5"><div className="mx-auto max-w-3xl"><Stepper phase={state.phase} done={state.status === "done" && state.phase >= 5} /></div></div>
+          <div className="shrink-0 border-b px-4 py-2.5"><div className="mx-auto max-w-3xl"><Stepper phase={state.phase} done={state.status === "done" && state.phase >= 3} rounds={state.rounds} answered={state.answered} /></div></div>
           <Timeline items={state.items} busy={busy} working={state.status === "starting" ? "Starting the agent…" : state.working} onStop={stop} onSetup={onHome} />
           <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
             {pending?.kind === "question" && <QuestionDock key={pending.id} runId={runId} item={pending} />}
@@ -160,24 +185,10 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
         </section>
         {showPreview && (
           <section className="hidden min-h-0 min-w-0 flex-col border-s lg:flex">
-            <PreviewPane runId={runId} outputs={state.outputs} onConfirmed={onConfirmed} />
+            <PreviewPane runId={runId} outputs={state.outputs} />
           </section>
         )}
-        {/* Watch the spec even while the pane is hidden, so "Confirmed" opens it. */}
-        {!showPreview && state.outputs.length > 0 && <SpecWatcher runId={runId} outputs={state.outputs} onConfirmed={onConfirmed} />}
       </div>
     </div>
   )
-}
-
-function SpecWatcher({ runId, outputs, onConfirmed }: { runId: string; outputs: { name: string; requirements: { mtime: number } | null }[]; onConfirmed: () => void }) {
-  const spec = outputs[outputs.length - 1]
-  const mtime = spec?.requirements?.mtime
-  React.useEffect(() => {
-    if (!spec?.requirements) return
-    fetch(`/files/${runId}/${encodeURIComponent(spec.name)}/REQUIREMENTS.md`).then((r) => (r.ok ? r.text() : "")).then((t) => {
-      if (/Status:\s*\**Confirmed/i.test(t)) onConfirmed()
-    })
-  }, [runId, spec?.name, mtime, onConfirmed])
-  return null
 }

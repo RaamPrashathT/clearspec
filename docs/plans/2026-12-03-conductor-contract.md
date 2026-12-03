@@ -65,7 +65,7 @@ Allowed: `.png .jpg .jpeg .pdf .md .txt .csv`; ≤ 10 MB each; ≤ 5 per message
 
 ## 6. First message with attachments
 
-The idea is sent as part of `POST /api/sessions` today (kickoff). With attachments, the UI: creates the run with the idea, then immediately uploads attachments; the CLI holds the kickoff until either 3 s pass with no `attach` command or the first `attach` has been saved, whichever is first, if the create body has `attachments: n > 0`. Kickoff then lists the saved attachment paths.
+The idea is sent as part of `POST /api/sessions` today (kickoff). With attachments, the UI: creates the run with the idea, then immediately uploads attachments; the CLI holds the kickoff until either 30 s pass with no `attach` command or the first `attach` has been saved, whichever is first, if the create body has `attachments: n > 0`. Kickoff then lists the saved attachment paths.
 
 ## 7. Stepper (UI only, from events)
 

@@ -1,6 +1,6 @@
 # clearspec skill
 
-The skill itself is `SKILL.md` with its `references/`, `assets/` and `scripts/`.
+The skill is the conductor `SKILL.md` plus `vendor/mattpocock/` (Matt Pocock's skills, unedited, MIT; pinned in `vendor/LOCK.json`). `scripts/` and `assets/` hold the parked mockup tooling.
 
 ## Install in a project
 

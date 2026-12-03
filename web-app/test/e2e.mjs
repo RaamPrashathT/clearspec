@@ -105,6 +105,18 @@ try {
   const list = await api("/api/sessions");
   assert.ok(list.some((r) => r.id === run.id), "run is missing from the runs list");
 
+  // 6b. Attachments: a text file is accepted, a .exe is refused, and uploads are not served through /files.
+  const upload = (name, text) => {
+    const form = new FormData();
+    form.append("files", new Blob([text]), name);
+    return fetch(`${server}/api/sessions/${run.id}/attach`, { method: "POST", headers: { cookie }, body: form });
+  };
+  const ok = await upload("notes v2.txt", "attached notes");
+  assert.equal(ok.status, 200, await ok.text());
+  assert.deepEqual((await ok.json()).files, [{ name: "notes-v2.txt", size: 14 }]);
+  assert.equal((await upload("evil.exe", "x")).status, 400);
+  assert.equal((await fetch(`${server}/files/${run.id}/.attachments-in/notes-v2.txt`, { headers: { cookie } })).status, 404);
+
   // 7. Other users' data stays private: no cookie, no access.
   assert.equal((await fetch(`${server}/api/connectors`)).status, 401);
   assert.equal((await fetch(`${server}/files/${run.id}/mock-spec/REQUIREMENTS.md`)).status, 401);

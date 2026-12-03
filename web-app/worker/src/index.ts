@@ -51,6 +51,14 @@ export default {
         inner.pathname = "/runner"
         return run(env, m[1]).fetch(new Request(inner, req))
       }
+      // The runner downloads uploaded attachments with its run token (same check as /ws/runner).
+      m = /^\/runner\/([a-f0-9]+)\/attachment\/([a-zA-Z0-9._-]+)$/.exec(p)
+      if (m && validRunId(m[1])) {
+        const stub = run(env, m[1])
+        if (!(await stub.checkToken(url.searchParams.get("token") ?? ""))) return err("forbidden", 403)
+        const f = await stub.attachment(m[2])
+        return f ? new Response(f.data, { headers: { "content-type": f.type, "cache-control": "no-store" } }) : err("not found", 404)
+      }
       m = /^\/api\/runner\/([a-f0-9]+)\/body$/.exec(p)
       if (m && validRunId(m[1])) {
         const body = await run(env, m[1]).body(url.searchParams.get("token") ?? "")
@@ -120,6 +128,9 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
   }
   if (p === "/api/sessions" && req.method === "POST") return createRun(req, env, user)
 
+  m = /^\/api\/sessions\/([a-f0-9]+)\/attach$/.exec(p)
+  if (m && validRunId(m[1]) && req.method === "POST") return attachFiles(req, env, user, m[1])
+
   m = /^\/api\/sessions\/([a-f0-9]+)\/(stop|message|answer|model)$/.exec(p)
   if (m && req.method === "POST") {
     const r = await run(env, m[1]).command(user.uid, m[2], await readJson(req))
@@ -152,6 +163,32 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
   return err("not found", 404)
 }
 
+// Same rules as the UI and the CLI: these extensions, 10 MB each, 5 files per upload.
+const ATTACH_EXT = ["png", "jpg", "jpeg", "pdf", "md", "txt", "csv"]
+const MAX_ATTACH_BYTES = 10 * 1024 * 1024
+const MAX_ATTACH_FILES = 5
+
+/** Store uploaded files in the run, then tell the runner to fetch them. */
+async function attachFiles(req: Request, env: Env, user: User, runId: string) {
+  const form = await req.formData().catch(() => null)
+  const picked = (form?.getAll("files") ?? []).filter((f): f is File => typeof f !== "string")
+  if (picked.length === 0) return err("Attach at least one file.")
+  if (picked.length > MAX_ATTACH_FILES) return err(`Attach at most ${MAX_ATTACH_FILES} files at a time.`)
+
+  const files: { name: string; size: number; data: ArrayBuffer }[] = []
+  for (const f of picked) {
+    const ext = f.name.includes(".") ? f.name.split(".").pop()!.toLowerCase() : ""
+    if (!ATTACH_EXT.includes(ext)) return err(`${f.name}: only ${ATTACH_EXT.join(", ")} files can be attached.`)
+    if (f.size > MAX_ATTACH_BYTES) return err(`${f.name} is larger than 10 MB.`)
+    files.push({ name: f.name.replace(/[^a-zA-Z0-9._-]/g, "-"), size: f.size, data: await f.arrayBuffer() })
+  }
+
+  const meta = files.map(({ name, size }) => ({ name, size }))
+  if (!(await run(env, runId).storeAttachments(user.uid, files))) return err("not found", 404)
+  const r = await run(env, runId).command(user.uid, "attach", { files: meta })
+  return r.ok ? json({ files: meta }) : err(r.error ?? "failed", r.error === "not found" ? 404 : 409)
+}
+
 async function createRun(req: Request, env: Env, user: User) {
   const b = await readJson<any>(req)
   const idea = String(b.idea ?? "").trim()
@@ -171,6 +208,7 @@ async function createRun(req: Request, env: Env, user: User) {
   const body = {
     agentId, customCommand: b.customCommand, projectDir: String(b.projectDir ?? ""),
     idea, model: String(b.model ?? ""), effort: String(b.effort ?? ""), budgetUsd: Number(b.budgetUsd) || undefined,
+    attachments: Math.min(5, Math.max(0, Number(b.attachments) || 0)),
   }
   const summary: RunSummary = {
     id, agent: agentId, agentName: agent.name, projectDir: body.projectDir, idea, model: body.model,

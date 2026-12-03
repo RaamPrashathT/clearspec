@@ -35,7 +35,7 @@ export function LimitBar({ limit, compact }: { limit: Limit; compact?: boolean }
   )
 }
 
-export function Stepper({ phase, done }: { phase: number; done: boolean }) {
+export function Stepper({ phase, done, rounds, answered }: { phase: number; done: boolean; rounds: number; answered: number }) {
   return (
     <ol className="flex items-center gap-1 overflow-x-auto text-xs [scrollbar-width:none]" aria-label="Progress">
       {PHASES.map((name, i) => {
@@ -52,6 +52,9 @@ export function Stepper({ phase, done }: { phase: number; done: boolean }) {
               {complete ? <CheckIcon className="size-3" /> : i + 1}
             </span>
             <span className={cn("whitespace-nowrap text-muted-foreground", (complete || now) && "text-foreground", now && "font-medium", !now && "max-md:hidden")}>{name}</span>
+            {name === "Grilling" && rounds > 0 && (
+              <span className="whitespace-nowrap text-muted-foreground tabular-nums">· Round {rounds} · {answered} answered</span>
+            )}
           </li>
         )
       })}

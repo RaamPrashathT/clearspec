@@ -41,9 +41,9 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
     res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify(body));
   };
-  const readJson = (req) => new Promise((resolve, reject) => {
+  const readJson = (req, max = 2e6) => new Promise((resolve, reject) => {
     let data = "";
-    req.on("data", (c) => { data += c; if (data.length > 2e6) req.destroy(); });
+    req.on("data", (c) => { data += c; if (data.length > max) req.destroy(); });
     req.on("end", () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); } });
   });
 
@@ -72,6 +72,7 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
     const s = new Session({ agent, authMode: "cli", projectDir, idea, model: String(body.model ?? ""), effort: String(body.effort ?? ""), budgetUsd: Number(body.budgetUsd) || 0 });
     // The idea is the first chat message, so the run reads like a conversation from the start.
     s.emitEvent({ type: "text", role: "user", id: "idea", text: idea });
+    s.startSetup();
     const appUrl = `http://127.0.0.1:${server.address().port}`;
     if (agent.kind === "claude-sdk") {
       s.adapter = new ClaudeSdkAdapter(s, { skillDir });
@@ -82,7 +83,11 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
     }
     sessions.set(s.id, s);
     const failed = (err) => { s.emitEvent({ type: "error", message: err.message }); s.setState("error", err.message); };
-    s.adapter.start().catch((err) => {
+    // With attachments coming (§6), hold the kickoff until the first one is saved or 30 s pass (a 10 MB upload goes browser → cloud → this computer).
+    const hold = Number(body.attachments) > 0
+      ? new Promise((resolve) => { const t = setTimeout(resolve, 30_000); s.attachedOnce = () => { clearTimeout(t); resolve(); }; })
+      : Promise.resolve();
+    hold.then(() => (s.closed ? undefined : s.adapter.start())).catch((err) => {
       // Copilot without its SDK: fall back to the Copilot CLI over ACP, if that is installed.
       if (err.sdkUnavailable && agent.kind === "copilot-sdk" && which(command)) {
         s.emitEvent({ type: "text", role: "system", id: "fallback", text: "The Copilot SDK isn't available here; using the Copilot CLI over ACP instead." });
@@ -131,6 +136,15 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
       if (p === "/api/sessions" && req.method === "POST") {
         const body = await readJson(req);
         try { return send(res, 200, createSession(body).summary()); }
+        catch (err) { return send(res, 400, { error: err.message }); }
+      }
+
+      const am = /^\/api\/sessions\/([^/]+)\/attach$/.exec(p);
+      if (am && req.method === "POST") {
+        const s = sessions.get(am[1]);
+        if (!s) return send(res, 404, { error: "session" });
+        const body = await readJson(req, 80e6); // 5 files of 10 MB, base64
+        try { return send(res, 200, { files: s.saveAttachments(body.files) }); }
         catch (err) { return send(res, 400, { error: err.message }); }
       }
 
