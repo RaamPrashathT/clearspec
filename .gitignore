@@ -16,3 +16,16 @@ Thumbs.db
 # Cloudflare local dev
 .dev.vars
 .wrangler/
+
+# Env files (examples stay tracked)
+.dev.vars*
+!.dev.vars.example
+!.env.example
+
+# Locally installed agent skills (not clearspec's own skills/)
+.agents/
+.claude/skills/
+/skills-lock.json
+
+# Sample apps used for testing
+test-apps/

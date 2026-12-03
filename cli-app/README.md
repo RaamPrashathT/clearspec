@@ -3,7 +3,7 @@
 The small program that lets the clearspec web app use the coding agents on your computer. It is not a local copy of the app: there is no UI here. Open the web app in a browser, choose **Add a computer**, and run the command it shows:
 
 ```bash
-npx -y clearspec@0.1 connect <CODE> --server https://<your-clearspec-worker>
+npx -y clearspec@0.2 connect <CODE> --server https://<your-clearspec-worker>
 ```
 
 Keep that window open. Runs started in the web app then run here, with the agent logins you already have. Nothing is installed globally. Needs Node 20+.

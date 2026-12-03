@@ -36,7 +36,16 @@ if (!screens.length) { console.log('ERROR no screens to compare'); process.exit(
 
 const DENS = [['dense', 'Dense'], ['standard', 'Standard'], ['roomy', 'Roomy']];
 const docs = {};
-for (const s of screens) { try { docs[s.id] = fs.readFileSync(path.join(out, `${s.id}.html`), 'utf8'); } catch { /* render failed */ } }
+let sharedCss = '';
+for (const s of screens) {
+  try {
+    let h = fs.readFileSync(path.join(out, `${s.id}.html`), 'utf8');
+    // the page's own CSS is the first <style> block; it is identical on every screen, so embed it once
+    const m = h.match(/<style>([\s\S]*?)<\/style>/);
+    if (m) { sharedCss = sharedCss || m[1]; h = h.replace(m[0], '<!--wfcss-->'); }
+    docs[s.id] = h;
+  } catch { /* render failed */ }
+}
 
 const rows = screens.map((s) => {
   const keys = Object.keys(s.states || { default: 1 });
@@ -52,6 +61,7 @@ const data = {
   app, screens, base: path.relative(process.cwd(), rootAbs).split(path.sep).join('/'),
   inventory: fs.existsSync(invFile) ? fs.readFileSync(invFile, 'utf8') : '',
   source: readJson(path.join(rootAbs, 'source.json')),
+  css: sharedCss,
 };
 if (!data.source && FLAT) {
   // clearspec layout: <project>/clearspec/<name>/mockups/ next to <project>/clearspec/<name>/REQUIREMENTS.md
@@ -91,13 +101,13 @@ main{padding:16px;display:grid;gap:20px;max-width:1700px;margin:0 auto}
 <script>
 ${buildFinal.toString()}
 ${applyBlock.toString()}
-(()=>{const $=(s,r=document)=>[...r.querySelectorAll(s)];const DOCS=JSON.parse(document.getElementById('docs').textContent),DATA=JSON.parse(document.getElementById('data').textContent);
+(()=>{const $=(s,r=document)=>[...r.querySelectorAll(s)];const RAW=JSON.parse(document.getElementById('docs').textContent),DATA=JSON.parse(document.getElementById('data').textContent);const full=(id)=>(RAW[id]||'').replace('<!--wfcss-->','<style>'+DATA.css+'</style>');
 const W={desktop:1200,tablet:820,mobile:390},H={desktop:700,tablet:800,mobile:760};let view='desktop';const states={},heights=new Map();
 const href=(id,d)=>id+'.html?density='+d+'&view='+view+(states[id]?'&state='+encodeURIComponent(states[id]):'');
 function post(f){const row=f.closest('.row'),d=f.closest('.col').dataset.d;try{f.contentWindow.postMessage({wf:1,embed:1,view,density:d,state:states[row.dataset.id]||null},'*')}catch(_){}}
 function fit(){$('.col').forEach(col=>{const f=$('iframe',col)[0];if(!f)return;const sh=$('.shot',col)[0],w=W[view],h=Math.min(heights.get(f)||H[view],2400),sc=sh.clientWidth/w;f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+sc+')';sh.style.height=Math.round(h*sc)+'px'})}
 function links(){$('.row').forEach(r=>$('.col',r).forEach(c=>{$('a.box',c)[0].href=href(r.dataset.id,c.dataset.d)}))}
-$('.row').forEach(r=>$('.col',r).forEach(c=>{const f=document.createElement('iframe');f.title=r.dataset.id+' '+c.dataset.d;f.tabIndex=-1;f.srcdoc=DOCS[r.dataset.id]||'<p>render failed</p>';f.addEventListener('load',()=>post(f));$('.shot',c)[0].appendChild(f)}));
+$('.row').forEach(r=>$('.col',r).forEach(c=>{const f=document.createElement('iframe');f.title=r.dataset.id+' '+c.dataset.d;f.tabIndex=-1;f.srcdoc=full(r.dataset.id)||'<p>render failed</p>';f.addEventListener('load',()=>post(f));$('.shot',c)[0].appendChild(f)}));
 addEventListener('message',e=>{if(!e.data||e.data.wfh==null)return;const f=$('iframe').find(x=>x.contentWindow===e.source);if(!f)return;heights.set(f,e.data.wfh);const h=$('.h',f.closest('.col'))[0];h.textContent='\\u2248 '+e.data.wfh+' px tall';fit()});
 const press=(sel,attr,val)=>$(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));
 const sel=()=>{const o={};$('.row').forEach(r=>{const c=r.querySelector('input:checked');if(c)o[r.dataset.id]=c.value});return o};
@@ -112,11 +122,11 @@ async function finalize(){
  let root;try{root=await window.showDirectoryPicker({mode:'readwrite'})}catch(e){say('Cancelled.','');return}
  const btn=document.getElementById('fin');btn.disabled=true;
  try{
-  let wf=root;try{for(const seg of DATA.base.split('/'))wf=await wf.getDirectoryHandle(seg)}catch(e){say('Pick the project folder (the one that contains "'+DATA.base.split('/')[0]+'/').','err');return}
+  let wf=root;try{for(const seg of DATA.base.split('/'))wf=await wf.getDirectoryHandle(seg)}catch(e){say('Pick the project folder (the one that contains "'+DATA.base.split('/')[0]+'/").','err');return}
   const res=buildFinal({app:DATA.app,specs:DATA.screens,picks,inventory:DATA.inventory,date:new Date().toISOString().slice(0,10),base:DATA.base});
   try{await wf.removeEntry('final',{recursive:true})}catch(e){}
   for(const f of res.files)await put(wf,'final/'+f.path,f.text);
-  for(const s of DATA.screens){const h=(DOCS[s.id]||'').replace(/(<body[^>]*data-density=")[a-z]+(")/,'$1'+picks[s.id]+'$2');await put(wf,'final/html/'+s.id+'.html',h)}
+  for(const s of DATA.screens){const h=full(s.id).replace(/(<body[^>]*data-density=")[a-z]+(")/,'$1'+picks[s.id]+'$2');await put(wf,'final/html/'+s.id+'.html',h)}
   let msg='Saved '+DATA.screens.length+' screens to '+DATA.base+'/final/.';
   if(DATA.source&&DATA.source.requirements){try{const old=await readText(root,DATA.source.requirements);await put(root,DATA.source.requirements,applyBlock(old,res.block));msg+=' Added a "UI mockups" section to '+DATA.source.requirements+'.'}catch(e){msg+=' Could not update '+DATA.source.requirements+' ('+e.message+').'}}
   else msg+=' No requirements file was recorded, so nothing was appended.';

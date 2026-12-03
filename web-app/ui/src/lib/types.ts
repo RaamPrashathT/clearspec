@@ -48,21 +48,33 @@ export type SessionSummary = {
   state: string
   createdAt: string
   where?: string
+  /** Folder name under .scratch/ for this run's spec. */
+  slug?: string
 }
 
 export type Question = {
   question: string
+  /** Topic chip, up to 12 chars. "Ready" is the Write-the-spec gate. */
   header?: string
+  /** The agent's recommended answer; accepting it is "yes". */
+  recommended?: string
   multiSelect?: boolean
-  options: { label: string; description?: string; preview?: string }[]
+  /** 0 or 2-4. Absent means an open question. */
+  options?: { label: string; description?: string; preview?: string }[]
 }
 
-export type Output = {
-  name: string
-  requirements: { mtime: number } | null
-  mockupEntry: string | null
-  screens: string[]
+export type OutputFile = { path: string; mtime: number }
+
+export type Outputs = {
+  type: "outputs"
+  spec: OutputFile | null
+  glossary: OutputFile | null
+  adrs: OutputFile[]
+  attachments: string[]
 }
+
+/** Answers to one round: question text to the answer, null when skipped. */
+export type Answers = Record<string, string | string[] | null>
 
 /** Everything needed to start a run, chosen on the setup page. Held in memory only. */
 export type Pending = {

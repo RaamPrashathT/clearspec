@@ -12,6 +12,33 @@ export async function api<T = any>(path: string, body?: unknown): Promise<T> {
   return data as T
 }
 
+export const ATTACH_TYPES = [".png", ".jpg", ".jpeg", ".pdf", ".md", ".txt", ".csv"]
+export const ATTACH_MAX_BYTES = 10 * 1024 * 1024
+export const ATTACH_MAX_FILES = 5
+
+/** Why these files can't be attached, or "" when they can. */
+export function checkAttachments(files: File[]): string {
+  if (files.length > ATTACH_MAX_FILES) return `Attach at most ${ATTACH_MAX_FILES} files per message.`
+  for (const f of files) {
+    const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
+    if (!ATTACH_TYPES.includes(ext)) return `${f.name}: only ${ATTACH_TYPES.join(" ")} files can be attached.`
+    if (f.size > ATTACH_MAX_BYTES) return `${f.name} is over 10 MB.`
+  }
+  return ""
+}
+
+export const fmtSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`)
+
+/** Multipart upload of attachments to a run. */
+export async function uploadAttachments(runId: string, files: File[]): Promise<{ files: { name: string; size: number }[] }> {
+  const form = new FormData()
+  for (const f of files) form.append("files", f, f.name)
+  const res = await fetch(`/api/sessions/${runId}/attach`, { method: "POST", body: form })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`)
+  return data
+}
+
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
 

@@ -4,25 +4,14 @@
 // If the SDK isn't installed, start() throws an error with `sdkUnavailable: true` and server.mjs falls back to ACP.
 import path from "node:path";
 import { z } from "zod";
-import { buildKickoff, formatAnswers, withReminder } from "../prompt.mjs";
+import { buildKickoff, formatAnswers, extractQuestions, withReminder } from "../prompt.mjs";
+import { questionsShape, ASK_DESCRIPTION } from "../question-schema.mjs";
 
 const inside = (p, base) => {
   const rel = path.relative(path.resolve(base), path.resolve(String(p)));
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 };
 const fwd = (p) => String(p).replaceAll("\\", "/");
-
-const option = z.object({
-  label: z.string().describe("1–5 words. Put \"(Recommended)\" at the end of the recommended option."),
-  description: z.string().describe("What happens if chosen."),
-  preview: z.string().optional().describe("Optional ASCII sketch or code shown next to the option."),
-});
-const question = z.object({
-  question: z.string().describe("One full sentence that makes sense on its own."),
-  header: z.string().max(12).describe("Topic chip, at most 12 characters."),
-  multiSelect: z.boolean().default(false),
-  options: z.array(option).min(2).max(4),
-});
 
 export async function loadCopilotSdk() {
   try { return await import("@github/copilot-sdk"); }
@@ -43,6 +32,7 @@ export class CopilotSdkAdapter {
     this.s = session;
     this.skillDir = skillDir;
     this.askedThisTurn = false;
+    this.turnText = "";
   }
 
   async start() {
@@ -64,8 +54,8 @@ export class CopilotSdkAdapter {
     }).catch(() => {});
 
     const askUser = sdk.defineTool("ask_user", {
-      description: "Show 1–3 multiple-choice questions to the developer in the clearspec app. An \"Other\" free-text field is added automatically. After calling this, END YOUR TURN immediately; the answers arrive as the next user message.",
-      parameters: z.object({ questions: z.array(question).min(1).max(4) }),
+      description: ASK_DESCRIPTION + " After calling this, END YOUR TURN immediately; the answers arrive as the next user message.",
+      parameters: z.object(questionsShape),
       handler: async ({ questions }) => {
         this.askedThisTurn = true;
         this.askFromAgent(questions);
@@ -87,12 +77,12 @@ export class CopilotSdkAdapter {
     this.wire(this.copilot);
     s.watchOutputs();
     s.setState("running");
-    await this.copilot.send({ prompt: buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, channel: "tool" }) });
+    await this.copilot.send({ prompt: buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), channel: "tool" }) });
   }
 
   wire(c) {
     const s = this.s;
-    c.on("assistant.message_delta", (e) => { if (!e.data.parentToolCallId) s.emitEvent({ type: "text-delta", id: e.data.messageId, text: e.data.deltaContent }); });
+    c.on("assistant.message_delta", (e) => { if (!e.data.parentToolCallId) { this.turnText += e.data.deltaContent; s.emitEvent({ type: "text-delta", id: e.data.messageId, text: e.data.deltaContent }); } });
     c.on("assistant.reasoning_delta", (e) => s.emitEvent({ type: "thought-delta", id: e.data.reasoningId, text: e.data.deltaContent }));
     c.on("tool.execution_start", (e) => {
       if (e.data.toolName === "ask_user") return;
@@ -111,7 +101,10 @@ export class CopilotSdkAdapter {
       s.setState("error", msg);
     });
     c.on("session.idle", () => {
+      const qs = !this.askedThisTurn && !s.pending.size ? extractQuestions(this.turnText) : null;
       this.askedThisTurn = false;
+      this.turnText = "";
+      if (qs) { this.askFromAgent(qs); return; }
       if (s.pending.size === 0 && !["error", "stopped", "done"].includes(s.state)) s.setState("idle", "Your turn");
       s.refreshOutputs();
     });
@@ -122,7 +115,7 @@ export class CopilotSdkAdapter {
     const s = this.s;
     const ok = { kind: "approve-once" };
     if (req.kind === "read" && (inside(req.path ?? "", s.projectDir) || inside(req.path ?? "", this.skillDir))) return ok;
-    if (req.kind === "write" && inside(req.fileName ?? req.path ?? "", path.join(s.projectDir, "clearspec"))) return ok;
+    if (req.kind === "write" && inside(req.fileName ?? req.path ?? "", s.projectDir)) return ok;
     if (req.kind === "url") return ok; // research: web search and fetch
     if (req.kind === "custom-tool") return ok; // our ask_user
     if (req.kind === "shell") {

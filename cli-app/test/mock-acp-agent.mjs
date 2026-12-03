@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Fake ACP agent for testing the app without spending tokens.
 // Use it as "Custom ACP agent" with: node <abs path>/test/mock-acp-agent.mjs
-// Turn 1: streams text, runs a tool call, asks for a permission, calls the injected ask_user MCP tool, ends the turn.
-// Turn 2 (the answers): writes clearspec/mock-spec/REQUIREMENTS.md and a one-screen mockup, then ends.
+// Turn 1: streams text, runs a tool call, asks for a permission, calls the injected ask_user MCP tool with an open question
+//   (recommended, no options) and a closed one (options), ends the turn.
+// Turn 2 (the answers): if one was "not answered", re-asks it in chat as a ❓/➡️ round (the fallback channel) and ends.
+// Then: writes docs/agents/issue-tracker.md, GLOSSARY.md, docs/adr/0001-mock.md and .scratch/<slug>/spec.md, and ends.
 import fs from "node:fs";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -15,6 +17,7 @@ const req = (method, params) => new Promise((resolve) => { const id = nextId++; 
 const update = (sessionId, u) => out({ method: "session/update", params: { sessionId, update: u } });
 const say = (sid, text) => { for (const w of text.match(/.{1,12}/gs)) update(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: w } }); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let slug = "mock-spec";
 let model = "mock-large", effort = "medium";
 const configOptions = () => [
   { id: "model", name: "Model", category: "model", type: "select", currentValue: model,
@@ -54,6 +57,7 @@ async function handle(m) {
   if (m.method === "session/prompt") {
     const sid = m.params.sessionId;
     turn++;
+    slug = /^Slug: ([a-z0-9-]+)\./m.exec(m.params.prompt.map((p) => p.text).join("\n"))?.[1] ?? slug;
     if (model === "mock-forbidden") {
       // Like a provider rejecting a model the plan can't use: log it, send a notice, never answer.
       process.stderr.write("INFO starting turn\nERROR 403 Forbidden: model mock-forbidden is not available on your plan\n");
@@ -74,8 +78,8 @@ async function handle(m) {
       });
       say(sid, `\nPermission outcome: ${JSON.stringify(perm.outcome)}\n`);
       const r = await mcp.callTool({ name: "ask_user", arguments: { questions: [
-        { question: "Who uses this most?", header: "User", multiSelect: false, options: [{ label: "Just me (Recommended)", description: "Single user" }, { label: "A team", description: "Shared" }] },
-        { question: "Which platforms are out of Phase 1?", header: "Scope", multiSelect: true, options: [{ label: "macOS", description: "Skip mac", preview: "+------+\n| mac  |\n+------+" }, { label: "Linux", description: "Skip linux" }, { label: "Windows", description: "Skip win" }] },
+        { question: "What should the reminder say by default?", header: "Copy", recommended: "Time to take a break" },
+        { question: "Who uses this most?", header: "User", recommended: "Just me", multiSelect: false, options: [{ label: "Just me", description: "Single user" }, { label: "A team", description: "Shared", preview: "+------+\n| team |\n+------+" }] },
       ] } });
       process.stderr.write("ask_user returned: " + JSON.stringify(r.content) + "\n");
       return out({ id: m.id, result: { stopReason: "end_turn" } });
@@ -89,20 +93,21 @@ async function handle(m) {
       ] } });
       return out({ id: m.id, result: { stopReason: "end_turn" } });
     }
-    if (!/^yes/i.test(text.trim()) && turn < 4) {
-      say(sid, "Restate: a mock tool for one user.\n\nAssumptions:\n- A-1: hourly interval\n- A-2: no sound\n\nConfirm, or name the ones to change.");
+    if (/not answered/.test(text)) {
+      say(sid, "One answer is still open.\n\n❓ **Q1** - **Interval**: How often should it remind you?\n➡️ Hourly, because breaks are hourly\n");
       return out({ id: m.id, result: { stopReason: "end_turn" } });
     }
-    for (const [id, title] of [["t3", "Write clearspec/mock-spec/REQUIREMENTS.md"], ["t4", "Write clearspec/mock-spec/mockups/index.html"], ["t5", "Run node check.mjs clearspec/mock-spec"]]) {
+    for (const [id, title] of [["t3", `Write .scratch/${slug}/spec.md`], ["t4", "Write GLOSSARY.md"], ["t5", "Write docs/adr/0001-mock.md"]]) {
       update(sid, { sessionUpdate: "tool_call", toolCallId: id, title, status: "in_progress" });
       await sleep(250);
       update(sid, { sessionUpdate: "tool_call_update", toolCallId: id, status: "completed" });
     }
-    const dir = path.join(cwd, "clearspec", "mock-spec");
-    fs.mkdirSync(path.join(dir, "mockups"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "REQUIREMENTS.md"), `# Mock spec\n\nStatus: Confirmed\n\n## Answers received\n\n\`\`\`\n${text}\n\`\`\`\n`);
-    fs.writeFileSync(path.join(dir, "mockups", "index.html"), "<!doctype html><title>Mock</title><h1>Mock mockup index</h1><p>It works.</p>");
-    say(sid, "Wrote `clearspec/mock-spec/REQUIREMENTS.md` and a mockup. Done.");
+    const w = (rel, body) => { const p = path.join(cwd, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); };
+    w("docs/agents/issue-tracker.md", "# Issue tracker\n\nLocal markdown under .scratch/.\n");
+    w("GLOSSARY.md", "# Glossary\n\n**Reminder**: a nudge.\n");
+    w("docs/adr/0001-mock.md", "# 1. Mock decision\n");
+    w(`.scratch/${slug}/spec.md`, `# Mock spec\n\n## Answers received\n\n\`\`\`\n${text}\n\`\`\`\n`);
+    say(sid, `Wrote \`.scratch/${slug}/spec.md\`. Done.`);
     return out({ id: m.id, result: { stopReason: "end_turn" } });
   }
   if (m.id !== undefined) out({ id: m.id, error: { code: -32601, message: "not implemented" } });

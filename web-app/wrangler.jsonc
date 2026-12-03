@@ -10,7 +10,7 @@
     "directory": "./ui/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*", "/ws", "/ws/*", "/files/*"]
+    "run_worker_first": ["/api/*", "/auth/*", "/ws", "/ws/*", "/files/*", "/runner/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -22,6 +22,8 @@
   // SQLite-backed Durable Objects work on the Workers Free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserHub", "Run", "Pairing"] }],
   "vars": {
+    // "prod" requires GitHub sign-in. .dev.vars sets MODE=dev for local runs (no login).
+    "MODE": "prod",
     // Public id of your GitHub OAuth app. Fill in after creating it (see README).
     "GITHUB_CLIENT_ID": ""
   }

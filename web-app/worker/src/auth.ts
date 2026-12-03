@@ -15,7 +15,18 @@ export async function signSession(env: Env, user: User) {
   return `${payload}.${await hmac(env.SESSION_SECRET, payload)}`
 }
 
+/** Only the exact string "prod" is production. */
+export const isProd = (env: Env) => env.MODE === "prod"
+
+/** The user everyone is in dev mode. */
+export const DEV_USER: User = { uid: "1", login: "dev", name: "Local dev", avatar: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E" }
+
 export async function currentUser(req: Request, env: Env): Promise<User | null> {
+  const user = await sessionUser(req, env)
+  return user ?? (isProd(env) ? null : DEV_USER)
+}
+
+async function sessionUser(req: Request, env: Env): Promise<User | null> {
   const raw = cookie(req, "sid")
   if (!raw || !env.SESSION_SECRET) return null
   const [payload, sig] = raw.split(".")
