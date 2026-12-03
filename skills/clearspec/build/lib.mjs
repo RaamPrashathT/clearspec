@@ -81,7 +81,16 @@ C('Tabs', 'tab bar; items are Tab', { items: z.array(N) });
 C('Tab', 'one tab', { label: S, active: B, badge: o(z.union([S, z.number()])) });
 C('Alert', 'inline message or banner', { text: S, tone: o(z.enum(['info', 'success', 'warning', 'danger'])), title: o(S) });
 C('Empty', 'empty state', { title: S, text: o(S), icon: o(S), action: o(N) });
-C('Stat', 'metric tile', { label: S, value: z.union([S, z.number()]), hint: o(S) });
+C('Stat', 'metric tile (KPI). delta like "+8.1%" shows a green/red chip (trend from its sign, or set trend); icon sits before the label', { label: S, value: z.union([S, z.number()]), hint: o(S), delta: o(S), trend: o(z.enum(['up', 'down', 'flat'])), icon: o(S) });
+C('Kpis', 'a joined strip of Stat tiles with dividers (dashboard header row)', { items: z.array(N) });
+C('Meter', 'labelled progress bar, e.g. budget vs actual; text "$316K of $516K" overrides the numbers shown', { label: S, value: z.number(), max: n, text: o(S) });
+C('Chips', 'selectable pills (interests, filters); selected = indexes', { items: z.array(S), selected: o(z.array(z.number())), label: o(S), icons: o(z.array(S)) });
+C('Choices', 'selectable option cards with an icon each (plan, room type); selected = indexes', { items: z.array(S), selected: o(z.array(z.number())), label: o(S), icons: o(z.array(S)) });
+C('Slider', 'range slider; give to for a two-handle range', { label: S, min: z.number(), max: z.number(), from: z.number(), to: n, prefix: o(S), suffix: o(S) });
+C('Stepper', 'number field with - and + buttons', { label: S, value: z.union([S, z.number()]), help: o(S) });
+C('TagInput', 'field holding removable tags (cities, people, labels)', { label: S, tags: z.array(S), placeholder: o(S) }, (p) => ({ type: 'tag-input', ...strip(p) }));
+C('MediaCard', 'image card with a floating caption (hotel, product, listing): title, sub-line, price, corner tag, action button', { title: S, sub: o(S), price: o(S), tag: o(S), action: o(N), height: o(S) }, (p, cv) => ({ type: 'media', ...strip({ ...p, action: cv(p.action) }) }));
+C('SectionTitle', 'grey band that names a section of a long page', { text: S, actions: o(z.array(N)) }, (p, cv) => ({ type: 'section-title', ...strip({ ...p, actions: cv(p.actions) }) }));
 C('Skeleton', 'loading placeholder lines', { lines: n });
 C('Progress', 'progress bar', { value: z.number(), max: n, label: o(S) });
 C('Image', 'image placeholder box', { label: o(S), ratio: o(S), height: o(S) });
@@ -132,9 +141,9 @@ C('Month', 'month calendar. first = weekday index of day 1 (0 = first column); d
   title: S, first: z.number(), days: z.number(), events: o(z.array(N)), today: n, weekdays: o(z.array(S)), shade: o(z.array(z.number())),
 }, (p, cv) => ({ type: 'month', ...strip({ ...p, events: cv(p.events) }) }));
 C('DayEvent', 'month calendar entry', { day: z.number(), label: S, tone: o(z.enum(['neutral', 'strong', 'muted', 'alert'])) }, (p) => strip(p));
-C('Chart', 'grayscale chart; series are Series', { kind: z.enum(['bar', 'line', 'area', 'pie', 'donut', 'hbar']), labels: z.array(S), series: z.array(N), height: n, title: o(S) }, (p, cv) => ({ type: 'chart', ...strip({ ...p, series: cv(p.series) }) }));
+C('Chart', 'chart; series are Series. pie/donut/gauge use the first series, one value per label; center = "big|small" text inside a donut or gauge', { kind: z.enum(['bar', 'line', 'area', 'pie', 'donut', 'gauge', 'hbar']), labels: z.array(S), series: z.array(N), height: n, title: o(S), center: o(S) }, (p, cv) => ({ type: 'chart', ...strip({ ...p, series: cv(p.series) }) }));
 C('Series', 'one chart series', { name: S, values: z.array(z.number()) }, (p) => strip(p));
-C('Html', 'escape hatch: raw HTML for anything the kit cannot draw. Use kit classes (card, btn, badge, row, stack) and grayscale only; no scripts', { html: S });
+C('Html', 'escape hatch: raw HTML for anything the kit cannot draw. Use kit classes (card, btn, badge, row, stack) and no scripts', { html: S });
 
 const strip = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null));
 const kebab = (s) => s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();

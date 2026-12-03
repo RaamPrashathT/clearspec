@@ -1,1 +1,1 @@
-root = App("Acme HR", [Nav("Bulk entry", "SCR-bulk-entry"), Nav("Planner", "SCR-planner"), Nav("Attendance", "SCR-attendance-report")], "Priya Raman", "Engineering")
+root = App("Acme", [Nav("Budget", "SCR-q4-budget"), Nav("Bulk entry", "SCR-bulk-entry"), Nav("Planner", "SCR-planner"), Nav("Attendance", "SCR-attendance-report"), Nav("Trips", "SCR-plan-trip")], "Priya Raman", "Finance")

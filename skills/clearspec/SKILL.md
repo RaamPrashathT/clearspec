@@ -1,6 +1,6 @@
 ---
 name: clearspec
-description: Turns an idea into a spec by running Matt Pocock's skills in order: one-time repo setup, a relentless grilling interview, a written spec, then grayscale UI mockups of its screens. Attach files with the idea to ground the questions.
+description: Turns an idea into a spec by running Matt Pocock's skills in order: one-time repo setup, a relentless grilling interview, a written spec, then polished UI mockups of its screens. Attach files with the idea to ground the questions.
 argument-hint: "[idea text | idea file]"
 disable-model-invocation: true
 ---

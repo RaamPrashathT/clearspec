@@ -55,7 +55,16 @@ Tabs(items: any[]) — tab bar; items are Tab
 Tab(label: string, active?: boolean, badge?: string | number) — one tab
 Alert(text: string, tone?: "info" | "success" | "warning" | "danger", title?: string) — inline message or banner
 Empty(title: string, text?: string, icon?: string, action?: any) — empty state
-Stat(label: string, value: string | number, hint?: string) — metric tile
+Stat(label: string, value: string | number, hint?: string, delta?: string, trend?: "up" | "down" | "flat", icon?: string) — metric tile (KPI). delta like "+8.1%" shows a green/red chip (trend from its sign, or set trend); icon sits before the label
+Kpis(items: any[]) — a joined strip of Stat tiles with dividers (dashboard header row)
+Meter(label: string, value: number, max?: number, text?: string) — labelled progress bar, e.g. budget vs actual; text "$316K of $516K" overrides the numbers shown
+Chips(items: string[], selected?: number[], label?: string, icons?: string[]) — selectable pills (interests, filters); selected = indexes
+Choices(items: string[], selected?: number[], label?: string, icons?: string[]) — selectable option cards with an icon each (plan, room type); selected = indexes
+Slider(label: string, min: number, max: number, from: number, to?: number, prefix?: string, suffix?: string) — range slider; give to for a two-handle range
+Stepper(label: string, value: string | number, help?: string) — number field with - and + buttons
+TagInput(label: string, tags: string[], placeholder?: string) — field holding removable tags (cities, people, labels)
+MediaCard(title: string, sub?: string, price?: string, tag?: string, action?: any, height?: string) — image card with a floating caption (hotel, product, listing): title, sub-line, price, corner tag, action button
+SectionTitle(text: string, actions?: any[]) — grey band that names a section of a long page
 Skeleton(lines?: number) — loading placeholder lines
 Progress(value: number, max?: number, label?: string) — progress bar
 Image(label?: string, ratio?: string, height?: string) — image placeholder box
@@ -81,9 +90,9 @@ Column(title: string, cards: any[], sub?: string, avatar?: boolean, add?: string
 BoardCard(title: string, meta?: string[], badge?: string, tone?: "neutral" | "solid" | "outline" | "dashed" | "success" | "danger" | "warning" | "info", avatar?: string) — board card: title, meta lines (date, id, owner), badge text and tone
 Month(title: string, first: number, days: number, events?: any[], today?: number, weekdays?: string[], shade?: number[]) — month calendar. first = weekday index of day 1 (0 = first column); days = days in month; events are DayEvent
 DayEvent(day: number, label: string, tone?: "neutral" | "strong" | "muted" | "alert") — month calendar entry
-Chart(kind: "bar" | "line" | "area" | "pie" | "donut" | "hbar", labels: string[], series: any[], height?: number, title?: string) — grayscale chart; series are Series
+Chart(kind: "bar" | "line" | "area" | "pie" | "donut" | "gauge" | "hbar", labels: string[], series: any[], height?: number, title?: string, center?: string) — chart; series are Series. pie/donut/gauge use the first series, one value per label; center = "big|small" text inside a donut or gauge
 Series(name: string, values: number[]) — one chart series
-Html(html: string) — escape hatch: raw HTML for anything the kit cannot draw. Use kit classes (card, btn, badge, row, stack) and grayscale only; no scripts
+Html(html: string) — escape hatch: raw HTML for anything the kit cannot draw. Use kit classes (card, btn, badge, row, stack) and no scripts
 
 
 ## Final Verification

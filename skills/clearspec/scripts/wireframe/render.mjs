@@ -15,6 +15,7 @@ const flag = (name) => { const i = argv.indexOf(name); if (i < 0) return null; c
 const APP_PATH = flag('--app');
 const NO_KIT = flag('--no-kit') === true;
 const DENSITIES = ['dense', 'standard', 'roomy'];
+const THEME = (() => { const t = flag('--look'); return t === 'wire' ? 'wire' : 'polished'; })();
 const DEFAULT_DENSITY = (() => { const d = flag('--density'); return typeof d === 'string' && DENSITIES.includes(d) ? d : 'standard'; })();
 const [specsDir = 'specs', outDir = 'mockups'] = argv;
 
@@ -59,6 +60,34 @@ const ICONS = {
   image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7.5l8 6 8-6"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  'trend-up': '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  'trend-down': '<path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
+  download: '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
+  upload: '<path d="M12 16V5M7 9.5l5-5 5 5"/><path d="M5 19.5h14"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+  dollar: '<path d="M12 3v18"/><path d="M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3.2c0 4.3 9 2.3 9 6.6 0 1.9-2 3.2-4.5 3.2s-4.5-1.3-4.5-3"/>',
+  building: '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 20.5v-4h4v4"/>',
+  home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  users: '<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c.5-3.3 3-5 6-5s5.5 1.7 6 5"/><path d="M15.5 5.5a3.2 3.2 0 0 1 0 6.2M17.5 14.6c1.8.7 3 2.3 3.4 4.9"/>',
+  chart: '<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7.5" y="11" width="3" height="6" rx=".8"/><rect x="12.5" y="7" width="3" height="10" rx=".8"/><rect x="17.5" y="13" width="2.5" height="4" rx=".8"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.5 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.5-3.5-8.5s1-5.9 3.5-8.5z"/>',
+  file: '<path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/>',
+  star: '<path d="M12 4l2.5 5.2 5.6.7-4.1 3.9 1 5.6L12 16.7l-5 2.7 1-5.6-4.1-3.9 5.6-.7z"/>',
+  heart: '<path d="M12 19.5s-7.5-4.4-7.5-9.7A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4c0 5.3-7.5 9.7-7.5 9.7z"/>',
+  'map-pin': '<path d="M12 20.5s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0c0 4.9-6.5 10.5-6.5 10.5z"/><circle cx="12" cy="10" r="2.3"/>',
+  sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+  wifi: '<path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.7a7.7 7.7 0 0 1 11 0M9.5 15.8a3.4 3.4 0 0 1 5 0"/><circle cx="12" cy="19" r=".8"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  share: '<circle cx="6" cy="12" r="2.3"/><circle cx="17.5" cy="6" r="2.3"/><circle cx="17.5" cy="18" r="2.3"/><path d="M8 11l7.5-4M8 13l7.5 4"/>',
+  briefcase: '<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17"/>',
+  bed: '<path d="M3.5 19V6.5M3.5 15h17V19M20.5 15v-3a3 3 0 0 0-3-3H11v6"/><circle cx="7.3" cy="11.3" r="1.8"/>',
+  plane: '<path d="M10.5 13.5L4 11l1.5-1.5 7 1 4-4.5c1-1 2.6-1.3 3-.9s.1 2-.9 3L14 12l1 7-1.5 1.5-2.5-6.5-3 2.5v2.5L6.5 20l-1-3-3-1L4 14.5h2.5z"/>',
+  tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4"/>',
+  square: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>',
+  zap: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
 };
 export const ICON_NAMES = Object.keys(ICONS);
 const ico = (name, size = 16, p = '') => {
@@ -219,7 +248,33 @@ const T = {
     return `<div class="alert ${t}" role="alert">${ico(ic, 18, p)}<div>${n.title ? `<b>${esc(n.title)}</b>` : ''}${n.text ? `<p>${esc(n.text)}</p>` : ''}</div></div>`;
   },
   empty: (n, p) => (need(n, p, 'title'), `<div class="empty"><span class="eic">${ico(n.icon || 'image', 22, p)}</span><b>${esc(n.title)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.action ? R(n.action, `${p}.action`) : ''}</div>`),
-  stat: (n, p) => (need(n, p, 'label', 'value'), `<div class="stat"><span class="sl">${esc(n.label)}</span><span class="sv">${esc(n.value)}</span>${n.hint ? `<span class="sh">${esc(n.hint)}</span>` : ''}</div>`),
+  stat: (n, p) => {
+    need(n, p, 'label', 'value');
+    const tr = n.trend || (String(n.delta || '').trim().startsWith('-') ? 'down' : 'up');
+    const delta = n.delta ? `<span class="delta ${tr === 'up' ? '' : tr}">${tr === 'flat' ? '' : ico(tr === 'down' ? 'trend-down' : 'trend-up', 12, p)}${esc(n.delta)}</span>` : '';
+    const label = `<span class="slr">${n.icon ? `<span class="si">${ico(n.icon, 13, p)}</span>` : ''}<span class="sl">${esc(n.label)}</span></span>`;
+    return `<div class="stat">${label}<span class="sr"><span class="sv">${esc(n.value)}</span>${delta}</span>${n.hint ? `<span class="sh">${esc(n.hint)}</span>` : ''}</div>`;
+  },
+  kpis: (n, p) => `<div class="kpis" style="--kn:${(n.items || []).length || 1}">${R(n.items || [], `${p}.items`)}</div>`,
+  meter: (n, p) => {
+    need(n, p, 'label', 'value');
+    const max = n.max ?? 100, pct = Math.max(0, Math.min(100, (n.value / (max || 1)) * 100));
+    const shown = n.text ? String(n.text).split(' of ') : [String(n.value), String(max)];
+    return `<div class="meter${n.value > max ? ' over' : ''}"><div class="meter-h"><span>${esc(n.label)}</span><b>${esc(shown[0])}${shown[1] != null ? ` <small>of</small> ${esc(shown[1])}` : ''}</b></div><div class="meter-t"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+  },
+  chips: (n, p) => { const on = new Set(n.selected || []); return `<div class="field">${n.label ? `<span class="lbl">${esc(n.label)}</span>` : ''}<div class="chips">${(n.items || []).map((t, i) => `<span class="chip${on.has(i) ? ' on' : ''}">${on.has(i) ? ico('check', 14, p) : n.icons?.[i] ? ico(n.icons[i], 14, p) : ''}${esc(t)}</span>`).join('')}</div></div>`; },
+  choices: (n, p) => { const on = new Set(n.selected || []); return `<div class="field">${n.label ? `<span class="lbl">${esc(n.label)}</span>` : ''}<div class="choices">${(n.items || []).map((t, i) => `<div class="choice${on.has(i) ? ' on' : ''}">${ico(n.icons?.[i] || 'square', 16, p)}<b>${esc(t)}</b></div>`).join('')}</div></div>`; },
+  slider: (n, p) => {
+    const min = n.min ?? 0, max = n.max ?? 100, a = n.from ?? min, b = n.to;
+    const pos = (v) => ((v - min) / ((max - min) || 1)) * 100;
+    const f = (v) => `${n.prefix || ''}${Number(v).toLocaleString('en-US')}${n.suffix || ''}`;
+    const fill = b != null ? `left:${pos(a)}%;width:${pos(b) - pos(a)}%` : `left:0;width:${pos(a)}%`;
+    return `<div class="slider"><div class="slider-h"><span>${esc(n.label)}</span><span>${esc(b != null ? `${f(a)} – ${f(b)}` : f(a))}</span></div><div class="slider-t"><i style="${fill}"></i>${b != null ? `<b style="left:${pos(a)}%"></b><b style="left:${pos(b)}%"></b>` : `<b style="left:${pos(a)}%"></b>`}</div><div class="slider-f"><span>${esc(f(min))}</span><span>${esc(f(max))}</span></div></div>`;
+  },
+  stepper: (n, p) => `<div class="stepper">${field(n, `<div class="ctl"><span>${esc(n.value ?? 0)}</span><i>${ico('minus', 16, p)}${ico('plus', 16, p)}</i></div>`, uid())}</div>`,
+  'tag-input': (n, p) => `<div class="tagin">${field(n, `<div class="ctl">${(n.tags || []).map((t) => `<span class="tag-x">${esc(t)}${ico('x', 13, p)}</span>`).join('')}<input placeholder="${esc(n.placeholder || '')}"></div>`, uid())}</div>`,
+  media: (n, p) => `<article class="media" style="${n.height ? `min-height:${esc(n.height)}` : ''}"><div class="media-ph">${ico('image', 28, p)}</div>${n.tag ? `<div class="media-tag">${R({ type: 'badge', label: n.tag }, p)}</div>` : ''}<div class="media-b"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}${n.price ? `<span class="media-p">${esc(n.price)}</span>` : ''}${n.action ? R(n.action, `${p}.action`) : ''}</div></article>`,
+  'section-title': (n, p) => `<div class="section-t"><span>${esc(n.text)}</span>${n.actions ? `<div class="row" style="--g:2">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`,
   skeleton: (n) => `<div class="sk">${'<i></i>'.repeat(n.lines || 3)}</div>`,
   progress: (n, p) => {
     const pct = Math.max(0, Math.min(100, Math.round(((n.value ?? 0) / (n.max ?? 100)) * 100)));
@@ -359,54 +414,67 @@ function cleanHtml(h) {
     .replace(/(href|src|action)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
 }
 
-const SHADES = ['#161616', '#7a7a7a', '#b4b4b4', '#d9d9d9', '#4a4a4a', '#9a9a9a'];
+const COL = (i) => `var(--c${i % 6})`;
 function chart(n, p) {
   const labels = n.labels || [];
   const series = (n.series || []).filter(Boolean);
   if (!series.length) err(`${p}: needs "series"`);
-  const H = n.height || 220, W = 640, pad = { l: 40, r: 12, t: 12, b: 28 };
-  const legend = series.length > 1 || ['pie', 'donut'].includes(n.kind)
-    ? `<div class="ch-lg">${(['pie', 'donut'].includes(n.kind) ? labels : series.map((s) => s.name)).map((l, i) => `<span><i style="background:${SHADES[i % SHADES.length]}"></i>${esc(l)}</span>`).join('')}</div>` : '';
-  const title = n.title ? `<div class="card-t">${esc(n.title)}</div>` : '';
-  let svg = '';
-  if (n.kind === 'pie' || n.kind === 'donut') {
-    const v = series[0].values || [];
-    const tot = v.reduce((a, b) => a + b, 0) || 1;
-    const cx = H / 2, cy = H / 2, r = H / 2 - 6;
-    let a0 = -Math.PI / 2;
-    svg = v.map((x, i) => {
-      const a1 = a0 + (x / tot) * Math.PI * 2;
-      const large = a1 - a0 > Math.PI ? 1 : 0;
-      const d = `M${cx},${cy} L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)} Z`;
-      a0 = a1;
-      return `<path d="${d}" fill="${SHADES[i % SHADES.length]}" stroke="#fff" stroke-width="2"/>`;
-    }).join('') + (n.kind === 'donut' ? `<circle cx="${cx}" cy="${cy}" r="${r * 0.58}" fill="#fff"/>` : '');
-    return `<figure class="ch">${title}<div class="ch-pie"><svg viewBox="0 0 ${H} ${H}" width="${H}" height="${H}">${svg}</svg>${legend}</div></figure>`;
+  const round = n.kind === 'pie' || n.kind === 'donut' || n.kind === 'gauge';
+  const legendItems = round ? labels : series.length > 1 ? series.map((s) => s.name) : [];
+  const vals0 = series[0]?.values || [];
+  const tot0 = vals0.reduce((a, b) => a + b, 0) || 1;
+  const legend = legendItems.length
+    ? `<div class="ch-lg">${legendItems.map((l, i) => `<span><i style="background:${COL(i)}"></i>${esc(l)}${round ? ` <em>${Math.round((vals0[i] || 0) / tot0 * 100)}%</em>` : ''}</span>`).join('')}</div>` : '';
+  const head = n.title || legendItems.length && !round ? `<div class="ch-h">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : '<span></span>'}${!round ? legend : ''}</div>` : '';
+  const mid = n.center ? `<div class="ch-mid">${String(n.center).split('|').map((x, i) => (i ? `<span>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}</div>` : '';
+  if (round) {
+    const H = n.height || 200, cx = H / 2, r = H / 2 - 10, sw = n.kind === 'pie' ? r : r * 0.24;
+    const rr = n.kind === 'pie' ? r / 2 : r - sw / 2;
+    const span = n.kind === 'gauge' ? Math.PI : Math.PI * 2, start = n.kind === 'gauge' ? Math.PI : -Math.PI / 2;
+    const C = 2 * Math.PI * rr * (span / (Math.PI * 2));
+    let off = 0;
+    const gap = n.kind === 'pie' ? 0 : 3;
+    const arcs = vals0.map((v, i) => {
+      const len = Math.max(0, (v / tot0) * C - gap);
+      const a = `<circle cx="${cx}" cy="${cx}" r="${rr}" fill="none" style="stroke:${COL(i)}" stroke-width="${sw}" stroke-dasharray="${len} ${2 * Math.PI * rr}" stroke-dashoffset="${-off}" transform="rotate(${(start * 180) / Math.PI} ${cx} ${cx})"${n.kind === 'pie' ? '' : ' stroke-linecap="butt"'}/>`;
+      off += (v / tot0) * C;
+      return a;
+    }).join('');
+    const track = n.kind === 'pie' ? '' : `<circle cx="${cx}" cy="${cx}" r="${rr}" fill="none" stroke="var(--fill-2)" stroke-width="${sw}" stroke-dasharray="${C} ${2 * Math.PI * rr}" transform="rotate(${(start * 180) / Math.PI} ${cx} ${cx})"/>`;
+    const vh = n.kind === 'gauge' ? cx + 6 : H;
+    return `<figure class="ch">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}<div class="ch-pie"><div class="ch-c" style="width:${H}px;height:${vh}px"><svg viewBox="0 0 ${H} ${vh}" width="${H}" height="${vh}">${track}${arcs}</svg>${mid}</div>${legend}</div></figure>`;
   }
+  const H = n.height || 220, W = 640, pad = { l: 44, r: 8, t: 10, b: 26 };
   const all = series.flatMap((s) => s.values || []);
   const max = Math.max(1, ...all);
-  const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / e) * e; })();
+  const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)); const m = max / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; })();
+  const fmt = (v) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : `${+v.toFixed(2)}`);
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = pad.t + ih * (1 - f); return `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="#ebebeb"/><text x="${pad.l - 6}" y="${y + 4}" text-anchor="end">${+(nice * f).toFixed(2)}</text>`; }).join('');
   if (n.kind === 'hbar') {
-    const bh = ih / Math.max(1, labels.length);
-    svg = labels.map((l, i) => series.map((s, si) => { const w = ((s.values?.[i] || 0) / nice) * (iw - 60); const h = (bh * 0.7) / series.length; return `<rect x="${pad.l + 60}" y="${pad.t + i * bh + bh * 0.15 + si * h}" width="${w}" height="${h}" rx="2" fill="${SHADES[si % SHADES.length]}"/>`; }).join('') + `<text x="${pad.l + 54}" y="${pad.t + i * bh + bh / 2 + 4}" text-anchor="end">${esc(l)}</text>`).join('');
-    return `<figure class="ch">${title}<svg viewBox="0 0 ${W} ${H}" class="ch-svg">${svg}</svg>${legend}</figure>`;
+    const rowH = 30, HH = labels.length * rowH + 6, lw = 110;
+    const bars = labels.map((l, i) => series.map((s, si) => { const w = ((s.values?.[i] || 0) / nice) * (W - lw - 50); const h = 14 / series.length; return `<rect x="${lw}" y="${i * rowH + 8 + si * h}" width="${Math.max(2, w)}" height="${h}" rx="3" style="fill:${COL(si)}"/>`; }).join('') + `<text x="${lw - 10}" y="${i * rowH + 19}" text-anchor="end">${esc(l)}</text><text x="${lw + ((series[0].values?.[i] || 0) / nice) * (W - lw - 50) + 6}" y="${i * rowH + 19}" class="v">${fmt(series[0].values?.[i] || 0)}</text>`).join('');
+    return `<figure class="ch">${head}<svg viewBox="0 0 ${W} ${HH}" class="ch-svg">${bars}</svg></figure>`;
   }
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = pad.t + ih * (1 - f); return `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="var(--line-2)"${f ? ' stroke-dasharray="3 4"' : ''}/><text x="${pad.l - 8}" y="${y + 4}" text-anchor="end">${fmt(nice * f)}</text>`; }).join('');
   const step = iw / Math.max(1, labels.length);
-  const xl = labels.map((l, i) => `<text x="${pad.l + step * i + step / 2}" y="${H - 8}" text-anchor="middle">${esc(l)}</text>`).join('');
+  const every = Math.ceil(labels.length / 12);
+  const xl = labels.map((l, i) => (i % every ? '' : `<text x="${pad.l + step * i + step / 2}" y="${H - 6}" text-anchor="middle">${esc(l)}</text>`)).join('');
+  let svg = '';
   if (n.kind === 'bar') {
-    const bw = (step * 0.7) / series.length;
-    svg = series.map((s, si) => (s.values || []).map((v, i) => { const h = (v / nice) * ih; return `<rect x="${pad.l + step * i + step * 0.15 + si * bw}" y="${pad.t + ih - h}" width="${bw - 2}" height="${h}" rx="2" fill="${SHADES[si % SHADES.length]}"/>`; }).join('')).join('');
+    const bw = Math.min(22, (step * 0.62) / series.length);
+    const g0 = (step - bw * series.length - 3 * (series.length - 1)) / 2;
+    svg = series.map((s, si) => (s.values || []).map((v, i) => { const h = Math.max(1, (v / nice) * ih); return `<rect x="${pad.l + step * i + g0 + si * (bw + 3)}" y="${pad.t + ih - h}" width="${bw}" height="${h}" rx="${Math.min(4, bw / 3)}" style="fill:${COL(si)}"/>`; }).join('')).join('');
   } else {
     svg = series.map((s, si) => {
       const pts = (s.values || []).map((v, i) => [pad.l + step * i + step / 2, pad.t + ih - (v / nice) * ih]);
       const d = pts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ');
-      const area = n.kind === 'area' && pts.length ? `<path d="${d} L${pts.at(-1)[0]},${pad.t + ih} L${pts[0][0]},${pad.t + ih} Z" fill="${SHADES[si % SHADES.length]}" opacity=".15"/>` : '';
-      return `${area}<path d="${d}" fill="none" stroke="${SHADES[si % SHADES.length]}" stroke-width="2"/>${pts.map((q) => `<circle cx="${q[0]}" cy="${q[1]}" r="2.5" fill="${SHADES[si % SHADES.length]}"/>`).join('')}`;
+      const gid = `g${uid()}`;
+      const area = n.kind === 'area' && pts.length ? `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${COL(si)}" stop-opacity=".22"/><stop offset="1" style="stop-color:${COL(si)}" stop-opacity="0"/></linearGradient></defs><path d="${d} L${pts.at(-1)[0]},${pad.t + ih} L${pts[0][0]},${pad.t + ih} Z" fill="url(#${gid})"/>` : '';
+      const last = pts.at(-1);
+      return `${area}<path d="${d}" fill="none" style="stroke:${COL(si)}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${last ? `<circle cx="${last[0]}" cy="${last[1]}" r="3.5" style="fill:${COL(si)}" stroke="#fff" stroke-width="2"/>` : ''}`;
     }).join('');
   }
-  return `<figure class="ch">${title}<svg viewBox="0 0 ${W} ${H}" class="ch-svg">${grid}${svg}${xl}</svg>${legend}</figure>`;
+  return `<figure class="ch">${head}<svg viewBox="0 0 ${W} ${H}" class="ch-svg">${grid}${svg}${xl}</svg></figure>`;
 }
 
 /* ---------- screens ---------- */
@@ -442,32 +510,34 @@ function renderScreen(sc, app) {
   const stateBtns = keys.length > 1 ? `<div class="seg"><span>State</span>${keys.map((k) => `<button type="button" data-s="${esc(k)}" aria-pressed="${k === def}">${esc(states[k].label || k)}</button>`).join('')}</div>` : '';
   const content = `<main class="content${bare && sc.layout !== 'wide' ? ' center' : ''}">${main}</main>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(sc.title)} · ${esc(app.name || 'Wireframe')}</title><style>${CSS}</style></head>
-<body data-vp="desktop" data-density="${density}">
+<body data-vp="desktop" data-density="${density}" data-theme="${THEME}">
 <div class="page">
 <div class="meta"><span class="mid">${esc(sc.id)}</span><h1>${esc(sc.title)}</h1><div class="tags">${tags}</div></div>
 <div class="stage"><div class="frame">${bare ? '' : shell(app, sc, p)}${content}${overlays}</div></div>
 ${notes ? `<aside class="notes" hidden><h2>Notes</h2><ul>${notes}</ul></aside>` : ''}
 </div>
-<div class="bar">${stateBtns}<div class="seg"><span>View</span>${VPS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === 'desktop'}">${l}</button>`).join('')}</div><div class="seg"><span>Density</span>${DENSITIES.map((k) => `<button type="button" data-d="${k}" aria-pressed="${k === density}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>${notes ? '<div class="seg"><button type="button" data-notes aria-pressed="false">Notes</button></div>' : ''}</div>
+<div class="bar">${stateBtns}<div class="seg"><span>View</span>${VPS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === 'desktop'}">${l}</button>`).join('')}</div><div class="seg"><span>Look</span>${[['polished','Polished'],['wire','Wireframe']].map(([k,l])=>`<button type="button" data-t="${k}" aria-pressed="${k===THEME}">${l}</button>`).join('')}</div><div class="seg"><span>Density</span>${DENSITIES.map((k) => `<button type="button" data-d="${k}" aria-pressed="${k === density}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>${notes ? '<div class="seg"><button type="button" data-notes aria-pressed="false">Notes</button></div>' : ''}</div>
 <script>${CLIENT_JS}</script>
 </body></html>`;
 }
 
 const CLIENT_JS = `(()=>{const $=(s)=>[...document.querySelectorAll(s)],q=new URLSearchParams(location.search),b=document.body,DS=['dense','standard','roomy'];
 const report=()=>{if(window.parent===window)return;const f=document.querySelector('.frame');if(f)parent.postMessage({wfh:Math.round(f.offsetHeight)},'*')};
-const sync=()=>{if(b.classList.contains('embed'))return;const u=new URLSearchParams();const s=$('[data-s][aria-pressed="true"]')[0];if(s)u.set('state',s.dataset.s);u.set('view',b.dataset.vp);u.set('density',b.dataset.density);history.replaceState(null,'','?'+u)};
+const sync=()=>{if(b.classList.contains('embed'))return;const u=new URLSearchParams();const s=$('[data-s][aria-pressed="true"]')[0];if(s)u.set('state',s.dataset.s);u.set('view',b.dataset.vp);u.set('density',b.dataset.density);u.set('look',b.dataset.theme);history.replaceState(null,'','?'+u)};
 const press=(sel,val,attr)=>$(sel).forEach(x=>x.setAttribute('aria-pressed',String(x.dataset[attr]===val)));
 const setState=(k)=>{$('[data-state]').forEach(e=>e.hidden=e.dataset.state!==k);press('[data-s]',k,'s');$('.dd .menu').forEach(m=>m.hidden=true);report()};
 const setView=(v)=>{b.dataset.vp=v;press('[data-v]',v,'v');report()};
+const setTheme=(t)=>{if(!['polished','wire'].includes(t))return;b.dataset.theme=t;press('[data-t]',t,'t');try{localStorage.setItem('cs-theme',t)}catch(e){}report()};
 const setDensity=(d)=>{if(!DS.includes(d))return;b.dataset.density=d;press('[data-d]',d,'d');report()};
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-dd]');
  if(t&&t.dataset.s){setState(t.dataset.s);sync();return}
  if(t&&t.dataset.v){setView(t.dataset.v);sync();return}
  if(t&&t.dataset.d){setDensity(t.dataset.d);sync();return}
+ if(t&&t.dataset.t){setTheme(t.dataset.t);sync();return}
  if(t&&t.hasAttribute('data-notes')){const n=document.querySelector('.notes');n.hidden=!n.hidden;t.setAttribute('aria-pressed',String(!n.hidden));return}
  const d=e.target.closest('[data-dd]');$('.dd .menu').forEach(m=>{if(d&&m.previousElementSibling===d)m.hidden=!m.hidden;else m.hidden=true});});
-addEventListener('message',e=>{const d=e.data;if(!d||!d.wf)return;if(d.embed)b.classList.add('embed');if(d.view)setView(d.view);if(d.density)setDensity(d.density);if(d.state&&$('[data-state="'+d.state+'"]').length)setState(d.state);report()});
-if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data-state="'+s+'"]').length)setState(s);if(['mobile','tablet','desktop'].includes(q.get('view')))setView(q.get('view'));setDensity(q.get('density'));
+addEventListener('message',e=>{const d=e.data;if(!d||!d.wf)return;if(d.embed)b.classList.add('embed');if(d.view)setView(d.view);if(d.density)setDensity(d.density);if(d.theme)setTheme(d.theme);if(d.state&&$('[data-state="'+d.state+'"]').length)setState(d.state);report()});
+if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data-state="'+s+'"]').length)setState(s);if(['mobile','tablet','desktop'].includes(q.get('view')))setView(q.get('view'));setDensity(q.get('density'));let lt=q.get('look');try{lt=lt||localStorage.getItem('cs-theme')}catch(e){}if(lt)setTheme(lt);
 })();`;
 
 
@@ -521,6 +591,12 @@ function est(n) {
     case 'chart': return (n.height || 220) + 50;
     case 'list': return (n.items || []).length * 56;
     case 'html': return 200;
+    case 'kpis': return 96;
+    case 'meter': return 34;
+    case 'slider': return 70;
+    case 'choices': return 110;
+    case 'chips': return 70;
+    case 'media': return 260;
     default: return 26;
   }
 }
