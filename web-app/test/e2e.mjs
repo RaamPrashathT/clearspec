@@ -1,5 +1,5 @@
 // End to end: Worker + Durable Objects + the helper + the mock ACP agent. No GitHub, no real agent, no tokens.
-// Needs `npm run dev` running (with DEV_LOGIN=1 in .dev.vars) and `npm install` done in ../cli-app.
+// Needs `npm run dev` running (MODE=dev in .dev.vars) and `npm install` done in ../cli-app.
 //   node test/e2e.mjs [http://127.0.0.1:8787]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -24,7 +24,7 @@ async function until(fn, what, ms = 30_000) {
 // 1. Sign in with the dev login (localhost only).
 const login = await fetch(`${server}/auth/dev-login`, { redirect: "manual" });
 const sid = /sid=([^;]+)/.exec(login.headers.get("set-cookie") ?? "")?.[1];
-assert.ok(sid, "dev login failed; is DEV_LOGIN=1 set in .dev.vars?");
+assert.ok(sid, "dev login failed; is MODE=dev set in .dev.vars?");
 const cookie = `sid=${sid}`;
 const api = async (p, body) => {
   const res = await fetch(server + p, { method: body === undefined ? "GET" : "POST", headers: { cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });

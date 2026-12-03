@@ -41,7 +41,7 @@ Agents run on **your** computer with **your** logins. No API key, nothing instal
 ```bash
 cd cli-app && npm install && npm test          # engine against a mock ACP agent
 cd web-app && npm install && npm --prefix ui install
-cp .dev.vars.example .dev.vars && npm run dev   # http://127.0.0.1:8787, sign in at /auth/dev-login
+cp .dev.vars.example .dev.vars && npm run dev   # http://127.0.0.1:8787, no login in dev mode (MODE=dev)
 node test/e2e.mjs http://127.0.0.1:8787         # with the dev server running
 ```
 

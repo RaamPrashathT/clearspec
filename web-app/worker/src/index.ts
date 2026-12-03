@@ -2,7 +2,7 @@
 // Runs execute on the user's computer (`clearspec connect`, their own agent logins). The computer talks to the
 // run's Durable Object over an outbound WebSocket; browsers talk to the same Durable Object.
 import type { Env, User } from "./env"
-import { callback, currentUser, login, logout, signSession } from "./auth"
+import { DEV_USER, callback, currentUser, isProd, login, logout, signSession } from "./auth"
 import { AGENTS, CLAUDE_MODELS } from "./catalog"
 import type { RunSummary } from "./run"
 import { err, json, randomId, randomToken, readJson } from "./util"
@@ -24,9 +24,9 @@ export default {
       if (p === "/auth/login") return login(req, env)
       if (p === "/auth/callback") return callback(req, env)
       if (p === "/auth/logout") return logout()
-      // Local testing without a GitHub OAuth app: only with DEV_LOGIN=1 in .dev.vars AND a localhost host.
-      if (p === "/auth/dev-login" && env.DEV_LOGIN === "1" && ["localhost", "127.0.0.1"].includes(url.hostname)) {
-        const sid = await signSession(env, { uid: "1", login: "dev", name: "Local dev", avatar: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E" })
+      // Dev mode (MODE is not "prod"): no login needed; this route still sets a cookie for scripts like test/e2e.mjs.
+      if (p === "/auth/dev-login" && !isProd(env)) {
+        const sid = await signSession(env, DEV_USER)
         return new Response(null, { status: 302, headers: { location: "/", "set-cookie": `sid=${encodeURIComponent(sid)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400` } })
       }
 
