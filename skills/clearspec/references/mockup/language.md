@@ -55,7 +55,7 @@ Tabs(items: any[]) — tab bar; items are Tab
 Tab(label: string, active?: boolean, badge?: string | number) — one tab
 Alert(text: string, tone?: "info" | "success" | "warning" | "danger", title?: string) — inline message or banner
 Empty(title: string, text?: string, icon?: string, action?: any) — empty state
-Stat(label: string, value: string | number, hint?: string, delta?: string, trend?: "up" | "down" | "flat", icon?: string) — metric tile (KPI). delta like "+8.1%" shows a green/red chip (trend from its sign, or set trend); icon sits before the label
+Stat(label: string, value: string | number, hint?: string, delta?: string, trend?: "up" | "down" | "flat", icon?: string) — metric tile (KPI). delta like "+8.1%" shows a chip; arrow follows its sign, colour follows trend (up = good/green, down = bad/red, flat = grey; default from the sign); icon sits before the label
 Kpis(items: any[]) — a joined strip of Stat tiles with dividers (dashboard header row)
 Meter(label: string, value: number, max?: number, text?: string) — labelled progress bar, e.g. budget vs actual; text "$316K of $516K" overrides the numbers shown
 Chips(items: string[], selected?: number[], label?: string, icons?: string[]) — selectable pills (interests, filters); selected = indexes

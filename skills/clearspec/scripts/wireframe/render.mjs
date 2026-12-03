@@ -250,8 +250,9 @@ const T = {
   empty: (n, p) => (need(n, p, 'title'), `<div class="empty"><span class="eic">${ico(n.icon || 'image', 22, p)}</span><b>${esc(n.title)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.action ? R(n.action, `${p}.action`) : ''}</div>`),
   stat: (n, p) => {
     need(n, p, 'label', 'value');
-    const tr = n.trend || (String(n.delta || '').trim().startsWith('-') ? 'down' : 'up');
-    const delta = n.delta ? `<span class="delta ${tr === 'up' ? '' : tr}">${tr === 'flat' ? '' : ico(tr === 'down' ? 'trend-down' : 'trend-up', 12, p)}${esc(n.delta)}</span>` : '';
+    const neg = String(n.delta || '').trim().startsWith('-');
+    const tr = n.trend || (neg ? 'down' : 'up'); // trend = colour: up good, down bad; the arrow follows the sign
+    const delta = n.delta ? `<span class="delta ${tr === 'up' ? '' : tr}">${tr === 'flat' ? '' : ico(neg ? 'trend-down' : 'trend-up', 12, p)}${esc(n.delta)}</span>` : '';
     const label = `<span class="slr">${n.icon ? `<span class="si">${ico(n.icon, 13, p)}</span>` : ''}<span class="sl">${esc(n.label)}</span></span>`;
     return `<div class="stat">${label}<span class="sr"><span class="sv">${esc(n.value)}</span>${delta}</span>${n.hint ? `<span class="sh">${esc(n.hint)}</span>` : ''}</div>`;
   },
@@ -442,7 +443,7 @@ function chart(n, p) {
     }).join('');
     const track = n.kind === 'pie' ? '' : `<circle cx="${cx}" cy="${cx}" r="${rr}" fill="none" stroke="var(--fill-2)" stroke-width="${sw}" stroke-dasharray="${C} ${2 * Math.PI * rr}" transform="rotate(${(start * 180) / Math.PI} ${cx} ${cx})"/>`;
     const vh = n.kind === 'gauge' ? cx + 6 : H;
-    return `<figure class="ch">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}<div class="ch-pie"><div class="ch-c" style="width:${H}px;height:${vh}px"><svg viewBox="0 0 ${H} ${vh}" width="${H}" height="${vh}">${track}${arcs}</svg>${mid}</div>${legend}</div></figure>`;
+    return `<figure class="ch">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}<div class="ch-pie"><div class="ch-c${n.kind === 'gauge' ? ' gauge' : ''}" style="width:${H}px;height:${vh}px"><svg viewBox="0 0 ${H} ${vh}" width="${H}" height="${vh}">${track}${arcs}</svg>${mid}</div>${legend}</div></figure>`;
   }
   const H = n.height || 220, W = 640, pad = { l: 44, r: 8, t: 10, b: 26 };
   const all = series.flatMap((s) => s.values || []);

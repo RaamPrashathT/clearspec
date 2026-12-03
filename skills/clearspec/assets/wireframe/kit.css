@@ -461,3 +461,5 @@ body[data-theme="wire"] .media{background:repeating-linear-gradient(45deg,var(--
 body:not([data-theme="wire"]) .btn-ghost{border-color:transparent;background:transparent;box-shadow:none}body:not([data-theme="wire"]) .btn-ghost:hover{background:var(--fill)}
 body:not([data-theme="wire"]) .badge .dot{display:none}
 body:not([data-theme="wire"]) .tbl .actc .btn{color:var(--mute)}
+body:not([data-theme="wire"]) .mo-e.muted{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.ch-c.gauge .ch-mid{place-content:end center;padding-bottom:2px}

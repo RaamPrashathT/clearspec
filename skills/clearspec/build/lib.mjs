@@ -81,7 +81,7 @@ C('Tabs', 'tab bar; items are Tab', { items: z.array(N) });
 C('Tab', 'one tab', { label: S, active: B, badge: o(z.union([S, z.number()])) });
 C('Alert', 'inline message or banner', { text: S, tone: o(z.enum(['info', 'success', 'warning', 'danger'])), title: o(S) });
 C('Empty', 'empty state', { title: S, text: o(S), icon: o(S), action: o(N) });
-C('Stat', 'metric tile (KPI). delta like "+8.1%" shows a green/red chip (trend from its sign, or set trend); icon sits before the label', { label: S, value: z.union([S, z.number()]), hint: o(S), delta: o(S), trend: o(z.enum(['up', 'down', 'flat'])), icon: o(S) });
+C('Stat', 'metric tile (KPI). delta like "+8.1%" shows a chip; arrow follows its sign, colour follows trend (up = good/green, down = bad/red, flat = grey; default from the sign); icon sits before the label', { label: S, value: z.union([S, z.number()]), hint: o(S), delta: o(S), trend: o(z.enum(['up', 'down', 'flat'])), icon: o(S) });
 C('Kpis', 'a joined strip of Stat tiles with dividers (dashboard header row)', { items: z.array(N) });
 C('Meter', 'labelled progress bar, e.g. budget vs actual; text "$316K of $516K" overrides the numbers shown', { label: S, value: z.number(), max: n, text: o(S) });
 C('Chips', 'selectable pills (interests, filters); selected = indexes', { items: z.array(S), selected: o(z.array(z.number())), label: o(S), icons: o(z.array(S)) });
