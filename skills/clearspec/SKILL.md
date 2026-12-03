@@ -1,7 +1,7 @@
 ---
 name: clearspec
 description: Turns an idea or half-written requirement into one consolidated REQUIREMENTS.md plus offline mockups (UI screens, API reference, or CLI transcripts). Researches the codebase and how established products solve the problem first, then asks only the product and technical questions that change what gets built.
-argument-hint: "[idea text | idea file | --next-phase | --revise]"
+argument-hint: "[idea text | idea file | --revise]"
 disable-model-invocation: true
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/check.mjs *) Bash(node ${CLAUDE_SKILL_DIR}/scripts/serve.mjs *) Bash(node ${CLAUDE_SKILL_DIR}/scripts/export.mjs *) Bash(node ${CLAUDE_SKILL_DIR}/scripts/cli-render.mjs *) Bash(node ${CLAUDE_SKILL_DIR}/scripts/wireframe/*.mjs *)
 ---
@@ -19,7 +19,7 @@ Paths like `references/…` are relative to `${CLAUDE_SKILL_DIR}`. Output goes t
 
 ```
 clearspec/<name>/
-├── REQUIREMENTS.md      the one deliverable: intent, decisions, phases, FRs, ECs, assumptions
+├── REQUIREMENTS.md      the one deliverable: intent, decisions, scope, FRs, ECs, assumptions
 └── mockups/             UI: index.html (compare page) + SCR-*.html, specs/, inventory.md, final/
                          API: api.html + openapi.yaml · CLI: cli.html + transcripts.md
     └── assets/          API/CLI pages only: theme.css, fixtures.js, app.js
@@ -36,7 +36,7 @@ clearspec/<name>/
 7. **Mockups work offline.** No CDN, network, or web fonts.
 8. **The check script gates completion:** `node ${CLAUDE_SKILL_DIR}/scripts/check.mjs clearspec/<name>` exits 0.
 
-IDs: `FR-n` requirement, `EC-n` edge case, `D-n` decision, `A-n` assumption. With modules, FR/EC/A take a module prefix (`BOOK-FR-3`). IDs are permanent: never renumber; retire with "(removed)".
+IDs: `FR-n` requirement, `EC-n` edge case, `D-n` decision, `A-n` assumption. IDs are permanent: never renumber; retire with "(removed)".
 
 ## 1. Context (no questions yet)
 
@@ -63,7 +63,7 @@ Read `references/questions.md`. Work from the riskiest unknown down: is this the
 
 **Switch to technical questions when all three hold:**
 - you can write the restate (outcome, user, why now, success, out of scope) in the developer's own words;
-- Phase 1 scope and the non-goals are agreed;
+- the scope and the non-goals are agreed;
 - what is left is about *how*, not *what, who, or why*.
 
 Exception: a hard constraint that changes scope ("must run offline", "reuse our Auth0 tenant", "data stays in the EU") is asked as soon as it surfaces, because it reshapes the product questions.
@@ -74,17 +74,15 @@ Only at **fork points**: places where the repo and the standards do not settle i
 
 **Confirm gate.** One message: the restate (6 lines), then every assumption you took (`A-n`, one line each, with its default). Ask: confirm, or name the ones to change. Fold changes in. Write `Status: Confirmed` on the spec's status line only after an explicit yes.
 
-## Phases and modules
+## Scope
 
-**Phases (always considered).** The "what ships first" product question decides them. Phase 1 is the thinnest slice where a user completes the core job end to end (walking skeleton). If the developer wants it all at once, there is one phase. Every FR carries `Phase: n`. Phase 1 is specified in full; later phases are one bullet per capability in §Delivery plan until `--next-phase` details them.
+One spec, one scope. What ships is specified in full in §Scope and the FRs; anything the developer wants later goes in §Scope's Deferred list as one line (what, and why it waits). Deferred items get no FRs, ECs, or mockups.
 
-**Modules (only on signals).** Treat an area as a module only when it meets two or more: different people or vocabulary; owns its own data; useful if shipped alone; would need its own 10+ questions. With 2+ qualifying areas, ask once: one spec with module sections *(recommended)*, or spec the most important module now and outline the rest. Never infer modules from how big the idea sounds. Modules stay in the same `REQUIREMENTS.md` as `##` sections under §Functional requirements, with ID prefixes.
-
-**Size limit.** If Phase 1 exceeds about 25 Must FRs or 12 mockup artifacts, ask which to move to Phase 2.
+**Size limit.** If the spec exceeds about 25 Must FRs or 12 mockup artifacts, ask which to move to Deferred.
 
 ## 4. Write REQUIREMENTS.md
 
-Fill the template. Every FR has an ID, priority, phase, Given/When/Then, and `Source:` decision IDs; every edge case raised becomes an `EC-n` with concrete fixture values. FRs say what the user observes; technology goes in §Technical decisions. Then self-review once against this list and fix what fails:
+Fill the template. Every FR has an ID, priority, Given/When/Then, and `Source:` decision IDs; every edge case raised becomes an `EC-n` with concrete fixture values. FRs say what the user observes; technology goes in §Technical decisions. Then self-review once against this list and fix what fails:
 
 - Two statements that cannot both hold; one rule stated twice.
 - An FR a developer could build two different ways (missing limit, unit, role, or failure behavior).
@@ -120,11 +118,10 @@ Read `references/api-cli.md` and build:
 
 ## 6. Check and report
 
-Run the check script until it exits 0; treat ambiguity warnings as wording to sharpen. Report in at most 10 lines: the path, counts (questions asked, FRs, ECs, assumptions, artifacts), the check summary line, how to view the mockups (open `mockups/index.html`; for UI, pick a density per screen and press Finalize selected; or `node ${CLAUDE_SKILL_DIR}/scripts/serve.mjs clearspec/<name>`), and the next phase if there is one. `node ${CLAUDE_SKILL_DIR}/scripts/export.mjs clearspec/<name>` writes single-file copies for sharing, on request.
+Run the check script until it exits 0; treat ambiguity warnings as wording to sharpen. Report in at most 10 lines: the path, counts (questions asked, FRs, ECs, assumptions, artifacts), the check summary line, how to view the mockups (open `mockups/index.html`; for UI, pick a density per screen and press Finalize selected; or `node ${CLAUDE_SKILL_DIR}/scripts/serve.mjs clearspec/<name>`), and the Deferred list if there is one. `node ${CLAUDE_SKILL_DIR}/scripts/export.mjs clearspec/<name>` writes single-file copies for sharing, on request.
 
 ## Later runs
 
-- **`--next-phase`:** read the spec, take the next phase's bullets, run steps 2–6 for them only (questions start from what Phase 1 left open). New FRs continue the numbering; earlier IDs never change.
 - **`--revise`** (or a change request): record the new decision, update the affected FRs and ECs, re-render only the affected artifacts (for UI, edit the affected screen specs and re-run `compare.mjs --flat`), run the check again. If `mockups/final/` exists, tell the developer it is stale until they Finalize again.
 
 ## Rationalizations
@@ -134,5 +131,4 @@ Run the check script until it exits 0; treat ambiguity warnings as wording to sh
 | "I should cover every area, so I'll ask about integrations." | Ask only if the answer changes the spec. "None in v1" is an assumption. |
 | "I'll ask which time step they want." | A standard default exists. Log `A-n`; the confirm gate shows it. |
 | "The idea is clear, skip the context step." | The context step is where the good questions come from. Always run it. |
-| "The idea sounds big, so modules." | Modules need the signals, then the developer's choice. |
 | "They accepted every recommendation, great." | Recommendations may be too safe. Your next question should be one they would disagree with. |

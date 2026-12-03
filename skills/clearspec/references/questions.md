@@ -17,7 +17,7 @@ Before asking, a question must pass all five. If it fails one, do what the right
 | Test | If it fails |
 |---|---|
 | **Not a fact.** The repo, the files, the web, or a standard cannot answer it. | Look it up. |
-| **Changes the spec.** Different answers produce a different scope, data model, flow, contract, or Phase 1. | Drop it. |
+| **Changes the spec.** Different answers produce a different scope, data model, flow, contract, or what ships. | Drop it. |
 | **No safe default.** There is no standard answer a reasonable developer would accept without thinking. | Take the default as `A-n`; the confirm gate shows it. |
 | **Grounded.** It names a concrete situation with names and numbers, not an abstract area. | Rewrite it as a scenario. |
 | **Answerable by this person.** They can know it today (their users, their workflow, their constraints). | Ask what they *do* know, or assume. |
@@ -30,7 +30,7 @@ Rank by the cost of being wrong. Ask in roughly this order and skip what the ide
 
 1. **Value:** is this the right problem, and is building it the right move? (premise, today's workaround, prior art)
 2. **Who and the one job:** primary user, and who is explicitly not a user.
-3. **Phase 1 slice and non-goals:** what ships first; what is out.
+3. **Scope and non-goals:** what ships; what is out or deferred.
 4. **The domain's hard problems:** the 2–4 the prior-art scan found, each as a scenario.
 5. **Rules where people collide:** two actors, one resource.
 6. **Technical fork points** (after the switch).
@@ -49,9 +49,9 @@ Adapt each to the idea; never ask one verbatim. Each line says what the answer d
 
 **People and scope**
 - *Primary user:* "Who uses this most, daily? Recommended: <role>, because <reason from context>." Decides whose flow is the happy path.
-- *Not a user:* "Should <adjacent role> have any access in Phase 1?" Decides roles and permissions.
-- *Phase 1 slice:* "If only one flow worked in week one, which?" with the 2–3 candidate flows. Decides Phase 1.
-- *Non-goals, in one question:* a multi-select of the features the standard set includes (from the prior-art scan): "Which of these are out of Phase 1?" One question settles many.
+- *Not a user:* "Should <adjacent role> have any access?" Decides roles and permissions.
+- *Core flow:* "If only one flow worked in week one, which?" with the 2–3 candidate flows. Decides the happy path and what can be deferred.
+- *Non-goals, in one question:* a multi-select of the features the standard set includes (from the prior-art scan): "Which of these are out, or deferred?" One question settles many.
 
 **Domain hard problems** (from the context step: these are your highest-value questions)
 - Present each as a scenario with the fixture names: "Ana books Orchid 10:00–11:00 and never shows up. At 10:15, what happens to the room?" Options are the standard answers others use (auto-release after N minutes; nothing; require check-in).

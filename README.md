@@ -16,7 +16,7 @@ Install it into a project with `npx skills add RaamPrashathT/clearspec`, or copy
 
 ```
 clearspec/<name>/
-├── REQUIREMENTS.md      intent, decisions, phases, requirements (FR), edge cases (EC), assumptions
+├── REQUIREMENTS.md      intent, decisions, scope, requirements (FR), edge cases (EC), assumptions
 └── mockups/             UI: wireframes (index.html compare page, SCR-*.html, specs/) · API: api.html + openapi.yaml · CLI: cli.html + transcripts.md
 ```
 

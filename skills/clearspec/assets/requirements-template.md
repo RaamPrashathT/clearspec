@@ -1,8 +1,8 @@
 # Requirements: <Product or feature name>
 
-Status: Draft | Confirmed · Type: <UI | API | CLI | mixed> · Date: <YYYY-MM-DD> · Phases: <n> · Modules: <none | list>
+Status: Draft | Confirmed · Type: <UI | API | CLI | mixed> · Date: <YYYY-MM-DD>
 
-<!-- For the coding agent: read §1–4 for intent, §Glossary for names, §Functional requirements and §Edge cases for behavior, §Mockups for what it looks like. IDs are permanent. Done means every Must FR in the current phase passes its Given/When/Then and every linked EC behaves as stated. Confirm each A-n before building on it. Mockups are visual and behavioral reference: match them, do not copy their code. For UI, mockups/inventory.md holds the sample data (use it as seed and test data); for API and CLI, fixtures.js does. CLI: mockups/transcripts.md is a snapshot test suite. API: mockups/openapi.yaml is the contract. -->
+<!-- For the coding agent: read §1–4 for intent, §Glossary for names, §Functional requirements and §Edge cases for behavior, §Mockups for what it looks like. IDs are permanent. Done means every Must FR passes its Given/When/Then and every linked EC behaves as stated. Confirm each A-n before building on it. Mockups are visual and behavioral reference: match them, do not copy their code. For UI, mockups/inventory.md holds the sample data (use it as seed and test data); for API and CLI, fixtures.js does. CLI: mockups/transcripts.md is a snapshot test suite. API: mockups/openapi.yaml is the contract. -->
 
 ## 1. Overview
 
@@ -28,14 +28,12 @@ Restate:
 |---|---|---|---|
 | <role> | <description> | <actions> | <actions> |
 
-## 4. Delivery plan
+## 4. Scope
 
-| Phase | Ships | Done when |
-|---|---|---|
-| 1 | <thinnest end-to-end slice> | <user completes the core job> |
-| 2 | <one line per capability> | <…> |
+- In: <what this spec delivers, one line per capability>
+- Deferred: <later idea> · <why it waits>
 
-<!-- With modules, add: | Module | Owns | Depends on | Order |. Later phases stay one line per capability until --next-phase details them. -->
+<!-- Deferred items get no FRs, ECs, or mockups. -->
 
 ## 5. Glossary
 
@@ -48,11 +46,8 @@ Restate:
 
 ## 7. Functional requirements
 
-<!-- With modules: one "### Module: <name>" heading per module, FRs below it with the module prefix. -->
-
 ### FR-1 · Must · <short title>
 <One sentence.>
-Phase: 1
 - Given <context>
 - When <action>
 - Then <observable outcome>

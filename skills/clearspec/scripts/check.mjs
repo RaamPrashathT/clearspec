@@ -34,8 +34,8 @@ const rel = (p) => path.relative(unitDir, p).split(path.sep).join("/");
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null);
 const uniq = (xs) => [...new Set(xs)];
 
-// IDs may carry a module prefix: BOOK-FR-3. The kind is FR, EC, A, or D.
-const ID = (kind) => `(?:[A-Z][A-Z0-9]{1,7}-)?${kind}-\\d+`;
+// The kind is FR, EC, A, or D.
+const ID = (kind) => `${kind}-\\d+`;
 const idRe = (kind) => new RegExp(`\\b${ID(kind)}\\b`, "g");
 const isId = (kind, s) => new RegExp(`^${ID(kind)}$`).test(s);
 const idNum = (id) => Number(id.split("-").pop());
