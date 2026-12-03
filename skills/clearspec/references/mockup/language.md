@@ -23,12 +23,12 @@ Screen(title: string, body: any[], serves?: string[], states?: any[], notes?: st
 State(key: string, label: string, body?: any[], overlay?: any, notes?: string[]) — another state of the screen. body null = same body as default; overlay = dialog/toast drawn on top
 App(name: string, nav: any[], user?: string, userSub?: string) — app shell for every screen (file app.oui): name, top nav, signed-in user
 Nav(label: string, screen: string) — top-nav item linking to a screen id
-Stack(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch") — vertical stack; gap in 4px steps (default 3)
-Row(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch", justify?: "start" | "center" | "end" | "between", wrap?: boolean) — horizontal row; justify "between" for toolbars
-Grid(children: any[], cols?: number, gap?: number) — responsive grid; cols on desktop (tablet 2, mobile 1)
+Stack(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch") — vertical stack; gap in 4px steps, snapped to 4/8/16/32/48px (default 4 = 16px; 2 = 8px inside a group, 8 = 32px between sections)
+Row(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch", justify?: "start" | "center" | "end" | "between", wrap?: boolean) — horizontal row; justify "between" for toolbars; gap in 4px steps (default 2 = 8px)
+Grid(children: any[], cols?: number, gap?: number) — responsive grid; cols on desktop (tablet 2, mobile 1); gap in 4px steps (default 4 = 16px)
 Split(side: any[], main: any[], sideWidth?: string, sideRight?: boolean) — two panes: a fixed side column and a main column (master-detail, settings, mail)
 Divider() — horizontal rule
-Spacer(size?: number) — vertical space in 4px steps
+Spacer(size?: number) — vertical space in 4px steps, snapped to 4/8/16/32/48px
 Heading(text: string, level?: 1 | 2 | 3, sub?: string, actions?: any[]) — page or section heading; actions sit on the right
 Text(text: string, muted?: boolean, size?: "sm" | "lg", strong?: boolean) — paragraph
 Link(label: string, to?: string, external?: boolean) — text link; to = screen id
@@ -44,7 +44,7 @@ Toggle(label: string, on?: boolean, help?: string) — switch
 Segmented(items: string[], active?: number, icon?: string[]) — segmented control (view switch like Grid | Table, Week | Month); active = index
 Dropdown(label?: string, items: any[], icon?: string, variant?: "primary" | "secondary" | "ghost", open?: boolean, align?: "start" | "end") — menu button; items are MenuItem; open shows the menu
 MenuItem(label: string, icon?: string, danger?: boolean, hint?: string, checked?: boolean) — menu entry; label "-" = divider
-Badge(label: string, tone?: "neutral" | "solid" | "outline" | "dashed" | "success" | "danger" | "warning" | "info", icon?: string) — small status label
+Badge(label: string, tone?: "neutral" | "solid" | "outline" | "dashed" | "success" | "danger" | "warning" | "info", icon?: string) — small status label; only for a real status the user acts on (no NEW/BETA decoration)
 Avatar(name: string, size?: "sm" | "md" | "lg") — initials avatar
 AvatarGroup(names: string[], max?: number, size?: "sm" | "md" | "lg") — overlapping avatars
 Person(name: string, sub?: string, size?: "sm" | "md" | "lg") — avatar + name + sub-line
@@ -56,7 +56,7 @@ Tab(label: string, active?: boolean, badge?: string | number) — one tab
 Alert(text: string, tone?: "info" | "success" | "warning" | "danger", title?: string) — inline message or banner
 Empty(title: string, text?: string, icon?: string, action?: any) — empty state
 Stat(label: string, value: string | number, hint?: string, delta?: string, trend?: "up" | "down" | "flat", icon?: string) — metric tile (KPI). delta like "+8.1%" shows a chip; arrow follows its sign, colour follows trend (up = good/green, down = bad/red, flat = grey; default from the sign); icon sits before the label
-Kpis(items: any[]) — a joined strip of Stat tiles with dividers (dashboard header row)
+Kpis(items: any[]) — one container holding Stat tiles separated by space (dashboard header row)
 Meter(label: string, value: number, max?: number, text?: string) — labelled progress bar, e.g. budget vs actual; text "$316K of $516K" overrides the numbers shown
 Chips(items: string[], selected?: number[], label?: string, icons?: string[]) — selectable pills (interests, filters); selected = indexes
 Choices(items: string[], selected?: number[], label?: string, icons?: string[]) — selectable option cards with an icon each (plan, room type); selected = indexes
@@ -72,7 +72,7 @@ Dialog(title: string, children?: any[], actions?: any[], description?: string) �
 Toast(text: string, icon?: string) — toast message (use as a State overlay)
 Table(columns: any[], rows: any[][], title?: string, search?: boolean | string, actions?: any[], selectable?: boolean, rowActions?: boolean, footer?: string, pager?: boolean, emptyText?: string) — data table; rows are arrays of cells (text or a component) in column order
 Col(label: string, align?: "left" | "center" | "right", width?: string) — table column (a plain string also works)
-List(items: any[], title?: string, dividers?: boolean) — list of rows (inbox, people, files, settings); items are Item
+List(items: any[], title?: string, dividers?: boolean) — list of rows (inbox, people, files, settings); items are Item; rows are separated by space, dividers: true adds lines
 Item(title: string, sub?: string, meta?: string, avatar?: string, icon?: string, badge?: string, tone?: "neutral" | "solid" | "outline" | "dashed" | "success" | "danger" | "warning" | "info", to?: string, active?: boolean) — list row: optional avatar name, title, sub-line, right-side meta and badge
 Details(pairs: any[][], cols?: number) — label/value pairs; pairs = [["Label","Value"], ...]
 Steps(items: string[], current?: number) — wizard progress; current = index of the active step

@@ -52,10 +52,23 @@ loading = State("loading", "Loading", [head, Card(null, [Skeleton(6)])])
 
 ## Design rules
 
-- **The main job is visible without scrolling** (about 700px on desktop). Title and primary action share one row: `Heading(text, 1, sub, actions)`. The subtitle is one short line; rules and limits go to `notes`.
-- **One primary button per screen.** Others are `secondary` or `ghost`; destructive ones `danger` and last.
-- A `Card` gets a title; a description only if needed, under 6 words. A single field in a card gets a `width` (`"320px"`). No full-width button inside a card. A field label never repeats its card title.
-- Make it look like a real product: real names, realistic numbers with units, a delta on every KPI that has a comparison, icons on KPI labels and key buttons.
-- State is a `Badge` tone, not a sentence. Secondary text is `muted`. One level-1 heading per screen.
+- **The main job is visible without scrolling** (about 700px on desktop). Title and primary action share one row: `Heading(text, 1, sub, actions)`. Leave `sub` out unless it carries a fact (a date, a count); rules and limits go to `notes`.
+- **One primary button per screen.** Others are `secondary` or `ghost`; destructive ones `danger` and last. Button labels are a verb and a noun: `Approve leave`, not `Submit`.
+- A `Card` gets a title and no description unless it says something the title cannot (6 words at most). A single field in a card gets a `width` (`"320px"`). No full-width button inside a card. A field label never repeats its card title.
+- Make it look like a real product: real names, realistic non-round numbers with units (`1,284`, not `1,000`), a delta on every KPI that has a comparison, icons on KPI labels and key buttons.
+- State is a `Badge` tone, not a sentence. A badge only marks a real status the user acts on: no `NEW`, `BETA` or `LIVE` decoration. One level-1 heading per screen.
 - Small facts sit next to what they describe (`aside` on a matrix row, a badge on a card). An empty state is one sentence and one action.
-- Do not invent screens or features the spec does not need. Do not pick colors, fonts or density: the kit has one look (Polished by default, Wireframe on a toggle) and the developer picks density. Express meaning with tones (`success`, `danger`, `warning`, `info`) and `delta`, never with raw colors. Use the same people, numbers and dates on every screen. Anything undecided is `[TBD]`.
+- Do not invent screens or features the spec does not need. Use the same people, numbers and dates on every screen. Anything undecided is `[TBD]`.
+
+## Standards (the kit applies these; do not fight them)
+
+The kit already draws everything below. Your job is not to break it, mostly inside `Html()` and size props.
+
+- **Group by space, not by boxes.** 8px inside a group (`gap` 2), 16px between items (`gap` 4, the default), 32px between sections (`gap` 8). A reader finds each group without a single divider. Never put a `Card` inside a `Card`; use `SectionTitle` or space. `List` rows have no lines unless `dividers: true`.
+- **Sizes divide by 8.** `width`, `height`, `sideWidth`, chart `height` and `rowHeight` are multiples of 8 (`320px`, `224px`, `304px`). Gaps are snapped to 4, 8, 16, 32 or 48px.
+- **Numbers are digits**, in tabular mono (JetBrains Mono) and right-aligned in tables: `3 days`, never `three days`. Write `…`, not `...`, and an en dash for ranges (`3–7 Dec`).
+- **No emoji**: use an icon name. Unicode symbols such as `★`, `→` and `·` are fine.
+- **Colour means something.** One blue accent for the primary action, links, selection and today; tones for status. No black, no gradients, no raw colours. In `Html()`, use `var(--ink)`, `var(--mute)`, `var(--accent)`, `var(--line)` and the kit's classes.
+- Fonts, radii, shadows and density are the kit's job. Do not set them.
+
+The renderer's lint checks these: off-grid sizes, emoji, `...`, spelled-out numbers, decorative badges, a card inside a card, and black, gradients or off-grid px inside `Html()`.

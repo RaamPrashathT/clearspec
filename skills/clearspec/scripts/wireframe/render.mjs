@@ -95,7 +95,8 @@ const ico = (name, size = 16, p = '') => {
     err(`${p}: unknown icon "${name}" (known: ${ICON_NAMES.join(', ')})`);
     return '';
   }
-  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const z = isz(size);
+  return `<svg class="ic" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${z > 16 ? 1.5 : 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 };
 
 /* ---------- node rendering ---------- */
@@ -107,6 +108,16 @@ const href = (to, p) => {
 };
 const AL = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch', between: 'space-between' };
 const sty = (o) => Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => `${k}:${v}`).join(';');
+// spacing scale: gaps are given in 4px steps and snapped to 0/4/8/16/32/48, then mapped to tokens so density can scale them
+const SCALE = [0, 4, 8, 16, 32, 48];
+const snapPx = (px) => SCALE.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) || (Math.abs(b - px) === Math.abs(a - px) && b > a) ? b : a), 0);
+const gp = (steps) => { const px = snapPx((Number(steps) || 0) * 4); return px ? `var(--s${px})` : '0px'; };
+const gap = (steps) => `--gp:${gp(steps)}`;
+const ICON_SIZES = [16, 24, 32];
+const isz = (s) => ICON_SIZES.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a), 16);
+const NUM_RE = /^[\s(+\-−$€£¥₹]*\d[\d,.:/\s]*(%|[a-zA-Z]{0,3}|\/[a-z]{1,5})?\)?$/;
+const isNum = (v) => (typeof v === 'number') || (typeof v === 'string' && v.length < 24 && NUM_RE.test(v.trim()));
+const numWrap = (v, html) => (isNum(v) ? `<span class="num">${html}</span>` : html);
 
 function R(n, p) {
   if (n == null) return '';
@@ -141,21 +152,21 @@ const LEGEND = { done: 'On time', backfilled: 'Back-filled', missed: 'Missed', t
 
 const T = {
   /* layout */
-  stack: (n, p) => `<div class="stack" style="${sty({ '--g': n.gap ?? 3, 'align-items': AL[n.align] })}">${kids(n, p)}</div>`,
-  row: (n, p) => `<div class="row${n.wrap ? ' wrap' : ''}" style="${sty({ '--g': n.gap ?? 3, 'align-items': AL[n.align], 'justify-content': AL[n.justify] })}">${kids(n, p)}</div>`,
+  stack: (n, p) => `<div class="stack" style="${sty({ '--gp': gp(n.gap ?? 4), 'align-items': AL[n.align] })}">${kids(n, p)}</div>`,
+  row: (n, p) => `<div class="row${n.wrap ? ' wrap' : ''}" style="${sty({ '--gp': gp(n.gap ?? 2), 'align-items': AL[n.align], 'justify-content': AL[n.justify] })}">${kids(n, p)}</div>`,
   grid: (n, p) => {
     const c = typeof n.cols === 'number' ? { mobile: 1, tablet: Math.min(n.cols, 2), desktop: n.cols } : { mobile: 1, tablet: 2, desktop: 3, ...(n.cols || {}) };
-    return `<div class="grid" style="--cm:${c.mobile};--ct:${c.tablet};--cd:${c.desktop};--g:${n.gap ?? 4}">${kids(n, p)}</div>`;
+    return `<div class="grid" style="--cm:${c.mobile};--ct:${c.tablet};--cd:${c.desktop};${gap(n.gap ?? 4)}">${kids(n, p)}</div>`;
   },
   divider: () => '<hr class="div">',
-  spacer: (n) => `<div style="height:${(n.size ?? 4) * 4}px"></div>`,
+  spacer: (n) => `<div style="height:${gp(n.size ?? 4)}"></div>`,
 
   /* text */
   heading: (n, p) => {
     need(n, p, 'text');
     const l = oneOf(String(n.level || 1), ['1', '2', '3'], p, 'level');
     const h = `<h${l} class="h${l}">${esc(n.text)}</h${l}>${n.sub ? `<p class="sub">${esc(n.sub)}</p>` : ''}`;
-    return n.actions ? `<div class="ph"><div>${h}</div><div class="row" style="--g:2">${R(n.actions, `${p}.actions`)}</div></div>` : `<div>${h}</div>`;
+    return n.actions ? `<div class="ph"><div>${h}</div><div class="row" style="--gp:var(--s8)">${R(n.actions, `${p}.actions`)}</div></div>` : `<div>${h}</div>`;
   },
   text: (n, p) => {
     need(n, p, 'text');
@@ -219,8 +230,7 @@ const T = {
   badge: (n, p) => {
     need(n, p, 'label');
     const t = oneOf(n.tone || 'neutral', ['neutral', 'solid', 'outline', 'dashed', 'success', 'danger', 'warning', 'info'], p, 'tone');
-    const dot = ['success', 'danger', 'warning'].includes(t) && n.dot !== false ? '<i class="dot"></i>' : '';
-    return `<span class="badge ${t}">${dot}${n.icon ? ico(n.icon, 12, p) : ''}${esc(n.label)}</span>`;
+    return `<span class="badge ${t}">${n.icon ? ico(n.icon, 12, p) : ''}${esc(n.label)}</span>`;
   },
   avatar: (n, p) => (need(n, p, 'name'), avatar(n.name, oneOf(n.size || 'md', ['sm', 'md', 'lg'], p, 'size'))),
   'avatar-group': (n, p) => {
@@ -231,15 +241,15 @@ const T = {
   person: (n, p) => (need(n, p, 'name'), `<div class="person">${avatar(n.name, n.size || 'md')}<div class="pn"><b>${esc(n.name)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}</div></div>`),
   card: (n, p) => {
     const head = n.title || n.description || n.actions
-      ? `<div class="card-h"><div>${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}${n.description ? `<div class="card-d">${esc(n.description)}</div>` : ''}</div>${n.actions ? `<div class="row" style="--g:2">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>` : '';
-    const body = n.children ? `<div class="card-b"><div class="stack" style="--g:${n.gap ?? 4}">${kids(n, p)}</div></div>` : '';
+      ? `<div class="card-h"><div>${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}${n.description ? `<div class="card-d">${esc(n.description)}</div>` : ''}</div>${n.actions ? `<div class="row" style="--gp:var(--s8)">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>` : '';
+    const body = n.children ? `<div class="card-b"><div class="stack" style="${gap(n.gap ?? 4)}">${kids(n, p)}</div></div>` : '';
     const foot = n.footer ? `<div class="card-f">${R(n.footer, `${p}.footer`)}</div>` : '';
     return `<section class="card${n.flush ? ' flush' : ''}${n.emphasis ? ' em' : ''}">${head}${body}${foot}</section>`;
   },
   accordion: (n, p) => {
     const items = n.items || [];
     if (!items.length) err(`${p}: needs "items"`);
-    return `<div class="acc">${items.map((it, i) => `<details${it.open ? ' open' : ''}><summary><span>${esc(it.title)}</span>${ico('chevron-down', 18, p)}</summary><div class="acc-b"><div class="stack" style="--g:3">${R(it.children || [], `${p}.items[${i}].children`)}</div></div></details>`).join('')}</div>`;
+    return `<div class="acc">${items.map((it, i) => `<details${it.open ? ' open' : ''}><summary><span>${esc(it.title)}</span>${ico('chevron-down', 18, p)}</summary><div class="acc-b"><div class="stack" style="--gp:var(--s16)">${R(it.children || [], `${p}.items[${i}].children`)}</div></div></details>`).join('')}</div>`;
   },
   tabs: (n, p) => `<div class="tabs">${(n.items || []).map((t) => `<span class="tab${t.active ? ' on' : ''}">${esc(t.label)}${t.badge != null ? R({ type: 'badge', label: String(t.badge) }, p) : ''}</span>`).join('')}</div>`,
   alert: (n, p) => {
@@ -275,7 +285,7 @@ const T = {
   stepper: (n, p) => `<div class="stepper">${field(n, `<div class="ctl"><span>${esc(n.value ?? 0)}</span><i>${ico('minus', 16, p)}${ico('plus', 16, p)}</i></div>`, uid())}</div>`,
   'tag-input': (n, p) => `<div class="tagin">${field(n, `<div class="ctl">${(n.tags || []).map((t) => `<span class="tag-x">${esc(t)}${ico('x', 13, p)}</span>`).join('')}<input placeholder="${esc(n.placeholder || '')}"></div>`, uid())}</div>`,
   media: (n, p) => `<article class="media" style="${n.height ? `min-height:${esc(n.height)}` : ''}"><div class="media-ph">${ico('image', 28, p)}</div>${n.tag ? `<div class="media-tag">${R({ type: 'badge', label: n.tag }, p)}</div>` : ''}<div class="media-b"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}${n.price ? `<span class="media-p">${esc(n.price)}</span>` : ''}${n.action ? R(n.action, `${p}.action`) : ''}</div></article>`,
-  'section-title': (n, p) => `<div class="section-t"><span>${esc(n.text)}</span>${n.actions ? `<div class="row" style="--g:2">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`,
+  'section-title': (n, p) => `<div class="section-t"><span>${esc(n.text)}</span>${n.actions ? `<div class="row" style="--gp:var(--s8)">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`,
   skeleton: (n) => `<div class="sk">${'<i></i>'.repeat(n.lines || 3)}</div>`,
   progress: (n, p) => {
     const pct = Math.max(0, Math.min(100, Math.round(((n.value ?? 0) / (n.max ?? 100)) * 100)));
@@ -298,33 +308,33 @@ const T = {
     const rows = n.rows || [];
     const al = (c) => (c.align === 'right' ? ' r num' : c.align === 'center' ? ' c' : '');
     const head = `<tr>${n.selectable ? '<th class="selc"><label class="chk"><input type="checkbox"></label></th>' : ''}${cols.map((c) => `<th class="${al(c).trim()}"${c.width ? ` style="width:${esc(c.width)}"` : ''}>${esc(c.label)}</th>`).join('')}${n.rowActions ? '<th class="actc"></th>' : ''}</tr>`;
-    const cellHtml = (v, pp) => (v == null || v === '' ? '<span class="mute">&mdash;</span>' : R(v, pp));
+    const cellHtml = (v, pp) => (v == null || v === '' ? '<span class="mute">&mdash;</span>' : numWrap(v, R(v, pp)));
     const body = rows.length
       ? rows.map((r, ri) => `<tr${r._selected ? ' class="sel"' : ''}>${n.selectable ? `<td class="selc"><label class="chk"><input type="checkbox"${r._selected ? ' checked' : ''}></label></td>` : ''}${cols.map((c, ci) => `<td class="${(al(c) + (ci === 0 ? ' first' : '')).trim()}" data-label="${esc(c.label)}">${cellHtml(r[c.key], `${p}.rows[${ri}].${c.key}`)}</td>`).join('')}${n.rowActions ? `<td class="actc">${R({ type: 'button', icon: 'more', variant: 'ghost', size: 'sm' }, p)}</td>` : ''}</tr>`).join('')
       : `<tr><td colspan="${cols.length + (n.selectable ? 1 : 0) + (n.rowActions ? 1 : 0)}" class="c">${esc(n.emptyText || 'No rows')}</td></tr>`;
     const tb = n.toolbar
       ? `<div class="tb"><div>${n.toolbar.title ? `<div class="card-t">${esc(n.toolbar.title)}</div>` : ''}</div><div class="tb-r">${n.toolbar.search ? R({ type: 'input', icon: 'search', placeholder: n.toolbar.search === true ? 'Search' : n.toolbar.search }, p) : ''}${R(n.toolbar.actions || [], `${p}.toolbar.actions`)}</div></div>` : '';
-    const foot = n.footer ? `<div class="tf"><span>${esc(n.footer)}</span>${n.pager ? `<div class="row" style="--g:1">${R([{ type: 'button', icon: 'chevron-left', variant: 'ghost', size: 'sm' }, { type: 'button', icon: 'chevron-right', variant: 'ghost', size: 'sm' }], p)}</div>` : ''}</div>` : '';
+    const foot = n.footer ? `<div class="tf"><span>${esc(n.footer)}</span>${n.pager ? `<div class="row" style="--gp:var(--s4)">${R([{ type: 'button', icon: 'chevron-left', variant: 'ghost', size: 'sm' }, { type: 'button', icon: 'chevron-right', variant: 'ghost', size: 'sm' }], p)}</div>` : ''}</div>` : '';
     return `<div class="tbl-wrap">${tb}<div class="tbl-scroll"><table class="tbl"><thead>${head}</thead><tbody>${body}</tbody></table></div>${foot}</div>`;
   },
   dialog: (n, p) => {
     need(n, p, 'title');
-    const d = `<div class="dialog${n.static ? ' static' : ''}" role="dialog" aria-label="${esc(n.title)}"><div class="dlg-h"><div><div class="dlg-t">${esc(n.title)}</div>${n.description ? `<div class="dlg-d">${esc(n.description)}</div>` : ''}</div>${R({ type: 'button', icon: 'x', variant: 'ghost', size: 'sm' }, p)}</div>${n.children ? `<div class="dlg-b"><div class="stack" style="--g:4">${kids(n, p)}</div></div>` : ''}${n.actions ? `<div class="dlg-f">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`;
+    const d = `<div class="dialog${n.static ? ' static' : ''}" role="dialog" aria-label="${esc(n.title)}"><div class="dlg-h"><div><div class="dlg-t">${esc(n.title)}</div>${n.description ? `<div class="dlg-d">${esc(n.description)}</div>` : ''}</div>${R({ type: 'button', icon: 'x', variant: 'ghost', size: 'sm' }, p)}</div>${n.children ? `<div class="dlg-b"><div class="stack" style="--gp:var(--s16)">${kids(n, p)}</div></div>` : ''}${n.actions ? `<div class="dlg-f">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`;
     return n.static ? d : `<div class="scrim">${d}</div>`;
   },
   toast: (n, p) => (need(n, p, 'text'), `<div class="toast">${ico(n.icon || 'check', 16, p)}${esc(n.text)}</div>`),
 
   /* more layout + display */
-  split: (n, p) => `<div class="split${n.sideRight ? ' rt' : ''}" style="--sw:${esc(n.sideWidth || '260px')}"><aside class="split-s stack" style="--g:3">${R(n.side || [], `${p}.side`)}</aside><div class="split-m stack" style="--g:4">${R(n.main || [], `${p}.main`)}</div></div>`,
+  split: (n, p) => `<div class="split${n.sideRight ? ' rt' : ''}" style="--sw:${esc(n.sideWidth || '256px')}"><aside class="split-s stack" style="--gp:var(--s8)">${R(n.side || [], `${p}.side`)}</aside><div class="split-m stack" style="--gp:var(--s16)">${R(n.main || [], `${p}.main`)}</div></div>`,
   segmented: (n, p) => `<div class="segc" role="group">${(n.items || []).map((t, i) => `<button type="button" class="${i === (n.active ?? 0) ? 'on' : ''}">${n.icon?.[i] ? ico(n.icon[i], 15, p) : ''}${esc(t)}</button>`).join('')}</div>`,
   navlist: (n, p) => `<nav class="navl">${n.title ? `<div class="navl-t">${esc(n.title)}</div>` : ''}${(n.items || []).map((t, i) => { const [l, c] = String(t).split('|'); return `<a class="navl-i${i === n.active ? ' on' : ''}" href="#"><span>${esc(l)}</span>${c ? `<span class="navl-c">${esc(c)}</span>` : ''}</a>`; }).join('')}</nav>`,
-  list: (n, p) => `<div class="lst${n.dividers === false ? '' : ' dv'}">${n.title ? `<div class="lst-t">${esc(n.title)}</div>` : ''}${(n.items || []).map((it, i) => {
+  list: (n, p) => `<div class="lst${n.dividers === true ? ' dv' : ''}">${n.title ? `<div class="lst-t">${esc(n.title)}</div>` : ''}${(n.items || []).map((it, i) => {
     const h = href(it.to, `${p}.items[${i}]`);
     const lead = it.avatar ? avatar(it.avatar) : it.icon ? `<span class="lst-ic">${ico(it.icon, 16, p)}</span>` : '';
-    const inner = `${lead}<div class="lst-m"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</div>${it.badge ? R({ type: 'badge', label: it.badge, tone: it.tone }, p) : ''}${it.meta ? `<span class="lst-meta">${esc(it.meta)}</span>` : ''}`;
+    const inner = `${lead}<div class="lst-m"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</div>${it.badge ? R({ type: 'badge', label: it.badge, tone: it.tone }, p) : ''}${it.meta ? `<span class="lst-meta">${numWrap(it.meta, esc(it.meta))}</span>` : ''}`;
     return h ? `<a class="lst-i${it.active ? ' on' : ''}" href="${h}">${inner}</a>` : `<div class="lst-i${it.active ? ' on' : ''}">${inner}</div>`;
   }).join('')}</div>`,
-  details: (n, p) => `<dl class="dl" style="--dc:${n.cols || 2}">${(n.pairs || []).map((pr, i) => `<div><dt>${R(pr[0], `${p}.pairs[${i}]`)}</dt><dd>${R(pr[1] ?? '', `${p}.pairs[${i}]`)}</dd></div>`).join('')}</dl>`,
+  details: (n, p) => `<dl class="dl" style="--dc:${n.cols || 2}">${(n.pairs || []).map((pr, i) => `<div><dt>${R(pr[0], `${p}.pairs[${i}]`)}</dt><dd>${numWrap(pr[1], R(pr[1] ?? '', `${p}.pairs[${i}]`))}</dd></div>`).join('')}</dl>`,
   steps: (n, p) => `<ol class="steps">${(n.items || []).map((t, i) => { const c = n.current ?? 0; const s = i < c ? 'done' : i === c ? 'on' : ''; return `<li class="${s}"><span class="sn">${i < c ? ico('check', 14, p) : i + 1}</span><span>${esc(t)}</span></li>`; }).join('')}</ol>`,
   timeline: (n, p) => `<ol class="tl">${(n.items || []).map((e) => `<li class="${esc(e.tone || '')}"><i></i><div><div class="tl-h"><b>${esc(e.title)}</b>${e.time ? `<span>${esc(e.time)}</span>` : ''}</div>${e.text ? `<p>${esc(e.text)}</p>` : ''}</div></li>`).join('')}</ol>`,
   pagination: (n, p) => {
@@ -356,7 +366,7 @@ const T = {
   timegrid: (n, p) => {
     const days = n.days || [];
     if (!days.length) err(`${p}: needs "days"`);
-    const s = n.start ?? 0, e = n.end ?? 24, rh = n.rowHeight || 44;
+    const s = n.start ?? 0, e = n.end ?? 24, rh = Math.max(32, Math.round((n.rowHeight || 48) / 8) * 8);
     const shade = new Set(n.shade || []);
     const hm = (t, w) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t)); if (!m) { err(`${w}: time "${t}" must be HH:MM`); return s; } return +m[1] + +m[2] / 60; };
     const hours = Array.from({ length: e - s }, (_, i) => s + i);
@@ -367,7 +377,7 @@ const T = {
         const w = `${p}.events(day ${di} #${k})`;
         const a = Math.max(s, hm(ev.start, w)), b = Math.min(e, hm(ev.end, w));
         if (b <= a) { warn(`${w}: ends before it starts or outside ${s}:00–${e}:00`); return ''; }
-        return `<div class="tg-ev ${esc(ev.tone || '')}" style="top:${(a - s) * rh + 1}px;height:${(b - a) * rh - 3}px"><b>${esc(ev.title)}</b><span>${esc(ev.start)} – ${esc(ev.end)}${ev.sub ? ` · ${esc(ev.sub)}` : ''}</span></div>`;
+        return `<div class="tg-ev ${esc(ev.tone || '')}" style="top:${(a - s) * rh + 2}px;height:${(b - a) * rh - 4}px"><b>${esc(ev.title)}</b><span>${esc(ev.start)} – ${esc(ev.end)}${ev.sub ? ` · ${esc(ev.sub)}` : ''}</span></div>`;
       }).join('');
       return `<div class="tg-c${shade.has(di) ? ' sh' : ''}${n.today === di ? ' td' : ''}" style="height:${hours.length * rh}px">${evs}</div>`;
     }).join('');
@@ -404,7 +414,7 @@ function mxText(s, p) {
   const m = { '!': 'al', '~': 'mu', '*': 'st', '#': 'fi' }[t[0]];
   if (m && t.length > 1) { tone = m; t = t.slice(1); }
   const [a, b] = t.split('|');
-  return `<span class="mxt${tone ? ` ${tone}` : ''}">${b != null ? `<b>${esc(a)}</b><small>${esc(b)}</small>` : esc(a)}</span>`;
+  return `<span class="mxt${tone ? ` ${tone}` : ''}">${b != null ? `<b>${numWrap(a, esc(a))}</b><small>${esc(b)}</small>` : numWrap(a, esc(a))}</span>`;
 }
 
 function cleanHtml(h) {
@@ -429,7 +439,7 @@ function chart(n, p) {
   const head = n.title || legendItems.length && !round ? `<div class="ch-h">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : '<span></span>'}${!round ? legend : ''}</div>` : '';
   const mid = n.center ? `<div class="ch-mid">${String(n.center).split('|').map((x, i) => (i ? `<span>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}</div>` : '';
   if (round) {
-    const H = n.height || 200, cx = H / 2, r = H / 2 - 10, sw = n.kind === 'pie' ? r : r * 0.24;
+    const H = Math.round((n.height || 200) / 8) * 8, cx = H / 2, r = H / 2 - 10, sw = n.kind === 'pie' ? r : r * 0.24;
     const rr = n.kind === 'pie' ? r / 2 : r - sw / 2;
     const span = n.kind === 'gauge' ? Math.PI : Math.PI * 2, start = n.kind === 'gauge' ? Math.PI : -Math.PI / 2;
     const C = 2 * Math.PI * rr * (span / (Math.PI * 2));
@@ -445,18 +455,18 @@ function chart(n, p) {
     const vh = n.kind === 'gauge' ? cx + 6 : H;
     return `<figure class="ch">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}<div class="ch-pie"><div class="ch-c${n.kind === 'gauge' ? ' gauge' : ''}" style="width:${H}px;height:${vh}px"><svg viewBox="0 0 ${H} ${vh}" width="${H}" height="${vh}">${track}${arcs}</svg>${mid}</div>${legend}</div></figure>`;
   }
-  const H = n.height || 220, W = 640, pad = { l: 44, r: 8, t: 10, b: 26 };
+  const H = Math.round((n.height || 224) / 8) * 8, W = 640, pad = { l: 44, r: 8, t: 10, b: 26 };
   const all = series.flatMap((s) => s.values || []);
   const max = Math.max(1, ...all);
   const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)); const m = max / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; })();
   const fmt = (v) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : `${+v.toFixed(2)}`);
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   if (n.kind === 'hbar') {
-    const rowH = 30, HH = labels.length * rowH + 6, lw = 110;
-    const bars = labels.map((l, i) => series.map((s, si) => { const w = ((s.values?.[i] || 0) / nice) * (W - lw - 50); const h = 14 / series.length; return `<rect x="${lw}" y="${i * rowH + 8 + si * h}" width="${Math.max(2, w)}" height="${h}" rx="3" style="fill:${COL(si)}"/>`; }).join('') + `<text x="${lw - 10}" y="${i * rowH + 19}" text-anchor="end">${esc(l)}</text><text x="${lw + ((series[0].values?.[i] || 0) / nice) * (W - lw - 50) + 6}" y="${i * rowH + 19}" class="v">${fmt(series[0].values?.[i] || 0)}</text>`).join('');
+    const rowH = 32, HH = labels.length * rowH + 8, lw = 112;
+    const bars = labels.map((l, i) => series.map((s, si) => { const w = ((s.values?.[i] || 0) / nice) * (W - lw - 50); const h = 16 / series.length; return `<rect x="${lw}" y="${i * rowH + 8 + si * h}" width="${Math.max(2, w)}" height="${h}" rx="3" style="fill:${COL(si)}"/>`; }).join('') + `<text x="${lw - 8}" y="${i * rowH + 20}" text-anchor="end">${esc(l)}</text><text x="${lw + ((series[0].values?.[i] || 0) / nice) * (W - lw - 50) + 6}" y="${i * rowH + 20}" class="v">${fmt(series[0].values?.[i] || 0)}</text>`).join('');
     return `<figure class="ch">${head}<svg viewBox="0 0 ${W} ${HH}" class="ch-svg">${bars}</svg></figure>`;
   }
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = pad.t + ih * (1 - f); return `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="var(--line-2)"${f ? ' stroke-dasharray="3 4"' : ''}/><text x="${pad.l - 8}" y="${y + 4}" text-anchor="end">${fmt(nice * f)}</text>`; }).join('');
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = pad.t + ih * (1 - f); return `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="var(--line-2)"${f ? ' stroke-dasharray="3 4"' : ''}/><text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" class="n">${fmt(nice * f)}</text>`; }).join('');
   const step = iw / Math.max(1, labels.length);
   const every = Math.ceil(labels.length / 12);
   const xl = labels.map((l, i) => (i % every ? '' : `<text x="${pad.l + step * i + step / 2}" y="${H - 6}" text-anchor="middle">${esc(l)}</text>`)).join('');
@@ -472,7 +482,7 @@ function chart(n, p) {
       const gid = `g${uid()}`;
       const area = n.kind === 'area' && pts.length ? `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${COL(si)}" stop-opacity=".22"/><stop offset="1" style="stop-color:${COL(si)}" stop-opacity="0"/></linearGradient></defs><path d="${d} L${pts.at(-1)[0]},${pad.t + ih} L${pts[0][0]},${pad.t + ih} Z" fill="url(#${gid})"/>` : '';
       const last = pts.at(-1);
-      return `${area}<path d="${d}" fill="none" style="stroke:${COL(si)}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${last ? `<circle cx="${last[0]}" cy="${last[1]}" r="3.5" style="fill:${COL(si)}" stroke="#fff" stroke-width="2"/>` : ''}`;
+      return `${area}<path d="${d}" fill="none" style="stroke:${COL(si)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${last ? `<circle cx="${last[0]}" cy="${last[1]}" r="3.5" style="fill:${COL(si)}" stroke="#fff" stroke-width="2"/>` : ''}`;
     }).join('');
   }
   return `<figure class="ch">${head}<svg viewBox="0 0 ${W} ${H}" class="ch-svg">${grid}${svg}${xl}</svg></figure>`;
@@ -575,10 +585,10 @@ function est(n) {
     case 'status-grid': return 24 + (n.rows || []).length * 52 + (n.legend ? 28 : 0);
     case 'table': return (n.toolbar ? 60 : 0) + 42 + (n.rows || []).length * 56 + (n.footer ? 40 : 0);
     case 'stat': return 78;
-    case 'input': case 'select': return 66;
+    case 'input': case 'select': return 68;
     case 'textarea': return 120;
     case 'checkbox': case 'radio': case 'toggle': return n.emphasis ? 44 : 26;
-    case 'button': return 36;
+    case 'button': return 40;
     case 'alert': return 66;
     case 'empty': return 190;
     case 'tabs': return 44;
@@ -599,6 +609,39 @@ function est(n) {
     case 'chips': return 70;
     case 'media': return 260;
     default: return 26;
+  }
+}
+/* the kit's visual standards (guide.md "Standards"): grid sizes, no emoji, no decorative badges, digits not words, no box in a box */
+const EMOJI = /(?![©®™↔-↙★☆])\p{Extended_Pictographic}/u;
+const NUM_WORD = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|hundred)\b(?!-)/i;
+const FAKE_BADGE = /^(new|beta|live|hot|trending)!?$/i;
+const SIZE_KEYS = new Set(['width', 'height', 'sideWidth', 'metaWidth']);
+const GRID_PX = new Set([0, 1, 2, 4, 8, 16, 32, 48]);
+function lintStandards(n, ctx, where) {
+  const at = `${where}: lint: ${n.type}`;
+  for (const [key, v] of Object.entries(n)) {
+    if (key === 'html' || key === 'type') continue;
+    const strs = typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+    for (const s of strs) {
+      if (EMOJI.test(s)) err(`${at}.${key} "${s}" has an emoji; use an icon name instead`);
+      if (s.includes('...')) warn(`${at}.${key} "${s}" uses "..."; write the ellipsis character …`);
+    }
+    if (SIZE_KEYS.has(key) && typeof v === 'string') {
+      const m = /^(\d+(?:\.\d+)?)px$/.exec(v.trim());
+      if (m && +m[1] % 8) err(`${at}.${key} "${v}" is off the 8px grid; use ${Math.round(+m[1] / 8) * 8}px`);
+    }
+    if ((key === 'height' || key === 'rowHeight') && typeof v === 'number' && v % 8) warn(`${at}.${key} ${v} is off the 8px grid; it renders as ${Math.round(v / 8) * 8}`);
+  }
+  for (const key of ['text', 'label', 'title', 'value']) if (typeof n[key] === 'string' && NUM_WORD.test(n[key])) warn(`${at}.${key} "${n[key]}" spells a number; write digits (3 days, not three days)`);
+  if (n.type === 'badge' && FAKE_BADGE.test(String(n.label || '').trim())) warn(`${at} "${n.label}" is decoration; keep a badge only for a real status the user acts on`);
+  if (n.type === 'card' && ctx.card) warn(`${at} "${n.title || ''}" sits inside card "${ctx.card.title || ''}"; one box is enough: group with space or a SectionTitle`);
+  if (n.type === 'html') {
+    const h = String(n.html || '');
+    if (EMOJI.test(h)) err(`${at} has an emoji; use the kit's icons or plain text`);
+    if (/#0{3}\b|#0{6}\b|:\s*black\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)/i.test(h)) warn(`${at} uses black; use var(--ink) for text and var(--accent) for emphasis`);
+    if (/gradient\(/i.test(h)) warn(`${at} uses a gradient; use a flat token colour`);
+    const off = [...h.matchAll(/(?:margin|padding|gap|width|height|top|left|right|bottom|radius)[^;"']*?(\d+(?:\.\d+)?)px/gi)].map((m) => +m[1]).filter((x) => !GRID_PX.has(x) && x % 8);
+    if (off.length) warn(`${at} has off-grid sizes (${[...new Set(off)].join(', ')}px); spacing is 4/8/16/32/48 and sizes divide by 8`);
   }
 }
 function lintScreen(sc) {
@@ -628,6 +671,7 @@ function lintScreen(sc) {
         }
       }
       if (n.type === 'heading' && n.sub && wordCount(n.sub) > 10) warn(`${where}: lint: heading subtitle is ${wordCount(n.sub)} words; keep it to one short line (rules go in notes)`);
+      lintStandards(n, ctx, where);
     });
     if (primaries > 1) warn(`${where}: lint: ${primaries} primary buttons; keep one primary per screen, the rest secondary`);
     if ((k === 'screen' || k === firstKey) && est(body) > 1500) warn(`${where}: lint: page is about ${est(body)}px tall; compact it or move detail into tabs or an accordion`);

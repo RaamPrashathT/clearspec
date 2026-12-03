@@ -29,16 +29,16 @@ C('App', 'app shell for every screen (file app.oui): name, top nav, signed-in us
 C('Nav', 'top-nav item linking to a screen id', { label: S, screen: S });
 
 /* layout */
-C('Stack', 'vertical stack; gap in 4px steps (default 3)', { children: z.array(N), gap: n, align: o(z.enum(['start', 'center', 'end', 'stretch'])) });
-C('Row', 'horizontal row; justify "between" for toolbars', {
+C('Stack', 'vertical stack; gap in 4px steps, snapped to 4/8/16/32/48px (default 4 = 16px; 2 = 8px inside a group, 8 = 32px between sections)', { children: z.array(N), gap: n, align: o(z.enum(['start', 'center', 'end', 'stretch'])) });
+C('Row', 'horizontal row; justify "between" for toolbars; gap in 4px steps (default 2 = 8px)', {
   children: z.array(N), gap: n, align: o(z.enum(['start', 'center', 'end', 'stretch'])), justify: o(z.enum(['start', 'center', 'end', 'between'])), wrap: B,
 });
-C('Grid', 'responsive grid; cols on desktop (tablet 2, mobile 1)', { children: z.array(N), cols: n, gap: n });
+C('Grid', 'responsive grid; cols on desktop (tablet 2, mobile 1); gap in 4px steps (default 4 = 16px)', { children: z.array(N), cols: n, gap: n });
 C('Split', 'two panes: a fixed side column and a main column (master-detail, settings, mail)', {
   side: z.array(N), main: z.array(N), sideWidth: o(S), sideRight: B,
 });
 C('Divider', 'horizontal rule', {});
-C('Spacer', 'vertical space in 4px steps', { size: n });
+C('Spacer', 'vertical space in 4px steps, snapped to 4/8/16/32/48px', { size: n });
 
 /* text */
 C('Heading', 'page or section heading; actions sit on the right', {
@@ -68,7 +68,7 @@ C('Dropdown', 'menu button; items are MenuItem; open shows the menu', {
 C('MenuItem', 'menu entry; label "-" = divider', { label: S, icon: o(S), danger: B, hint: o(S), checked: B }, (p) => (p.label === '-' ? { divider: true } : strip(p)));
 
 /* display */
-C('Badge', 'small status label', { label: S, tone: TONE, icon: o(S) });
+C('Badge', 'small status label; only for a real status the user acts on (no NEW/BETA decoration)', { label: S, tone: TONE, icon: o(S) });
 C('Avatar', 'initials avatar', { name: S, size: o(z.enum(['sm', 'md', 'lg'])) });
 C('AvatarGroup', 'overlapping avatars', { names: z.array(S), max: n, size: o(z.enum(['sm', 'md', 'lg'])) }, (p) => ({ type: 'avatar-group', ...strip(p) }));
 C('Person', 'avatar + name + sub-line', { name: S, sub: o(S), size: o(z.enum(['sm', 'md', 'lg'])) });
@@ -82,7 +82,7 @@ C('Tab', 'one tab', { label: S, active: B, badge: o(z.union([S, z.number()])) })
 C('Alert', 'inline message or banner', { text: S, tone: o(z.enum(['info', 'success', 'warning', 'danger'])), title: o(S) });
 C('Empty', 'empty state', { title: S, text: o(S), icon: o(S), action: o(N) });
 C('Stat', 'metric tile (KPI). delta like "+8.1%" shows a chip; arrow follows its sign, colour follows trend (up = good/green, down = bad/red, flat = grey; default from the sign); icon sits before the label', { label: S, value: z.union([S, z.number()]), hint: o(S), delta: o(S), trend: o(z.enum(['up', 'down', 'flat'])), icon: o(S) });
-C('Kpis', 'a joined strip of Stat tiles with dividers (dashboard header row)', { items: z.array(N) });
+C('Kpis', 'one container holding Stat tiles separated by space (dashboard header row)', { items: z.array(N) });
 C('Meter', 'labelled progress bar, e.g. budget vs actual; text "$316K of $516K" overrides the numbers shown', { label: S, value: z.number(), max: n, text: o(S) });
 C('Chips', 'selectable pills (interests, filters); selected = indexes', { items: z.array(S), selected: o(z.array(z.number())), label: o(S), icons: o(z.array(S)) });
 C('Choices', 'selectable option cards with an icon each (plan, room type); selected = indexes', { items: z.array(S), selected: o(z.array(z.number())), label: o(S), icons: o(z.array(S)) });
@@ -107,7 +107,7 @@ C('Table', 'data table; rows are arrays of cells (text or a component) in column
   return strip({ type: 'table', columns: cols, rows, toolbar, selectable: p.selectable, rowActions: p.rowActions, footer: p.footer, pager: p.pager, emptyText: p.emptyText });
 });
 C('Col', 'table column (a plain string also works)', { label: S, align: o(z.enum(['left', 'center', 'right'])), width: o(S) }, (p) => strip(p));
-C('List', 'list of rows (inbox, people, files, settings); items are Item', { items: z.array(N), title: o(S), dividers: B });
+C('List', 'list of rows (inbox, people, files, settings); items are Item; rows are separated by space, dividers: true adds lines', { items: z.array(N), title: o(S), dividers: B });
 C('Item', 'list row: optional avatar name, title, sub-line, right-side meta and badge', {
   title: S, sub: o(S), meta: o(S), avatar: o(S), icon: o(S), badge: o(S), tone: TONE, to: o(S), active: B,
 }, (p) => strip(p));
