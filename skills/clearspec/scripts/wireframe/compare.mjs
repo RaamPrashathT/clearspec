@@ -122,7 +122,7 @@ async function finalize(){
  let root;try{root=await window.showDirectoryPicker({mode:'readwrite'})}catch(e){say('Cancelled.','');return}
  const btn=document.getElementById('fin');btn.disabled=true;
  try{
-  let wf=root;try{for(const seg of DATA.base.split('/'))wf=await wf.getDirectoryHandle(seg)}catch(e){say('Pick the project folder (the one that contains "'+DATA.base.split('/')[0]+'/').','err');return}
+  let wf=root;try{for(const seg of DATA.base.split('/'))wf=await wf.getDirectoryHandle(seg)}catch(e){say('Pick the project folder (the one that contains "'+DATA.base.split('/')[0]+'/").','err');return}
   const res=buildFinal({app:DATA.app,specs:DATA.screens,picks,inventory:DATA.inventory,date:new Date().toISOString().slice(0,10),base:DATA.base});
   try{await wf.removeEntry('final',{recursive:true})}catch(e){}
   for(const f of res.files)await put(wf,'final/'+f.path,f.text);

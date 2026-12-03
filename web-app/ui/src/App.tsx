@@ -42,6 +42,20 @@ function SignIn() {
   )
 }
 
+/** Small build stamp, bottom right, so you can tell which deploy you are looking at. */
+function VersionLabel() {
+  const { release, commit, built } = __APP_VERSION__
+  const when = new Date(built).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+  return (
+    <span
+      className="pointer-events-none fixed right-2 bottom-1 z-50 text-[10px] leading-none text-muted-foreground/70 tabular-nums select-none"
+      title={`Built ${new Date(built).toLocaleString()}`}
+    >
+      v{release} · {commit} · {when}
+    </span>
+  )
+}
+
 /** Routes: "" setup · "#new" type the idea · "#<runId>" a live run. Signed-out visitors see the sign-in page. */
 export function App() {
   const hash = useHash()
@@ -71,6 +85,7 @@ export function App() {
   return (
     <TooltipProvider>
       <div className="flex h-dvh flex-col bg-background text-foreground">{body}</div>
+      <VersionLabel />
     </TooltipProvider>
   )
 }

@@ -1,5 +1,5 @@
 // End to end: Worker + Durable Objects + the helper + the mock ACP agent. No GitHub, no real agent, no tokens.
-// Needs `npm run dev` running (with DEV_LOGIN=1 in .dev.vars) and `npm install` done in ../cli-app.
+// Needs `npm run dev` running (MODE=dev in .dev.vars) and `npm install` done in ../cli-app.
 //   node test/e2e.mjs [http://127.0.0.1:8787]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -24,7 +24,7 @@ async function until(fn, what, ms = 30_000) {
 // 1. Sign in with the dev login (localhost only).
 const login = await fetch(`${server}/auth/dev-login`, { redirect: "manual" });
 const sid = /sid=([^;]+)/.exec(login.headers.get("set-cookie") ?? "")?.[1];
-assert.ok(sid, "dev login failed; is DEV_LOGIN=1 set in .dev.vars?");
+assert.ok(sid, "dev login failed; is MODE=dev set in .dev.vars?");
 const cookie = `sid=${sid}`;
 const api = async (p, body) => {
   const res = await fetch(server + p, { method: body === undefined ? "GET" : "POST", headers: { cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -62,6 +62,15 @@ try {
   });
   assert.ok(run.id);
 
+  // 4b. Keepalive: the run answers a browser's text "ping" with "pong" (the UI treats silence as a dead connection).
+  await new Promise((resolve, reject) => {
+    const w = new WebSocket(`${server.replace(/^http/, "ws")}/ws?session=${run.id}`, { headers: { cookie } });
+    const timer = setTimeout(() => reject(new Error("the run never answered a ping")), 5000);
+    w.on("open", () => w.send("ping"));
+    w.on("message", (raw) => { if (raw.toString() === "pong") { clearTimeout(timer); w.close(); resolve(); } });
+    w.on("error", reject);
+  });
+
   // 5. Watch it like the browser does; answer the question, confirm, wait for the spec.
   const events = [];
   let answered = false, confirmed = false;
@@ -95,6 +104,18 @@ try {
   assert.match(await spec.text(), /Mock spec/);
   const list = await api("/api/sessions");
   assert.ok(list.some((r) => r.id === run.id), "run is missing from the runs list");
+
+  // 6b. Attachments: a text file is accepted, a .exe is refused, and uploads are not served through /files.
+  const upload = (name, text) => {
+    const form = new FormData();
+    form.append("files", new Blob([text]), name);
+    return fetch(`${server}/api/sessions/${run.id}/attach`, { method: "POST", headers: { cookie }, body: form });
+  };
+  const ok = await upload("notes v2.txt", "attached notes");
+  assert.equal(ok.status, 200, await ok.text());
+  assert.deepEqual((await ok.json()).files, [{ name: "notes-v2.txt", size: 14 }]);
+  assert.equal((await upload("evil.exe", "x")).status, 400);
+  assert.equal((await fetch(`${server}/files/${run.id}/.attachments-in/notes-v2.txt`, { headers: { cookie } })).status, 404);
 
   // 7. Other users' data stays private: no cookie, no access.
   assert.equal((await fetch(`${server}/api/connectors`)).status, 401);

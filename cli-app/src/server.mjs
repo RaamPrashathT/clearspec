@@ -13,6 +13,7 @@ import { Session } from "./session.mjs";
 import { ClaudeSdkAdapter } from "./adapters/claude-sdk.mjs";
 import { AcpAdapter } from "./adapters/acp.mjs";
 import { CopilotSdkAdapter } from "./adapters/copilot-sdk.mjs";
+import { installSkills } from "./install-skills.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -20,8 +21,9 @@ export function resolveSkillDir(explicit) {
   const candidates = [
     explicit,
     process.env.CLEARSPEC_SKILL_DIR,
-    path.join(ROOT, "skill"),        // bundled copy (npm run sync-skill)
-    path.join(ROOT, "..", "skills", "clearspec"),  // a checkout of this repo
+    // A checkout of this repo wins over the bundled copy, which goes stale until the next `npm run sync-skill`.
+    path.join(ROOT, "..", "skills", "clearspec"),
+    path.join(ROOT, "skill"),        // bundled copy (npm run sync-skill), the only one in the published package
   ].filter(Boolean);
   return candidates.find((d) => fs.existsSync(path.join(d, "SKILL.md"))) ?? null;
 }
@@ -41,9 +43,9 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
     res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify(body));
   };
-  const readJson = (req) => new Promise((resolve, reject) => {
+  const readJson = (req, max = 2e6) => new Promise((resolve, reject) => {
     let data = "";
-    req.on("data", (c) => { data += c; if (data.length > 2e6) req.destroy(); });
+    req.on("data", (c) => { data += c; if (data.length > max) req.destroy(); });
     req.on("end", () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); } });
   });
 
@@ -72,21 +74,36 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
     const s = new Session({ agent, authMode: "cli", projectDir, idea, model: String(body.model ?? ""), effort: String(body.effort ?? ""), budgetUsd: Number(body.budgetUsd) || 0 });
     // The idea is the first chat message, so the run reads like a conversation from the start.
     s.emitEvent({ type: "text", role: "user", id: "idea", text: idea });
+    // Install the conductor and the skills it runs into the project; the run reads the project's copy.
+    let runDir = skillDir;
+    try {
+      const r = installSkills(projectDir, skillDir);
+      runDir = r.runDir;
+      s.emitEvent({ type: "skills", installed: r.installed, refreshed: r.refreshed, kept: r.kept, current: r.current });
+    } catch (err) {
+      s.emitEvent({ type: "notice", severity: "warning", title: "Couldn't install the skills into the project", description: `${err.message}
+Using the copy bundled with clearspec.` });
+    }
+    s.startSetup();
     const appUrl = `http://127.0.0.1:${server.address().port}`;
     if (agent.kind === "claude-sdk") {
-      s.adapter = new ClaudeSdkAdapter(s, { skillDir });
+      s.adapter = new ClaudeSdkAdapter(s, { skillDir: runDir });
     } else if (agent.kind === "copilot-sdk") {
-      s.adapter = new CopilotSdkAdapter(s, { skillDir });
+      s.adapter = new CopilotSdkAdapter(s, { skillDir: runDir });
     } else {
-      s.adapter = new AcpAdapter(s, { skillDir, command, args, appUrl, token });
+      s.adapter = new AcpAdapter(s, { skillDir: runDir, command, args, appUrl, token });
     }
     sessions.set(s.id, s);
     const failed = (err) => { s.emitEvent({ type: "error", message: err.message }); s.setState("error", err.message); };
-    s.adapter.start().catch((err) => {
+    // With attachments coming (§6), hold the kickoff until the first one is saved or 30 s pass (a 10 MB upload goes browser → cloud → this computer).
+    const hold = Number(body.attachments) > 0
+      ? new Promise((resolve) => { const t = setTimeout(resolve, 30_000); s.attachedOnce = () => { clearTimeout(t); resolve(); }; })
+      : Promise.resolve();
+    hold.then(() => (s.closed ? undefined : s.adapter.start())).catch((err) => {
       // Copilot without its SDK: fall back to the Copilot CLI over ACP, if that is installed.
       if (err.sdkUnavailable && agent.kind === "copilot-sdk" && which(command)) {
         s.emitEvent({ type: "text", role: "system", id: "fallback", text: "The Copilot SDK isn't available here; using the Copilot CLI over ACP instead." });
-        s.adapter = new AcpAdapter(s, { skillDir, command, args, appUrl, token });
+        s.adapter = new AcpAdapter(s, { skillDir: runDir, command, args, appUrl, token });
         s.adapter.start().catch(failed);
       } else failed(err);
     });
@@ -131,6 +148,15 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
       if (p === "/api/sessions" && req.method === "POST") {
         const body = await readJson(req);
         try { return send(res, 200, createSession(body).summary()); }
+        catch (err) { return send(res, 400, { error: err.message }); }
+      }
+
+      const am = /^\/api\/sessions\/([^/]+)\/attach$/.exec(p);
+      if (am && req.method === "POST") {
+        const s = sessions.get(am[1]);
+        if (!s) return send(res, 404, { error: "session" });
+        const body = await readJson(req, 80e6); // 5 files of 10 MB, base64
+        try { return send(res, 200, { files: s.saveAttachments(body.files) }); }
         catch (err) { return send(res, 400, { error: err.message }); }
       }
 

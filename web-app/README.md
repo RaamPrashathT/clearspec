@@ -45,7 +45,7 @@ A random value: `node -e "console.log(require('crypto').randomBytes(32).toString
 
 ### 3. Publish the helper
 
-The pairing command the UI shows is `npx -y clearspec@0.1 connect <code> --server <url>`, so the helper must be on npm once:
+The pairing command the UI shows is `npx -y clearspec@0.2 connect <code> --server <url>`, so the helper must be on npm once:
 
 ```bash
 cd ../cli-app && npm publish       # prepack copies ../skill in and checks the tarball
@@ -57,11 +57,11 @@ cd ../cli-app && npm publish       # prepack copies ../skill in and checks the t
 
 ```bash
 npm install && npm --prefix ui install
-cp .dev.vars.example .dev.vars     # DEV_LOGIN=1 lets you sign in at /auth/dev-login (localhost only)
+cp .dev.vars.example .dev.vars     # MODE=dev: no login needed (only MODE=prod asks for GitHub sign-in)
 npm run dev                        # builds ui/dist, then wrangler dev on http://127.0.0.1:8787
 ```
 
-Open `/auth/dev-login`, choose **Add a computer**, and run the command it shows with the local helper:
+Open the app (no sign-in in dev mode), choose **Add a computer**, and run the command it shows with the local helper:
 `node ../cli-app/bin/clearspec.mjs connect <CODE> --server http://127.0.0.1:8787`.
 
 `npm run e2e` (dev server running) signs in, pairs the real helper, runs a mock ACP agent through the whole path, and checks the spec files come back. It needs no GitHub app and no tokens.

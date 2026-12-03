@@ -21,7 +21,13 @@ const MIME: Record<string, string> = {
   html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
   json: "application/json", md: "text/markdown; charset=utf-8", yaml: "text/yaml; charset=utf-8", yml: "text/yaml; charset=utf-8",
   svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", txt: "text/plain; charset=utf-8",
+  csv: "text/csv; charset=utf-8", pdf: "application/pdf",
 }
+
+/** Uploaded attachments live here until the runner fetches them. Never served through /files. */
+export const ATTACH_DIR = ".attachments-in/"
+
+const mimeOf = (path: string) => MIME[path.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream"
 
 export class Run extends DurableObject<Env> {
   sql: SqlStorage
@@ -32,6 +38,10 @@ export class Run extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (i INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, eid TEXT, json TEXT)`)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, data BLOB, mtime REAL)`)
+    // Browsers can't send WebSocket protocol pings, so they send the text "ping" every 20 s and treat silence as a
+    // dead connection. The runtime answers without waking this object. (The runner uses protocol pings, which the
+    // runtime answers on its own.)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"))
   }
 
   private get(k: string): any {
@@ -67,21 +77,49 @@ export class Run extends DurableObject<Env> {
   /** answer / message / stop / model from the browser, forwarded to the runner. */
   command(uid: string, cmd: string, body: unknown): { ok: boolean; error?: string } {
     if (!this.owns(uid)) return { ok: false, error: "not found" }
-    const runner = this.ctx.getWebSockets("runner")[0]
-    if (!runner) {
+    // Newest first: after a reconnect the replaced socket can linger, closing, until its dead peer times out.
+    let delivered = false
+    for (const runner of this.ctx.getWebSockets("runner").reverse()) {
+      try { runner.send(JSON.stringify({ t: "cmd", cmd, body })); delivered = true; break } catch { /* closing; try the next */ }
+    }
+    if (!delivered) {
       if (cmd === "stop") { this.markEnded("stopped", "Stopped"); return { ok: true } }
       return { ok: false, error: "The runner isn't connected right now. If this run uses your computer, check that `clearspec connect` is still running." }
     }
-    runner.send(JSON.stringify({ t: "cmd", cmd, body }))
     return { ok: true }
   }
 
-  file(uid: string, path: string): { data: ArrayBuffer; type: string } | null {
-    if (!this.owns(uid)) return null
+  private blob(path: string): { data: ArrayBuffer; type: string } | null {
     const row = this.sql.exec(`SELECT data FROM files WHERE path = ?`, path).toArray()[0]
-    if (!row) return null
-    const ext = path.split(".").pop()?.toLowerCase() ?? ""
-    return { data: row.data as ArrayBuffer, type: MIME[ext] ?? "application/octet-stream" }
+    return row ? { data: row.data as ArrayBuffer, type: mimeOf(path) } : null
+  }
+
+  file(uid: string, path: string): { data: ArrayBuffer; type: string } | null {
+    if (!this.owns(uid) || path.startsWith(ATTACH_DIR)) return null
+    return this.blob(path)
+  }
+
+  /** Keep uploaded attachments until the runner has fetched them. False if the user doesn't own the run. */
+  storeAttachments(uid: string, files: { name: string; data: ArrayBuffer }[]): boolean {
+    if (!this.owns(uid)) return false
+    for (const f of files) {
+      this.sql.exec(
+        `INSERT INTO files (path, data, mtime) VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, mtime = excluded.mtime`,
+        ATTACH_DIR + f.name, f.data, Date.now(),
+      )
+    }
+    return true
+  }
+
+  /** The runner's run token (same check as the runner WebSocket). */
+  checkToken(token: string): boolean {
+    const t = this.get("token")
+    return !!t && safeEqual(token, t)
+  }
+
+  /** An attachment's bytes, for the runner. Caller checks the token first. */
+  attachment(name: string): { data: ArrayBuffer; type: string } | null {
+    return this.blob(ATTACH_DIR + name)
   }
 
   private events(): unknown[] {

@@ -1,17 +1,18 @@
 import * as React from "react"
-import { ArrowUpIcon, SquareIcon } from "lucide-react"
+import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ModelPicker } from "@/components/app/model-picker"
+import { ATTACH_TYPES, checkAttachments, fmtSize } from "@/lib/api"
 import type { ModelOption } from "@/lib/types"
 
 export type ComposerProps = {
   placeholder: string
   sendLabel: string
-  onSend: (text: string) => void | Promise<void>
+  onSend: (text: string, files: File[]) => void | Promise<void>
   disabled?: boolean
   value?: string
   onValueChange?: (v: string) => void
@@ -34,13 +35,28 @@ export function Composer(p: ComposerProps) {
   const value = p.value ?? own
   const setValue = p.onValueChange ?? setOwn
   const ref = React.useRef<HTMLTextAreaElement>(null)
+  const picker = React.useRef<HTMLInputElement>(null)
+  const [files, setFiles] = React.useState<File[]>([])
+  const [fileError, setFileError] = React.useState("")
+
+  const addFiles = (picked: FileList | null) => {
+    if (!picked?.length) return
+    const next = [...files, ...Array.from(picked)]
+    const why = checkAttachments(next)
+    setFileError(why)
+    if (!why) setFiles(next)
+    if (picker.current) picker.current.value = ""
+  }
   React.useEffect(() => { ref.current?.focus() }, [])
 
   const submit = async () => {
     const text = value.trim()
     if (!text || p.disabled) return
+    const sent = files
     setValue("")
-    await p.onSend(text)
+    setFiles([])
+    setFileError("")
+    await p.onSend(text, sent)
   }
 
   const effortItems = [{ value: "", label: "Effort: default" }, ...(p.efforts ?? []).map((e) => ({ value: e, label: `Effort: ${e}` }))]
@@ -59,7 +75,23 @@ export function Composer(p: ComposerProps) {
         rows={2}
         className="max-h-48 min-h-14 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
+      {(files.length > 0 || fileError) && (
+        <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1">
+          {files.map((f, i) => (
+            <span key={`${f.name}-${i}`} className="inline-flex items-center gap-1 rounded-full border bg-muted/50 py-0.5 ps-2.5 pe-1 text-xs">
+              <span className="max-w-40 truncate">{f.name}</span>
+              <span className="text-muted-foreground">{fmtSize(f.size)}</span>
+              <button type="button" aria-label={`Remove ${f.name}`} className="rounded-full p-0.5 hover:bg-muted" onClick={() => setFiles(files.filter((_, k) => k !== i))}><XIcon className="size-3" /></button>
+            </span>
+          ))}
+          {fileError && <span role="alert" className="text-xs text-destructive">{fileError}</span>}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5 px-1 pt-1">
+        <input ref={picker} type="file" multiple hidden accept={ATTACH_TYPES.join(",")} onChange={(e) => addFiles(e.target.files)} />
+        <Button type="button" size="icon-sm" variant="ghost" aria-label="Attach files" title="Attach files (png, jpg, pdf, md, txt, csv; up to 5, 10 MB each)" disabled={p.disabled} onClick={() => picker.current?.click()}>
+          <PaperclipIcon />
+        </Button>
         {p.modelsLoading && (
           <span className="inline-flex items-center gap-1.5 px-2 text-xs text-muted-foreground"><Spinner className="size-3" /> Loading models…</span>
         )}

@@ -2,12 +2,23 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { query } from "@anthropic-ai/claude-agent-sdk";
-import { buildKickoff, withReminder } from "../prompt.mjs";
+import { query, createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
+import { buildKickoff, formatAnswers, withReminder } from "../prompt.mjs";
+import { questionsShape, ASK_DESCRIPTION } from "../question-schema.mjs";
 import { normalizeLimits } from "../agent-info.mjs";
+
+const ASK_TOOL = "mcp__clearspec__ask_user";
 
 // Auto-approved: reading, research, and file edits inside the project (acceptEdits).
 const AUTO_ALLOW = new Set(["Read", "Glob", "Grep", "WebSearch", "WebFetch", "TodoWrite", "Task", "Agent", "Skill", "Write", "Edit", "MultiEdit", "NotebookEdit"]);
+
+// Shell commands that only look (setup runs `git remote -v`, `ls docs` and the like). Anything that chains, redirects
+// or substitutes still asks, so "ls; rm x" or "cat a > b" never slips through.
+const READ_ONLY_CMD = /^\s*(ls|dir|pwd|cat|head|tail|wc|find|which|where|test)(\s|$)/;
+// Git: whole command must match, so "git remote add …" or "git branch -D …" still ask.
+const READ_ONLY_GIT = /^\s*git\s+(remote(\s+-v)?|remote\s+get-url\s+[\w.-]+|status(\s+(-s|--short|--porcelain))?|branch(\s+(--show-current|-a|-v|-vv))?|rev-parse(\s+(--show-toplevel|--abbrev-ref\s+HEAD|HEAD))?|config\s+--get(-all)?\s+[\w.-]+|log(\s+(--oneline|-n\s*\d+|-\d+))*|ls-files)\s*$/;
+export const isReadOnlyCommand = (cmd = "") =>
+  (READ_ONLY_GIT.test(cmd) || READ_ONLY_CMD.test(cmd)) && !/[;&|<>`]|\$\(|-exec|-delete|-fprint|-fls|-ok\b/.test(cmd);
 
 /** Async queue that feeds user messages into the SDK's streaming-input mode. */
 class Inbox {
@@ -46,9 +57,16 @@ export class ClaudeSdkAdapter {
     else delete env.ANTHROPIC_API_KEY; // CLI-login mode: never fall back to a stray key
 
     const skillScripts = this.skillDir.replaceAll("\\", "/") + "/scripts/";
-    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, channel: "ask-user-question" });
+    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), channel: "claude" });
     s.emitEvent({ type: "text", role: "system", id: "kickoff", text: "Started clearspec with Claude Code." });
     this.inbox.push(userMsg(kickoff));
+
+    // ask_user runs in-process and waits inside the tool call, so the answers come back as its result.
+    const askTool = tool("ask_user", ASK_DESCRIPTION, questionsShape, async ({ questions }) => {
+      const answers = await s.ask(questions);
+      if (!answers) return { isError: true, content: [{ type: "text", text: "The developer dismissed the questions." }] };
+      return { content: [{ type: "text", text: formatAnswers(questions, answers) }] };
+    });
 
     const q = query({
       prompt: this.inbox,
@@ -64,15 +82,12 @@ export class ClaudeSdkAdapter {
         permissionMode: "acceptEdits",
         includePartialMessages: true,
         additionalDirectories: [this.skillDir],
-        toolConfig: { askUserQuestion: { previewFormat: "markdown" } },
+        mcpServers: { clearspec: createSdkMcpServer({ name: "clearspec", version: "0.1.0", tools: [askTool] }) },
         systemPrompt: { type: "preset", preset: "claude_code" },
         canUseTool: async (toolName, input) => {
-          if (toolName === "AskUserQuestion") {
-            const answers = await s.ask(input.questions);
-            if (!answers) return { behavior: "deny", message: "The developer dismissed the question." };
-            return { behavior: "allow", updatedInput: { questions: input.questions, answers } };
-          }
+          if (toolName === ASK_TOOL) return { behavior: "allow", updatedInput: input };
           if (AUTO_ALLOW.has(toolName)) return { behavior: "allow", updatedInput: input };
+          if (toolName === "Bash" && isReadOnlyCommand(input.command)) return { behavior: "allow", updatedInput: input };
           if (toolName === "Bash" && /^\s*node\s+/.test(input.command ?? "") && input.command.replaceAll("\\", "/").includes(skillScripts)) {
             return { behavior: "allow", updatedInput: input };
           }
@@ -124,7 +139,7 @@ export class ClaudeSdkAdapter {
     }
     if (m.type === "assistant") {
       for (const block of m.message.content ?? []) {
-        if (block.type === "tool_use" && block.name !== "AskUserQuestion") {
+        if (block.type === "tool_use" && block.name !== ASK_TOOL) {
           s.emitEvent({ type: "tool", id: block.id, title: toolTitle(block), status: "in_progress", sub: Boolean(m.parent_tool_use_id) });
         }
       }
