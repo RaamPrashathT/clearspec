@@ -20,8 +20,9 @@ export function resolveSkillDir(explicit) {
   const candidates = [
     explicit,
     process.env.CLEARSPEC_SKILL_DIR,
-    path.join(ROOT, "skill"),        // bundled copy (npm run sync-skill)
-    path.join(ROOT, "..", "skills", "clearspec"),  // a checkout of this repo
+    // A checkout of this repo wins over the bundled copy, which goes stale until the next `npm run sync-skill`.
+    path.join(ROOT, "..", "skills", "clearspec"),
+    path.join(ROOT, "skill"),        // bundled copy (npm run sync-skill), the only one in the published package
   ].filter(Boolean);
   return candidates.find((d) => fs.existsSync(path.join(d, "SKILL.md"))) ?? null;
 }
