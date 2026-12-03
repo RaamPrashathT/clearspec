@@ -45,7 +45,7 @@ A random value: `node -e "console.log(require('crypto').randomBytes(32).toString
 
 ### 3. Publish the helper
 
-The pairing command the UI shows is `npx -y clearspec@0.1 connect <code> --server <url>`, so the helper must be on npm once:
+The pairing command the UI shows is `npx -y clearspec@0.2 connect <code> --server <url>`, so the helper must be on npm once:
 
 ```bash
 cd ../cli-app && npm publish       # prepack copies ../skill in and checks the tarball

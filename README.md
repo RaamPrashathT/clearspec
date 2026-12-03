@@ -32,7 +32,7 @@ Sign in with GitHub, pair your computer, pick an agent (Claude Code, Codex, GitH
 browser ⇄ Worker + Durable Objects ⇄ outbound WebSocket ⇄ `clearspec connect` (your computer) ⇄ agent CLI
 ```
 
-Agents run on **your** computer with **your** logins. No API key, nothing installed globally: the web app shows one command (`npx -y clearspec@0.1 connect <code> --server <url>`) and you run it once.
+Agents run on **your** computer with **your** logins. No API key, nothing installed globally: the web app shows one command (`npx -y clearspec@0.2 connect <code> --server <url>`) and you run it once.
 
 - Setup, deploy and GitHub OAuth steps: [web-app/README.md](web-app/README.md)
 - The helper: [cli-app/README.md](cli-app/README.md)
