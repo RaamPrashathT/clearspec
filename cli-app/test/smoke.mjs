@@ -11,6 +11,11 @@ import { listAgents } from "../src/agents.mjs";
 import { Session } from "../src/session.mjs";
 import { formatAnswers, extractQuestions } from "../src/prompt.mjs";
 import { installSkills } from "../src/install-skills.mjs";
+import { isReadOnlyCommand } from "../src/adapters/claude-sdk.mjs";
+
+// Read-only shell commands run without a prompt; anything that writes, chains or redirects still asks.
+for (const c of ["git remote -v", "ls docs", "git config --get remote.origin.url", "cat AGENTS.md", "git status --short", "git log --oneline -5"]) assert.ok(isReadOnlyCommand(c), `should allow: ${c}`);
+for (const c of ["git remote add x y", "git branch -D main", "ls; rm -rf x", "cat a > b", "find . -delete", "git push", "rm x", "echo $(whoami)", "ls | xargs rm"]) assert.ok(!isReadOnlyCommand(c), `should ask: ${c}`);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = resolveSkillDir();
@@ -35,9 +40,10 @@ const session = await post("/api/sessions", {
 });
 assert.ok(session.id, `session not created: ${JSON.stringify(session)}`);
 
-assert.equal(session.slug, "a-tiny-reminder-app", "slug is the kebab-case of the first words");
-assert.equal(new Session({ agent: { id: "x" }, projectDir: project, idea: "  Sweet HRMS, for small shops: one two three" }).slug, "sweet-hrms-for-small-shops-one", "slug: first 6 words");
-assert.equal(new Session({ agent: { id: "x" }, projectDir: project, idea: "a tiny reminder app" }).slug, "a-tiny-reminder-app-2", "a taken slug gets a suffix");
+assert.equal(session.slug, "tiny-reminder", "slug: filler words dropped");
+assert.equal(new Session({ agent: { id: "x" }, projectDir: project, idea: "  Sweet HRMS, for small shops: one two three" }).slug, "sweet-hrms-shops-one", "slug: at most 4 words");
+assert.equal(new Session({ agent: { id: "x" }, projectDir: project, idea: "Meeting room booking\nOur office has 6 meeting rooms" }).slug, "meeting-room-booking", "slug: first line only");
+assert.equal(new Session({ agent: { id: "x" }, projectDir: project, idea: "a tiny reminder app" }).slug, "tiny-reminder-2", "a taken slug gets a suffix");
 
 const events = [];
 let rounds = 0, attached = null;
@@ -82,12 +88,12 @@ assert.ok(setups.some((e) => e.state === "done" && e.files.includes("docs/agents
 
 // outputs shape
 const out = events.filter((e) => e.type === "outputs").at(-1);
-assert.equal(out.spec.path, ".scratch/a-tiny-reminder-app/spec.md");
+assert.equal(out.spec.path, ".scratch/tiny-reminder/spec.md");
 assert.ok(typeof out.spec.mtime === "number");
 assert.equal(out.glossary.path, "GLOSSARY.md");
 assert.deepEqual(out.adrs.map((a) => a.path), ["docs/adr/0001-mock.md"]);
-assert.deepEqual(out.attachments, [".scratch/a-tiny-reminder-app/attachments/my-shot-.png"]);
-assert.ok(fs.existsSync(path.join(project, ".scratch", "a-tiny-reminder-app", "spec.md")), "spec.md not written");
+assert.deepEqual(out.attachments, [".scratch/tiny-reminder/attachments/my-shot-.png"]);
+assert.ok(fs.existsSync(path.join(project, ".scratch", "tiny-reminder", "spec.md")), "spec.md not written");
 
 // attachments: saved on disk, announced, and bad files refused
 assert.deepEqual(attached.files, out.attachments);

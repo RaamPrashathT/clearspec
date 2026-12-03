@@ -27,7 +27,7 @@ ask_user({ questions: Question[] })   // 1–12 questions per call (one grilling
 
 ## 2. Session start, slug, setup
 
-- On `POST /api/sessions` the CLI picks `slug` = kebab-case of the idea's first 6 words (a–z0–9, ≤ 40 chars), suffixed `-2`, `-3`… if `.scratch/<slug>/` exists. Stored on the session; `summary()` includes `slug`.
+- On `POST /api/sessions` the CLI picks `slug` = 2–4 words from the idea's first line, filler words dropped (a–z0–9, ≤ 40 chars), suffixed `-2`, `-3`… if `.scratch/<slug>/` exists. Stored on the session; `summary()` includes `slug`.
 - The CLI checks `<projectDir>/docs/agents/issue-tracker.md` and emits at start:
   `{ type: "setup", state: "done" | "needed" }`.
   While `needed`, when that file appears, emit `{ type: "setup", state: "done", files: string[] }` where `files` lists, relative to projectDir, whichever exist of `CLAUDE.md`, `AGENTS.md`, `docs/agents/*.md`.

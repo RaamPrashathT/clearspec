@@ -7,6 +7,8 @@ import path from "node:path";
 const ATTACH_EXT = /\.(png|jpe?g|pdf|md|txt|csv)$/i;
 const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
 const ATTACH_MAX_FILES = 5;
+// Words that say nothing about the feature, left out of the slug.
+const FILLER = new Set("a an the and or for to of in on at with by from our my your their we i you they it this that is are be want need needs would like please build make create small simple new app web".split(" "));
 
 export class Session extends EventEmitter {
   constructor({ agent, authMode, projectDir, idea, model, effort, budgetUsd }) {
@@ -109,9 +111,12 @@ export class Session extends EventEmitter {
 
   // ---------- slug, setup, attachments ----------
 
-  /** kebab-case of the idea's first 6 words (a–z0–9, ≤ 40 chars); -2, -3… while .scratch/<slug>/ exists. */
+  /** 2–4 words from the idea's first line, filler words dropped ("Meeting room booking" → meeting-room-booking);
+   *  -2, -3… while .scratch/<slug>/ exists. */
   pickSlug() {
-    let base = this.idea.toLowerCase().trim().split(/\s+/).slice(0, 6).join(" ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "idea";
+    const words = this.idea.trim().split(/\r?\n/)[0].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const kept = words.filter((w) => !FILLER.has(w));
+    let base = (kept.length >= 2 ? kept : words).slice(0, 4).join("-").slice(0, 40).replace(/-+$/, "") || "idea";
     let slug = base;
     for (let n = 2; fs.existsSync(path.join(this.projectDir, ".scratch", slug)); n++) slug = `${base.slice(0, 40 - String(n).length - 1)}-${n}`;
     return slug;

@@ -12,6 +12,14 @@ const ASK_TOOL = "mcp__clearspec__ask_user";
 // Auto-approved: reading, research, and file edits inside the project (acceptEdits).
 const AUTO_ALLOW = new Set(["Read", "Glob", "Grep", "WebSearch", "WebFetch", "TodoWrite", "Task", "Agent", "Skill", "Write", "Edit", "MultiEdit", "NotebookEdit"]);
 
+// Shell commands that only look (setup runs `git remote -v`, `ls docs` and the like). Anything that chains, redirects
+// or substitutes still asks, so "ls; rm x" or "cat a > b" never slips through.
+const READ_ONLY_CMD = /^\s*(ls|dir|pwd|cat|head|tail|wc|find|which|where|test)(\s|$)/;
+// Git: whole command must match, so "git remote add …" or "git branch -D …" still ask.
+const READ_ONLY_GIT = /^\s*git\s+(remote(\s+-v)?|remote\s+get-url\s+[\w.-]+|status(\s+(-s|--short|--porcelain))?|branch(\s+(--show-current|-a|-v|-vv))?|rev-parse(\s+(--show-toplevel|--abbrev-ref\s+HEAD|HEAD))?|config\s+--get(-all)?\s+[\w.-]+|log(\s+(--oneline|-n\s*\d+|-\d+))*|ls-files)\s*$/;
+export const isReadOnlyCommand = (cmd = "") =>
+  (READ_ONLY_GIT.test(cmd) || READ_ONLY_CMD.test(cmd)) && !/[;&|<>`]|\$\(|-exec|-delete|-fprint|-fls|-ok\b/.test(cmd);
+
 /** Async queue that feeds user messages into the SDK's streaming-input mode. */
 class Inbox {
   constructor() { this.items = []; this.waiters = []; this.closed = false; }
@@ -79,6 +87,7 @@ export class ClaudeSdkAdapter {
         canUseTool: async (toolName, input) => {
           if (toolName === ASK_TOOL) return { behavior: "allow", updatedInput: input };
           if (AUTO_ALLOW.has(toolName)) return { behavior: "allow", updatedInput: input };
+          if (toolName === "Bash" && isReadOnlyCommand(input.command)) return { behavior: "allow", updatedInput: input };
           if (toolName === "Bash" && /^\s*node\s+/.test(input.command ?? "") && input.command.replaceAll("\\", "/").includes(skillScripts)) {
             return { behavior: "allow", updatedInput: input };
           }
