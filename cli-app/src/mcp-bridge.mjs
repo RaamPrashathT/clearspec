@@ -34,3 +34,6 @@ server.registerTool(
 );
 
 await server.connect(new StdioServerTransport());
+// The agent that started this bridge is gone when stdin closes: exit instead of lingering.
+process.stdin.on("end", () => process.exit(0));
+process.stdin.on("close", () => process.exit(0));
