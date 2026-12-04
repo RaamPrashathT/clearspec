@@ -47,10 +47,12 @@ Read skill `to-spec` and follow it. The issue tracker is local markdown, so "pub
 
 ## 6. Mockups
 
+Mockups are always made this way, in OpenUI Lang with the clearspec kit. Never use another skill or tool for them (`prototype`, `impeccable`, hand-written HTML), and when the developer asks for mockups later in the session, come back to this step.
+
 Skip this step if the spec has no user interface (a library, an API, a CLI). Otherwise call `ask_user` with one question: header `Mockups`, question "Draw UI mockups of the spec's screens?", options `Draw mockups (Recommended)` and `Skip`. On Skip, go to the report.
 
 1. Read `references/mockup/guide.md` and `references/mockup/language.md` (relative to `${CLAUDE_SKILL_DIR}`; the bundled copy lives at the same paths).
-2. List the screens the spec needs (one per distinct place a user works, not per story). Write `.scratch/<slug>/mockups/src/app.oui` and one `SCR-<name>.oui` per screen, each with the states the spec implies. Link `serves` to the spec's ids or story numbers.
+2. List the screens the spec needs (one per distinct place a user works, not per story). Write `.scratch/<slug>/mockups/src/app.oui` and one `SCR-<name>.oui` per screen, each with the states the spec implies. Link `serves` to the spec's ids or story numbers. Draw what the grilling settled, not a generic app: every role's screens and nav, every rule as a visible state (a blocked action, an empty balance, a pending approval), and the glossary's terms as labels.
 3. Run `node ${CLAUDE_SKILL_DIR}/scripts/mockup/oui.mjs .scratch/<slug>/mockups` and fix every `ERROR` and `lint:` line. Repeat until it prints 0 errors.
 4. Do not ask the developer about each screen: they review `.scratch/<slug>/mockups/index.html` (every screen and its states), pick a density per screen on `compare.html` and comment in chat. Apply their comments to the `.oui` files and render again.
 
