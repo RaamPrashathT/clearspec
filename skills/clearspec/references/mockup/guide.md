@@ -18,9 +18,9 @@ Render after every change:
 node ${CLAUDE_SKILL_DIR}/scripts/mockup/oui.mjs .scratch/<slug>/mockups
 ```
 
-It prints `ERROR` lines (syntax, unknown component, missing arg, unused or undefined name, bad link) and `warn ... lint:` lines (layout rules below). Fix all errors; fix lint warnings unless you have a reason. The developer reviews `index.html` (the screen list); it links to `compare.html`.
+It prints `ERROR` lines (syntax, unknown component, unknown icon, missing arg, unused or undefined name, bad link) and `warn ... lint:` lines (layout rules below). **Do not stop while any `ERROR` is left**: an error can leave a screen unrendered or stale. Fix lint warnings unless you have a reason. Icon names are listed at the end of `language.md`; use no others. The developer reviews `index.html` (the screen list); it links to `compare.html`.
 
-The app shell follows the nav: up to 5 `Nav` items draw a top bar on desktop and tablet and a bottom tab bar on mobile; more than 5 draw a sidebar, which becomes a menu drawer on mobile. Give every `Nav` an icon; the sidebar and the tab bar show it.
+The app shell follows the nav: up to 5 `Nav` items draw a top bar on desktop and tablet and a bottom tab bar on mobile; more than 5 draw a sidebar, which becomes a menu drawer on mobile. Give every `Nav` an icon; the sidebar and the tab bar show it. With more than 5, give each `Nav` a `group` so the sidebar has sections: what everyone does (`"My work"`) first, then what only some roles do (`"Team"`, `"Admin"`). Name in `notes` which roles see each group; the app has one nav, so a role's screens must not depend on links it cannot see.
 
 ## A screen
 
@@ -46,6 +46,8 @@ loading = State("loading", "Loading", [head, Card(null, [Skeleton(6)])])
 | People × days, roles × permissions, plans × features | `Matrix` + `MatrixRow` |
 | Week or day schedule, bookings, shifts | `TimeGrid` + `Event` |
 | Month view, leave calendar | `Month` + `DayEvent` |
+| Hours or counts per person per day (attendance, a person's month) | `Matrix` with `heat` (the value of a full cell, e.g. `8`) and a `Total` col; one person = one row. 31 days fit without scrolling |
+| Timesheet, weekly entry | `Matrix` with `edit: true`, one row per ticket, a `Total` col; days off as `~` cells |
 | Kanban, pipeline, per-person planner | `Board` + `Column` + `BoardCard` |
 | Trends and breakdowns | `Chart` (bar, line, area, hbar, pie, donut, gauge) + `Series` |
 | Wizards, history, chat | `Steps`, `Timeline` + `Entry`, `Message` |
@@ -58,7 +60,11 @@ loading = State("loading", "Loading", [head, Card(null, [Skeleton(6)])])
 - **The main job is visible without scrolling** (about 700px on desktop). Title and primary action share one row: `Heading(text, 1, sub, actions)`. Leave `sub` out unless it carries a fact (a date, a count); rules and limits go to `notes`.
 - **One primary button per screen.** Others are `secondary` or `ghost`; destructive ones `danger` and last. Button labels are a verb and a noun: `Approve leave`, not `Submit`.
 - A `Card` gets a title and no description unless it says something the title cannot (6 words at most). A single field in a card gets a `width` (`"320px"`). No full-width button inside a card. A field label never repeats its card title.
-- Make it look like a real product: real names, realistic non-round numbers with units (`1,284`, not `1,000`), a delta on every KPI that has a comparison, icons on KPI labels and key buttons.
+- Make it look like a real product: real names, realistic non-round numbers with units (`1,284`, not `1,000`), icons on KPI labels and key buttons. A KPI gets a `delta` only when the spec says what it is compared with (last week, a target); never an invented trend.
+- **The screen's main action shows its real inputs and its live state.** If the spec says an action needs a ticket, a date or a reason, draw those fields next to it, not a bare button. If the action has a running state (clocked in since 09:02, a draft week, a pending request), draw that state, and give the other state its own `State`.
+- **Put each role's main job first.** Order a dashboard by what that role checks most: an approver sees who is waiting and who is working today above their own stats.
+- **Say each fact once.** A card title is not repeated by a heading, list title or subtitle inside it. A heading's `sub` never repeats a filter's value. A badge never repeats the text or column next to it (a card in the "Ready" column needs no "Ready" badge). One add action per list, not one per column plus one in the header. No sum line under a table that has a Total column.
+- Show a person (avatar, owner name) only when items belong to different people. A role or job title under every name is noise unless the screen is about roles. A legend explains only marks a reader cannot decode; a number of hours needs none.
 - State is a `Badge` tone, not a sentence. A badge only marks a real status the user acts on: no `NEW`, `BETA` or `LIVE` decoration. One level-1 heading per screen.
 - Small facts sit next to what they describe (`aside` on a matrix row, a badge on a card). An empty state is one sentence and one action.
 - Do not invent screens or features the spec does not need. Use the same people, numbers and dates on every screen. Anything undecided is `[TBD]`.
@@ -74,4 +80,4 @@ The kit already draws everything below. Your job is not to break it, mostly insi
 - **Colour means something.** One blue accent for the primary action, links, selection and today; tones for status. No black, no gradients, no raw colours. In `Html()`, use `var(--ink)`, `var(--mute)`, `var(--accent)`, `var(--line)` and the kit's classes.
 - Fonts, radii, shadows and density are the kit's job. Do not set them.
 
-The renderer's lint checks these: off-grid sizes, emoji, `...`, spelled-out numbers, decorative badges, a card inside a card, and black, gradients or off-grid px inside `Html()`.
+The renderer's lint checks these: off-grid sizes, emoji, `...`, spelled-out numbers, decorative badges, a card inside a card, black, gradients or off-grid px inside `Html()`, a card title repeated inside it, a subtitle repeating a filter, a badge repeating its board column, a wide number grid without `heat`, mixed `8` / `8h` cells, and more than 5 nav items without groups.

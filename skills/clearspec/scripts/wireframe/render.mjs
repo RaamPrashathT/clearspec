@@ -758,6 +758,24 @@ function lintStandards(n, ctx, where) {
     if (off.length) warn(`${at} has off-grid sizes (${[...new Set(off)].join(', ')}px); spacing is 4/8/16/32/48 and sizes divide by 8`);
   }
 }
+/* the same fact said twice, and grids that should use the kit's heat or edit modes */
+function lintSaidTwice(n, where) {
+  const at = `${where}: lint: ${n.type}`;
+  if (n.type === 'card' && n.title) {
+    const first = (n.children || [])[0];
+    const inner = first && (first.type === 'heading' || first.type === 'section-title' ? first.text : ['list', 'table', 'chart', 'month'].includes(first.type) ? first.title : null);
+    if (inner) warn(`${at} "${n.title}" opens with a ${first.type} titled "${inner}"; the card title already names it, drop one`);
+  }
+  if (n.type === 'board') for (const c of n.columns || []) for (const k of c.cards || []) {
+    if (k.badge && norm(k.badge) === norm(c.title)) warn(`${at}: card "${k.title}" has badge "${k.badge}", the same as its column; drop the badge`);
+  }
+  if (n.type === 'matrix') {
+    const cells = (n.rows || []).flatMap((r) => (r.cells || []).filter((v) => typeof v === 'string' && v !== ''));
+    const nums = cells.map((v) => /^[#*]?(\d+(?:\.\d+)?)(h)?$/.exec(v)).filter(Boolean);
+    if ((n.cols || []).length > 14 && !n.heat && !n.edit && nums.length > cells.length / 2) warn(`${at} has ${(n.cols || []).length} columns of numbers; set heat (the value of a full cell, e.g. 8) to draw it as a heatmap`);
+    if (nums.some((m) => m[2]) && nums.some((m) => !m[2])) warn(`${at} mixes "8" and "8h" in its cells; write every number the same way`);
+  }
+}
 function lintScreen(sc) {
   if (sc.id === '_kit') return;
   const states = sc.states || {};
@@ -769,6 +787,7 @@ function lintScreen(sc) {
   for (const [k, body] of bodies) {
     const where = `${sc.id}.${k}`;
     let primaries = 0;
+    const values = [];
     walk(body, (n, ctx) => {
       if (n.type === 'button' && n.variant === 'primary') primaries++;
       if (n.type === 'button' && n.full && ctx.card && !bare) err(`${where}: lint: full-width button inside card "${ctx.card.title || ''}"; put the action in the card's "actions" or drop "full"`);
@@ -785,8 +804,12 @@ function lintScreen(sc) {
         }
       }
       if (n.type === 'heading' && n.sub && wordCount(n.sub) > 10) warn(`${where}: lint: heading subtitle is ${wordCount(n.sub)} words; keep it to one short line (rules go in notes)`);
+      if (n.type === 'heading' && n.sub) values.push({ sub: n.sub });
+      if ((n.type === 'select' || n.type === 'input') && n.value) values.push({ value: n.value });
+      lintSaidTwice(n, where);
       lintStandards(n, ctx, where);
     });
+    for (const s of values.filter((x) => x.sub)) if (values.some((x) => x.value && norm(x.value) === norm(s.sub))) warn(`${where}: lint: heading subtitle "${s.sub}" repeats a filter's value; drop the subtitle`);
     if (primaries > 1) warn(`${where}: lint: ${primaries} primary buttons; keep one primary per screen, the rest secondary`);
     if ((k === 'screen' || k === firstKey) && est(body) > 1500) warn(`${where}: lint: page is about ${est(body)}px tall; compact it or move detail into tabs or an accordion`);
   }
@@ -817,6 +840,7 @@ const dupes = screens.map((x) => x.sc.id).filter((id, i, a) => a.indexOf(id) !==
 dupes.forEach((d) => err(`duplicate screen id ${d}`));
 
 for (const { sc } of screens) lintScreen(sc);
+if ((app.nav || []).length > 5 && !app.nav.some((i) => i.group)) warn(`app: lint: ${app.nav.length} nav items in one flat list; give each Nav a group ("My work", "Team") so the sidebar has sections`);
 fs.mkdirSync(outDir, { recursive: true });
 const written = new Set();
 const write = (name, html) => {
