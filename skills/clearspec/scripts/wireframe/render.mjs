@@ -87,6 +87,10 @@ const ICONS = {
   plane: '<path d="M10.5 13.5L4 11l1.5-1.5 7 1 4-4.5c1-1 2.6-1.3 3-.9s.1 2-.9 3L14 12l1 7-1.5 1.5-2.5-6.5-3 2.5v2.5L6.5 20l-1-3-3-1L4 14.5h2.5z"/>',
   tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4"/>',
   square: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  tablet: '<rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  monitor: '<rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   zap: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
 };
 export const ICON_NAMES = Object.keys(ICONS);
@@ -517,17 +521,16 @@ function renderScreen(sc, app) {
   }).join('');
   const overlays = keys.filter((k) => states[k].overlay).map((k) => `<div class="ov" data-state="${esc(k)}"${hid(k)}>${R(states[k].overlay, `${p}.states.${k}.overlay`)}</div>`).join('');
   const tags = [...(sc.serves || []).map((x) => `<span class="tag">${esc(x)}</span>`), ...(sc.edge || []).map((x) => `<span class="tag ec">${esc(x)}</span>`)].join('');
-  const notes = [...(sc.notes || []).map((x) => `<li>${esc(x)}</li>`), ...keys.flatMap((k) => (states[k].notes || []).map((x) => `<li><b>${esc(states[k].label || k)}:</b> ${esc(x)}</li>`))].join('');
-  const stateBtns = keys.length > 1 ? `<div class="seg"><span>State</span>${keys.map((k) => `<button type="button" data-s="${esc(k)}" aria-pressed="${k === def}">${esc(states[k].label || k)}</button>`).join('')}</div>` : '';
+  const stateBtns = keys.length > 1 ? `<div class="fab-g" role="group" aria-label="State">${keys.map((k) => `<button type="button" data-s="${esc(k)}" aria-pressed="${k === def}">${esc(states[k].label || k)}</button>`).join('')}</div><span class="fab-sep"></span>` : '';
+  const viewBtns = `<div class="fab-g" role="group" aria-label="View">${[['mobile', 'phone', 'Mobile'], ['tablet', 'tablet', 'Tablet'], ['desktop', 'monitor', 'Desktop']].map(([k, icon, l]) => `<button type="button" class="fab-i" data-v="${k}" aria-pressed="${k === 'desktop'}" aria-label="${l}" title="${l}">${ico(icon, 16)}</button>`).join('')}</div>`;
   const content = `<main class="content${bare && sc.layout !== 'wide' ? ' center' : ''}">${main}</main>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(sc.title)} · ${esc(app.name || 'Wireframe')}</title><style>${CSS}</style></head>
 <body data-vp="desktop" data-density="${density}" data-theme="${THEME}">
 <div class="page">
 <div class="meta"><span class="mid">${esc(sc.id)}</span><h1>${esc(sc.title)}</h1><div class="tags">${tags}</div></div>
 <div class="stage"><div class="frame">${bare ? '' : shell(app, sc, p)}${content}${overlays}</div></div>
-${notes ? `<aside class="notes" hidden><h2>Notes</h2><ul>${notes}</ul></aside>` : ''}
 </div>
-<div class="bar">${stateBtns}<div class="seg"><span>View</span>${VPS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === 'desktop'}">${l}</button>`).join('')}</div><div class="seg"><span>Look</span>${[['polished','Polished'],['wire','Wireframe']].map(([k,l])=>`<button type="button" data-t="${k}" aria-pressed="${k===THEME}">${l}</button>`).join('')}</div><div class="seg"><span>Density</span>${DENSITIES.map((k) => `<button type="button" data-d="${k}" aria-pressed="${k === density}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>${notes ? '<div class="seg"><button type="button" data-notes aria-pressed="false">Notes</button></div>' : ''}</div>
+<div class="fab" data-corner="br"><div class="fab-strip" id="fab-strip">${stateBtns}${viewBtns}</div><button type="button" class="fab-btn" aria-label="Preview controls" aria-expanded="false" aria-controls="fab-strip">${ico('sliders', 24)}</button></div>
 <script>${CLIENT_JS}</script>
 </body></html>`;
 }
@@ -538,17 +541,27 @@ const sync=()=>{if(b.classList.contains('embed'))return;const u=new URLSearchPar
 const press=(sel,val,attr)=>$(sel).forEach(x=>x.setAttribute('aria-pressed',String(x.dataset[attr]===val)));
 const setState=(k)=>{$('[data-state]').forEach(e=>e.hidden=e.dataset.state!==k);press('[data-s]',k,'s');$('.dd .menu').forEach(m=>m.hidden=true);report()};
 const setView=(v)=>{b.dataset.vp=v;press('[data-v]',v,'v');report()};
-const setTheme=(t)=>{if(!['polished','wire'].includes(t))return;b.dataset.theme=t;press('[data-t]',t,'t');try{localStorage.setItem('cs-theme',t)}catch(e){}report()};
+const setTheme=(t)=>{if(!['polished','wire'].includes(t))return;b.dataset.theme=t;report()};
 const setDensity=(d)=>{if(!DS.includes(d))return;b.dataset.density=d;press('[data-d]',d,'d');report()};
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-dd]');
  if(t&&t.dataset.s){setState(t.dataset.s);sync();return}
  if(t&&t.dataset.v){setView(t.dataset.v);sync();return}
- if(t&&t.dataset.d){setDensity(t.dataset.d);sync();return}
- if(t&&t.dataset.t){setTheme(t.dataset.t);sync();return}
- if(t&&t.hasAttribute('data-notes')){const n=document.querySelector('.notes');n.hidden=!n.hidden;t.setAttribute('aria-pressed',String(!n.hidden));return}
  const d=e.target.closest('[data-dd]');$('.dd .menu').forEach(m=>{if(d&&m.previousElementSibling===d)m.hidden=!m.hidden;else m.hidden=true});});
+/* preview controls: tap the circle to open the strip; drag it to any corner (it snaps and remembers) */
+const fab=document.querySelector('.fab'),fb=fab&&fab.querySelector('.fab-btn');
+if(fab){try{const c=localStorage.getItem('cs-fab');if(/^[tb][lr]$/.test(c||''))fab.dataset.corner=c}catch(e){}
+ const open=(o)=>{fab.classList.toggle('open',o);fb.setAttribute('aria-expanded',String(o))};
+ let st=null;
+ fb.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,moved:false};try{fb.setPointerCapture(e.pointerId)}catch(_){}});
+ fb.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.moved&&Math.hypot(dx,dy)<6)return;st.moved=true;fab.classList.add('drag');fab.style.transform='translate('+dx+'px,'+dy+'px)'});
+ fb.addEventListener('pointerup',e=>{if(!st)return;const m=st.moved;st=null;if(!m){open(!fab.classList.contains('open'));return}
+  const a=fab.getBoundingClientRect();const c=(e.clientY<innerHeight/2?'t':'b')+(e.clientX<innerWidth/2?'l':'r');
+  fab.classList.remove('drag');fab.style.transform='';fab.dataset.corner=c;try{localStorage.setItem('cs-fab',c)}catch(_){}
+  const z=fab.getBoundingClientRect();fab.style.transition='none';fab.style.transform='translate('+(a.left-z.left)+'px,'+(a.top-z.top)+'px)';fab.offsetWidth;fab.style.transition='';fab.style.transform=''});
+ fb.addEventListener('pointercancel',()=>{st=null;fab.classList.remove('drag');fab.style.transform=''});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)})}
 addEventListener('message',e=>{const d=e.data;if(!d||!d.wf)return;if(d.embed)b.classList.add('embed');if(d.view)setView(d.view);if(d.density)setDensity(d.density);if(d.theme)setTheme(d.theme);if(d.state&&$('[data-state="'+d.state+'"]').length)setState(d.state);report()});
-if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data-state="'+s+'"]').length)setState(s);if(['mobile','tablet','desktop'].includes(q.get('view')))setView(q.get('view'));setDensity(q.get('density'));let lt=q.get('look');try{lt=lt||localStorage.getItem('cs-theme')}catch(e){}if(lt)setTheme(lt);
+if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data-state="'+s+'"]').length)setState(s);if(['mobile','tablet','desktop'].includes(q.get('view')))setView(q.get('view'));setDensity(q.get('density'));if(q.get('look'))setTheme(q.get('look'));
 })();`;
 
 
