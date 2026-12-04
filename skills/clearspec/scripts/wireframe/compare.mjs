@@ -29,6 +29,8 @@ const safeJson = (o) => JSON.stringify(o).split('<').join(BS + 'u003c').split(LS
 
 const r = spawnSync(process.execPath, [path.join(here, 'render.mjs'), specs, out, ...(FLAT ? ['--no-kit'] : [])], { encoding: 'utf8' });
 process.stdout.write(r.stdout);
+// a renderer crash must not pass quietly: show it and stop
+if (r.status !== 0 && !/\| \d+ errors/.test(r.stdout)) { process.stderr.write(r.stderr || ''); console.log('ERROR renderer crashed'); process.exit(1); }
 const sd = path.join(specs, 'screens');
 const files = fs.existsSync(sd) ? fs.readdirSync(sd).filter((f) => f.endsWith('.json')).sort() : [];
 const screens = files.map((f) => readJson(path.join(sd, f))).filter((s) => s?.id);

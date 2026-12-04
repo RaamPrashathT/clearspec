@@ -97,15 +97,18 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
   if (p === "/api/connectors" && req.method === "GET") return json(await h.listConnectors())
   if (p === "/api/connectors/pair" && req.method === "POST") {
     const { code, expires } = await pairing(env).create(user.uid, user.login)
-    return json({ code, expires, command: `npx -y clearspec@0.2 connect ${code} --server ${url.origin}` })
+    const cli = !isProd(env) && env.CLEARSPEC_CLI ? `node "${env.CLEARSPEC_CLI}"` : "npx -y clearspec@0.2"
+    return json({ code, expires, command: `${cli} connect ${code} --server ${url.origin}` })
   }
-  let m = /^\/api\/connectors\/([a-f0-9]+)\/(remove|config|pick-folder)$/.exec(p)
+  let m = /^\/api\/connectors\/([a-f0-9]+)\/(remove|config|pick-folder|skills-list|skills-search|skills-preview|skills-install)$/.exec(p)
   if (m && req.method === "POST") {
     const [, id, action] = m
     if (action === "remove") { await h.removeConnector(id); return json({ ok: true }) }
     try {
       const body = await readJson(req)
-      return json(await h.rpc(id, action, body, action === "pick-folder" ? 180_000 : 30_000))
+      // A big skill (taste-skill: ~1,600 files) takes a while to download on the developer's computer.
+      const timeout = action === "pick-folder" || action === "skills-install" ? 180_000 : action === "skills-preview" ? 60_000 : 30_000
+      return json(await h.rpc(id, action, body, timeout))
     } catch (e: any) { return err(e.message, 409) }
   }
 

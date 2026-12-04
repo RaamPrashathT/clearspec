@@ -4,3 +4,6 @@ SESSION_SECRET=local-dev-secret-change-me
 MODE=dev
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
+# Optional: absolute path to this checkout's CLI. "Add a computer" then shows `node "<path>" connect …`,
+# so local runs use this checkout's skill (with your latest changes) instead of the published npm package.
+# CLEARSPEC_CLI=D:/workspace/clearspec/cli-app/bin/clearspec.mjs

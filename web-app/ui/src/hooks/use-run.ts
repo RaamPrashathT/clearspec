@@ -23,7 +23,7 @@ export type RunState = {
   status: string
   detail: string
   items: Item[]
-  /** Stepper position: 0 Setup, 1 Idea, 2 Grilling, 3 Spec, 4 Mockups. Derived from events only. */
+  /** Stepper position: 0 Setup, 1 Idea, 2 Interview, 3 Spec, 4 Mockups. Derived from events only. */
   phase: number
   setup: "unknown" | "needed" | "done"
   rounds: number
@@ -40,7 +40,7 @@ export type RunState = {
   connected: boolean
 }
 
-export const PHASES = ["Setup", "Idea", "Grilling", "Spec", "Mockups"] as const
+export const PHASES = ["Setup", "Idea", "Interview", "Spec", "Mockups"] as const
 
 export const isReady = (qs: Question[]) => qs.length === 1 && qs[0].header === "Ready"
 

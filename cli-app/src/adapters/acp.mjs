@@ -112,7 +112,7 @@ export class AcpAdapter {
       const name = init.agentInfo?.title ?? init.agentInfo?.name ?? s.agent.name;
       s.emitEvent({ type: "text", role: "system", id: "init", text: `Connected to ${name}${init.agentInfo?.version ? " " + init.agentInfo.version : ""} over ACP.` });
       s.watchOutputs();
-      this.prompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), channel: "mcp" }), { silent: true });
+      this.prompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "mcp" }), { silent: true });
     } catch (err) {
       const hint = err.code === -32000 || /auth/i.test(err.message) ? `\n${s.agent.loginHint}` : "";
       this.fail(`${err.message}${hint}`, hint ? "login" : "other");

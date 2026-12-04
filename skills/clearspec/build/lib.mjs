@@ -26,7 +26,7 @@ C('State', 'another state of the screen. body null = same body as default; overl
 C('App', 'app shell for every screen (file app.oui): name, nav, signed-in user. Up to 5 Nav items draw a top bar (a bottom tab bar on mobile); more than 5 draw a sidebar (a menu drawer on mobile)', {
   name: S, nav: z.array(N), user: o(S), userSub: o(S),
 });
-C('Nav', 'nav item linking to a screen id; icon is shown in the sidebar and the mobile tab bar', { label: S, screen: S, icon: o(S) });
+C('Nav', 'nav item linking to a screen id; icon is shown in the sidebar and the mobile tab bar; group = sidebar section label ("My work", "Team"): items with the same group sit together under it', { label: S, screen: S, icon: o(S), group: o(S) });
 
 /* layout */
 C('Stack', 'vertical stack; gap in 4px steps, snapped to 4/8/16/32/48px (default 4 = 16px; 2 = 8px inside a group, 8 = 32px between sections)', { children: z.array(N), gap: n, align: o(z.enum(['start', 'center', 'end', 'stretch'])) });
@@ -120,8 +120,8 @@ C('Message', 'chat bubble', { author: S, text: S, time: o(S), mine: B });
 C('NavList', 'vertical nav (side menu); active = index; items may be "Label|count"', { items: z.array(S), active: n, title: o(S) }, (p) => ({ type: 'navlist', ...strip(p) }));
 
 /* patterns: big screens from small data */
-C('Matrix', 'rows x columns grid (attendance, roster, timesheet, permissions, pricing). Cell text: "a|b" = two lines, prefix "!" = alert, "~" = muted, "*" = strong, "#" = filled. cols use the same rules ("1|Mon"). shade/today are column indexes', {
-  cols: z.array(S), rows: z.array(N), corner: o(S), shade: o(z.array(z.number())), today: n, legend: o(z.array(S)),
+C('Matrix', 'rows x columns grid (roles x permissions, plans x features, stock per store, availability, hours per person). Cell text: "a|b" = two lines, prefix "!" = alert, "~" = muted, "*" = strong, "#" = filled. cols use the same rules ("1|Mon"). shade/today are column indexes. More than 14 cols draw compact (a 31-day month fits). heat = the value of a full cell (e.g. 8): number cells are shaded by value, a heatmap. edit = cells are fields the user types into (bulk entry: hours, counts, prices); "~" cells stay text. A col named "Total" is bold and never a field', {
+  cols: z.array(S), rows: z.array(N), corner: o(S), shade: o(z.array(z.number())), today: n, legend: o(z.array(S)), heat: n, edit: B,
 });
 C('MatrixRow', 'one matrix row: label, cells (strings or components), sub-line under the label, aside (e.g. a count; same prefixes)', {
   label: S, cells: z.array(N), sub: o(S), aside: o(S), avatar: B,

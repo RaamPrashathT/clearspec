@@ -36,7 +36,7 @@ assert.equal((await api("/api/me")).login, "dev");
 
 // 2. Pair a computer with the real helper (isolated home folder so it can't touch your own pairing).
 const pair = await api("/api/connectors/pair", {});
-assert.match(pair.command, /npx -y clearspec@[\d.]+ connect [A-Z0-9]{4}-[A-Z0-9]{4} --server /);
+assert.match(pair.command, /(npx -y clearspec@[\d.]+|node ".+clearspec\.mjs") connect[A-Z0-9]{4}-[A-Z0-9]{4} --server /);
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "clearspec-e2e-home-"));
 const project = fs.mkdtempSync(path.join(os.tmpdir(), "clearspec-e2e-proj-"));
 const helper = spawn(process.execPath, [cliBin, "connect", pair.code, "--server", server, "--project", project], {

@@ -12,6 +12,9 @@ export interface Env {
   /** "prod" requires GitHub sign-in. Anything else (unset, "dev") is dev mode: no login, everyone is the dev user.
    *  wrangler.jsonc sets "prod" for deploys; .dev.vars overrides it with MODE=dev locally. */
   MODE?: string
+  /** Dev mode only: absolute path to a local checkout's cli-app/bin/clearspec.mjs. When set, "Add a computer" shows
+   *  `node "<path>" connect …` so a local run uses this checkout's skill instead of the published npm package. */
+  CLEARSPEC_CLI?: string
 }
 
 export type User = { uid: string; login: string; name: string; avatar: string }

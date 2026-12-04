@@ -3,14 +3,15 @@
     "source": "github:mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
     "license": "MIT",
-    "skills": [
-      "setup-matt-pocock-skills",
-      "grill-with-docs",
-      "grilling",
-      "domain-modeling",
-      "to-spec",
-      "to-tickets"
-    ],
-    "note": "Copied unedited. Update by re-copying from the pinned commit; never edit in place."
+    "skills": {
+      "setup-matt-pocock-skills": "skills/engineering/setup-matt-pocock-skills",
+      "grill-with-docs": "skills/engineering/grill-with-docs",
+      "grill-me": "skills/productivity/grill-me",
+      "grilling": "skills/productivity/grilling",
+      "domain-modeling": "skills/engineering/domain-modeling",
+      "to-spec": "skills/engineering/to-spec",
+      "to-tickets": "skills/engineering/to-tickets"
+    },
+    "note": "Copied unedited (without the agents/ folder). skills maps each skill to its folder in the source repo. Update by re-copying from the pinned commit; never edit in place."
   }
 }
