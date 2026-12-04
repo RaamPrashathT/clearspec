@@ -219,7 +219,11 @@ export async function connect({ code, server, project }) {
         if (m.t === "start") {
           bridgeRun({ engine, server: cfg.server, runId: m.runId, runToken: m.runToken, body: m.body }).catch((err) => log("Run failed:", err.message));
         } else if (m.t === "rpc") {
-          const routes = { config: ["/api/config", m.body ?? {}], "agent-info": ["/api/agent-info", m.body], "pick-folder": ["/api/pick-folder", m.body] };
+          const routes = {
+            config: ["/api/config", m.body ?? {}], "agent-info": ["/api/agent-info", m.body], "pick-folder": ["/api/pick-folder", m.body],
+            "skills-list": ["/api/skills/list", m.body ?? {}], "skills-search": ["/api/skills/search", m.body ?? {}],
+            "skills-preview": ["/api/skills/preview", m.body ?? {}], "skills-install": ["/api/skills/install", m.body ?? {}],
+          };
           const [p, b] = routes[m.method] ?? [];
           try {
             if (!p) throw new Error(`Unknown request ${m.method}`);

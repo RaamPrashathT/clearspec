@@ -1,6 +1,6 @@
 # UI mockups: how to write them
 
-Mockups are polished, product-quality screens written in **OpenUI Lang** with the clearspec kit. `language.md` (next to this file) has the syntax and every component signature; read it once before writing. Worked examples (a KPI dashboard, a trip-planner form with hotel cards, a week time grid, a kanban planner, a month attendance matrix) are in `${CLAUDE_SKILL_DIR}/assets/mockup/examples/src/`.
+Mockups are polished, product-quality screens written in **OpenUI Lang** with the clearspec kit. `language.md` (next to this file) has the syntax and every component signature; read it once before writing. Worked examples are in `${CLAUDE_SKILL_DIR}/assets/mockup/examples/src/`: a finance dashboard, a store's order list, a sales pipeline board, a clinic's appointment week, a trip-planner form, a weekly entry grid, a team planner and a month heatmap. **They show how to use components, not what to build.** They come from unrelated domains on purpose. Take the screens, roles, terms and data from the spec you are drawing, never from an example.
 
 ## Files
 
@@ -25,8 +25,8 @@ The app shell follows the nav: up to 5 `Nav` items draw a top bar on desktop and
 ## A screen
 
 ```
-root = Screen("Attendance report", [head, filters, grid], ["FR-9"], [loading], ["Cell = worked / expected"])
-head = Heading("Attendance report", 1, "December 2026", [Segmented(["Grid", "Table"], 0), Button("Export")])
+root = Screen("Orders", [head, filters, table], ["FR-9"], [loading], ["Paid orders ship within 2 days"])
+head = Heading("Orders", 1, "128 open", [Segmented(["List", "Board"], 0), Button("Export")])
 loading = State("loading", "Loading", [head, Card(null, [Skeleton(6)])])
 ```
 
@@ -44,11 +44,11 @@ loading = State("loading", "Loading", [head, Card(null, [Skeleton(6)])])
 | Lists of records | `Table` (rows are arrays in column order) or `List` + `Item` |
 | Master-detail, mail, settings with side menu | `Split(side, main)` + `NavList` or `List` |
 | People × days, roles × permissions, plans × features | `Matrix` + `MatrixRow` |
-| Week or day schedule, bookings, shifts | `TimeGrid` + `Event` |
-| Month view, leave calendar | `Month` + `DayEvent` |
-| Hours or counts per person per day (attendance, a person's month) | `Matrix` with `heat` (the value of a full cell, e.g. `8`) and a `Total` col; one person = one row. 31 days fit without scrolling |
-| Timesheet, weekly entry | `Matrix` with `edit: true`, one row per ticket, a `Total` col; days off as `~` cells |
-| Kanban, pipeline, per-person planner | `Board` + `Column` + `BoardCard` |
+| Week or day schedule: bookings, appointments, shifts, classes | `TimeGrid` + `Event` |
+| Month view: events, time off, deadlines, availability | `Month` + `DayEvent` |
+| A number per thing per day (sales per store, usage per customer, hours per person) | `Matrix` with `heat` (the value of a full cell, e.g. `8`) and a `Total` col; one thing = one row. 31 days fit without scrolling |
+| Bulk entry in a grid (hours, stock counts, prices) | `Matrix` with `edit: true`, one row per item, a `Total` col; cells that cannot be edited as `~` |
+| Kanban, sales pipeline, order stages, per-person planner | `Board` + `Column` + `BoardCard` |
 | Trends and breakdowns | `Chart` (bar, line, area, hbar, pie, donut, gauge) + `Series` |
 | Wizards, history, chat | `Steps`, `Timeline` + `Entry`, `Message` |
 | Anything else | `Html("<div class=\"card\">…</div>")`: raw HTML with kit classes, no scripts. Keep it to the part the kit cannot draw. |

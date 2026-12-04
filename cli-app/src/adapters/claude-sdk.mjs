@@ -57,7 +57,7 @@ export class ClaudeSdkAdapter {
     }
     else delete env.ANTHROPIC_API_KEY; // CLI-login mode: never fall back to a stray key
 
-    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), channel: "claude" });
+    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "claude" });
     s.emitEvent({ type: "text", role: "system", id: "kickoff", text: "Started clearspec with Claude Code." });
     this.inbox.push(userMsg(kickoff));
 

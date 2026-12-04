@@ -9,9 +9,10 @@ import { PreviewPane } from "@/components/app/preview-pane"
 import { ApprovalDock, QuestionDock } from "@/components/app/question-dock"
 import { LimitBar, RunHeader, Stepper } from "@/components/app/run-header"
 import { Timeline } from "@/components/app/timeline"
+import { SkillsPanel, SlotsSummary } from "@/components/app/skills-panel"
 import { pendingItem, useRun } from "@/hooks/use-run"
 import { api, baseName, loadForm, saveForm, uploadAttachments } from "@/lib/api"
-import type { Config, ModelOption, Pending, ProbeInfo } from "@/lib/types"
+import type { Config, ModelOption, Pending, ProbeInfo, Slots } from "@/lib/types"
 
 const EXAMPLES = [
   "An app for roommates to split shared bills and see who owes whom",
@@ -31,6 +32,12 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
   const [idea, setIdea] = React.useState("")
   const [error, setError] = React.useState("")
   const [starting, setStarting] = React.useState(false)
+  // The skills for each step, remembered per project folder.
+  const [slots, setSlotsState] = React.useState<Slots | null>(() => loadForm().slots?.[pending.projectDir] ?? null)
+  const setSlots = (s: Slots) => {
+    setSlotsState(s)
+    saveForm({ slots: { ...(loadForm().slots ?? {}), [pending.projectDir]: s } })
+  }
 
   React.useEffect(() => {
     let off = false
@@ -54,7 +61,7 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
     const e = efforts?.includes(effort) ? effort : ""
     saveForm({ models: { ...(loadForm().models ?? {}), ...(model ? { [key]: model } : {}) }, effort: e, budget })
     try {
-      const s = await api<{ id: string }>("/api/sessions", { ...pending, idea: text, model, effort: e, budgetUsd: Number(budget) || undefined, ...(files.length ? { attachments: files.length } : {}) })
+      const s = await api<{ id: string }>("/api/sessions", { ...pending, idea: text, model, effort: e, budgetUsd: Number(budget) || undefined, ...(slots ? { slots } : {}), ...(files.length ? { attachments: files.length } : {}) })
       // The run holds its kickoff briefly for these; a failed upload shouldn't lose the run.
       if (files.length) await uploadAttachments(s.id, files).catch(() => {})
       onStarted(s.id)
@@ -68,6 +75,8 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <RunHeader title={`${who} on ${pending.connectorName} · ${baseName(pending.projectDir)}`} subtitle={pending.projectDir} status="draft" limits={info?.limits ?? []} usage={null} onHome={onHome} />
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-h-0 min-w-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4">
         <Empty className="my-auto max-w-2xl border-0">
           <EmptyHeader>
@@ -106,6 +115,11 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
           efforts={efforts} effort={efforts?.includes(effort) ? effort : ""} onEffortChange={setEffort}
           budget={budget} onBudgetChange={setBudget}
         />
+      </div>
+      </div>
+      <aside className="hidden min-h-0 flex-col border-s lg:flex" aria-label="Skills">
+        <SkillsPanel connectorId={pending.connectorId} projectDir={pending.projectDir} slots={slots} onSlotsChange={setSlots} disabled={starting} />
+      </aside>
       </div>
     </div>
   )
@@ -164,7 +178,7 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
         limits={state.limits} usage={state.usage}
         onHome={onHome}
       />
-      <div className={cn("grid min-h-0 flex-1", showPreview ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" : "grid-cols-1")}>
+      <div className={cn("grid min-h-0 flex-1", showPreview ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" : s?.slots ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "grid-cols-1")}>
         <section className="flex min-h-0 min-w-0 flex-col">
           <div className="shrink-0 border-b px-4 py-2.5"><div className="mx-auto max-w-3xl"><Stepper phase={state.phase} done={state.status === "done" && state.phase >= 3} rounds={state.rounds} answered={state.answered} /></div></div>
           <Timeline items={state.items} busy={busy} working={state.status === "starting" ? "Starting the agent…" : state.working} onStop={stop} onSetup={onHome} />
@@ -187,6 +201,11 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
           <section className="hidden min-h-0 min-w-0 flex-col border-s lg:flex">
             <PreviewPane runId={runId} outputs={state.outputs} />
           </section>
+        )}
+        {!showPreview && s?.slots && (
+          <aside className="hidden min-h-0 flex-col border-s lg:flex" aria-label="Skills for this run">
+            <SlotsSummary slots={s.slots} />
+          </aside>
         )}
       </div>
     </div>

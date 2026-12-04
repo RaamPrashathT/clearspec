@@ -13,7 +13,11 @@ import { Session } from "./session.mjs";
 import { ClaudeSdkAdapter } from "./adapters/claude-sdk.mjs";
 import { AcpAdapter } from "./adapters/acp.mjs";
 import { CopilotSdkAdapter } from "./adapters/copilot-sdk.mjs";
-import { installSkills } from "./install-skills.mjs";
+import { installSkills, bundledSkills } from "./install-skills.mjs";
+import { searchSkills, previewSkill, installSkill, listInstalledSkills } from "./skills-registry.mjs";
+
+/** What runs when the developer picks nothing (the Pocock skills clearspec vendors). */
+export const DEFAULT_SLOTS = { interview: "grill-with-docs", spec: "to-spec", addons: [] };
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -26,6 +30,34 @@ export function resolveSkillDir(explicit) {
     path.join(ROOT, "skill"),        // bundled copy (npm run sync-skill), the only one in the published package
   ].filter(Boolean);
   return candidates.find((d) => fs.existsSync(path.join(d, "SKILL.md"))) ?? null;
+}
+
+const PHASES = ["interview", "spec", "mockups"];
+const SKILL_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+/**
+ * The skills that fill each step of this run: { interview, spec, addons: [{ skill, phase }] }. Missing values get the
+ * defaults. Every skill must be installed in the project (or be one clearspec just installed), so the agent can read it.
+ */
+export function resolveSlots(raw, projectDir, conductorDir) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const pick = (v, d) => (typeof v === "string" && v.trim() ? v.trim() : d);
+  const slots = {
+    interview: pick(r.interview, DEFAULT_SLOTS.interview),
+    spec: pick(r.spec, DEFAULT_SLOTS.spec),
+    addons: (Array.isArray(r.addons) ? r.addons : []).slice(0, 8)
+      .map((a) => ({ skill: pick(a?.skill, ""), phase: PHASES.includes(a?.phase) ? a.phase : "mockups" }))
+      .filter((a) => a.skill),
+  };
+  const dirs = [".claude/skills", ".agents/skills"].map((d) => path.join(projectDir, d));
+  // The conductor's own folder sits next to the skills it installed; the bundled vendor copy is the last resort.
+  const vendor = path.join(conductorDir, "vendor", "mattpocock");
+  const found = (n) => dirs.some((d) => fs.existsSync(path.join(d, n, "SKILL.md"))) || fs.existsSync(path.join(vendor, n, "SKILL.md"));
+  for (const n of [slots.interview, slots.spec, ...slots.addons.map((a) => a.skill)]) {
+    if (!SKILL_NAME.test(n) || n === "clearspec") throw new Error(`"${n}" isn't a skill name clearspec can use.`);
+    if (!found(n)) throw new Error(`The skill "${n}" isn't installed in this project. Install it from the Skills panel, or pick another.`);
+  }
+  return slots;
 }
 
 export function startServer({ port = 0, skillDir, defaultProject = process.cwd(), token: fixedToken } = {}) {
@@ -84,6 +116,9 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
       s.emitEvent({ type: "notice", severity: "warning", title: "Couldn't install the skills into the project", description: `${err.message}
 Using the copy bundled with clearspec.` });
     }
+    try { s.slots = resolveSlots(body.slots, projectDir, runDir); }
+    catch (err) { s.dispose?.(); throw err; }
+    s.emitEvent({ type: "slots", ...s.slots });
     s.startSetup();
     const appUrl = `http://127.0.0.1:${server.address().port}`;
     if (agent.kind === "claude-sdk") {
@@ -144,6 +179,25 @@ Using the copy bundled with clearspec.` });
         const body = await readJson(req);
         try { return send(res, 200, await pickFolder(String(body.start ?? ""))); }
         catch (err) { return send(res, 500, { error: err.message }); }
+      }
+      // Skills: list what the project has, search the web, preview one at a fixed commit, install it into the project.
+      const km = /^\/api\/skills\/(list|search|preview|install)$/.exec(p);
+      if (km && req.method === "POST") {
+        const body = await readJson(req);
+        const projectFolder = () => {
+          const dir = path.resolve(String(body.projectDir || defaultProject));
+          if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`Folder not found: ${dir}`);
+          return dir;
+        };
+        try {
+          if (km[1] === "list") {
+            const bundled = bundledSkills(skillDir).map((s) => s.name).filter((n) => n !== "clearspec");
+            return send(res, 200, { installed: listInstalledSkills(projectFolder()).filter((s) => s.name !== "clearspec"), bundled, defaults: DEFAULT_SLOTS });
+          }
+          if (km[1] === "search") return send(res, 200, await searchSkills(String(body.q ?? "")));
+          if (km[1] === "preview") return send(res, 200, await previewSkill(body));
+          return send(res, 200, await installSkill({ ...body, projectDir: projectFolder() }));
+        } catch (err) { return send(res, 400, { error: err.message }); }
       }
       if (p === "/api/sessions" && req.method === "POST") {
         const body = await readJson(req);

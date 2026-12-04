@@ -21,6 +21,7 @@ export class Session extends EventEmitter {
     this.model = model || "";
     this.effort = effort || "";
     this.budgetUsd = budgetUsd > 0 ? budgetUsd : null;
+    this.slots = null; // { interview, spec, addons: [{ skill, phase }] }, set by server.mjs
     this.createdAt = new Date().toISOString();
     this.events = [];
     this.state = "starting";
@@ -232,7 +233,7 @@ export class Session extends EventEmitter {
   summary() {
     return {
       id: this.id, agent: this.agent.id, agentName: this.agent.name, authMode: this.authMode,
-      projectDir: this.projectDir, slug: this.slug, idea: this.idea, model: this.model, budgetUsd: this.budgetUsd, state: this.state, createdAt: this.createdAt, usage: this.usage,
+      projectDir: this.projectDir, slug: this.slug, idea: this.idea, model: this.model, budgetUsd: this.budgetUsd, state: this.state, createdAt: this.createdAt, usage: this.usage, slots: this.slots,
     };
   }
 }

@@ -50,6 +50,8 @@ export type SessionSummary = {
   where?: string
   /** Folder name under .scratch/ for this run's spec. */
   slug?: string
+  /** The skills that run each step. Absent from older helpers. */
+  slots?: Slots | null
 }
 
 export type Question = {
@@ -103,4 +105,39 @@ export type Connector = {
   online: boolean
   lastSeen: number
   createdAt: number
+}
+
+// ---------- skills (cli-app/src/skills-registry.mjs) ----------
+
+export type SlotPhase = "interview" | "spec" | "mockups"
+
+/** Which skill runs each step of a run. Sent as `slots` in POST /api/sessions. */
+export type Slots = { interview: string; spec: string; addons: { skill: string; phase: SlotPhase }[] }
+
+export type InstalledSkill = {
+  name: string
+  description: string
+  dirs: string[]
+  source: string | null
+  commit: string | null
+  /** "clearspec" when clearspec installed it as one of its defaults. */
+  installedBy: string | null
+}
+
+export type SkillsList = { installed: InstalledSkill[]; bundled: string[]; defaults: Slots }
+
+export type SkillHit = { source: string; skill: string; name: string; installs: number | null; description?: string; folder?: string; ref?: string }
+
+export type SkillPreview = {
+  source: string
+  skill: string
+  sha: string
+  ref: string
+  folder: string
+  repo: { stars: number | null; license: string | null; pushedAt: string | null; description: string; archived: boolean }
+  frontmatter: { name: string; description: string; license: string | null; disableModelInvocation: boolean; hooks: boolean }
+  files: { path: string; size: number; flags: string[] }[]
+  flags: { scripts: string[]; hooks: boolean; autoInvoke: boolean; symlinks: boolean }
+  skillMd: string
+  problems: string[]
 }

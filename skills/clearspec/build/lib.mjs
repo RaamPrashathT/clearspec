@@ -120,7 +120,7 @@ C('Message', 'chat bubble', { author: S, text: S, time: o(S), mine: B });
 C('NavList', 'vertical nav (side menu); active = index; items may be "Label|count"', { items: z.array(S), active: n, title: o(S) }, (p) => ({ type: 'navlist', ...strip(p) }));
 
 /* patterns: big screens from small data */
-C('Matrix', 'rows x columns grid (attendance, roster, timesheet, permissions, pricing). Cell text: "a|b" = two lines, prefix "!" = alert, "~" = muted, "*" = strong, "#" = filled. cols use the same rules ("1|Mon"). shade/today are column indexes. More than 14 cols draw compact (a 31-day month fits). heat = the value of a full cell (e.g. 8): number cells are shaded by value, a heatmap. edit = cells are fields the user types into (timesheets); "~" cells stay text. A col named "Total" is bold and never a field', {
+C('Matrix', 'rows x columns grid (roles x permissions, plans x features, stock per store, availability, hours per person). Cell text: "a|b" = two lines, prefix "!" = alert, "~" = muted, "*" = strong, "#" = filled. cols use the same rules ("1|Mon"). shade/today are column indexes. More than 14 cols draw compact (a 31-day month fits). heat = the value of a full cell (e.g. 8): number cells are shaded by value, a heatmap. edit = cells are fields the user types into (bulk entry: hours, counts, prices); "~" cells stay text. A col named "Total" is bold and never a field', {
   cols: z.array(S), rows: z.array(N), corner: o(S), shade: o(z.array(z.number())), today: n, legend: o(z.array(S)), heat: n, edit: B,
 });
 C('MatrixRow', 'one matrix row: label, cells (strings or components), sub-line under the label, aside (e.g. a count; same prefixes)', {
