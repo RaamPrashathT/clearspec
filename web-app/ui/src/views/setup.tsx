@@ -248,7 +248,7 @@ export function Setup({ me, onContinue }: { config: Config; me: Me; onContinue: 
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-balance">Turn an idea into a spec</h1>
           <p className="text-sm text-muted-foreground">
             clearspec asks only the questions that change what gets built, then writes
-            <code className="mx-1 rounded bg-muted px-1 font-mono text-xs">REQUIREMENTS.md</code>and clickable mockups, using the coding agent already on your computer.
+            a spec and UI mockups, using the coding agent already on your computer.
           </p>
         </div>
 

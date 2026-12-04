@@ -1,0 +1,1 @@
+root = Screen("Sign in", [Card("Sign in", [Input("Email", "you@example.com", null, "mail", null, null, true, "email", null, "320px"), Button("Continue", "primary", null, "SCR-kit")])], ["FR-1"], null, null, null, "none")

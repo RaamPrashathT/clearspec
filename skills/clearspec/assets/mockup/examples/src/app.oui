@@ -1,0 +1,1 @@
+root = App("Acme", [Nav("Budget", "SCR-q4-budget", "dollar"), Nav("Bulk entry", "SCR-bulk-entry", "edit"), Nav("Planner", "SCR-planner", "calendar"), Nav("Attendance", "SCR-attendance-report", "clock"), Nav("Trips", "SCR-plan-trip", "plane")], "Priya Raman", "Finance")

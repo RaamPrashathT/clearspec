@@ -1,6 +1,6 @@
 # clearspec
 
-Turn an idea into a spec a coding agent can build from. clearspec conducts Matt Pocock's skills, copied in unedited: a one-time repo setup, a relentless grilling interview, then a written spec.
+Turn an idea into a spec a coding agent can build from. clearspec conducts Matt Pocock's skills, copied in unedited: a one-time repo setup, a relentless grilling interview, a written spec, then optional UI mockups drawn with clearspec's own kit.
 
 It is a **skill first** and a web app second.
 
@@ -20,13 +20,14 @@ docs/agents/              setup output (once per repo): issue tracker = local ma
 GLOSSARY.md, docs/adr/    terms and decisions, written while grilling (shared across features)
 .scratch/<slug>/spec.md   the spec
 .scratch/<slug>/attachments/   files you attached to the idea or an answer
+.scratch/<slug>/mockups/   UI mockups, if you ask for them: src/*.oui and the generated pages
 ```
 
-Mockups are paused while the question-and-spec flow settles; the wireframe tooling in `skills/clearspec/scripts/wireframe/` is kept for when they return.
+Mockups are written in OpenUI Lang and rendered by `skills/clearspec/scripts/mockup/oui.mjs` (built from `skills/clearspec/build/`), which uses the renderer in `scripts/wireframe/`.
 
 ## 2. The web app
 
-Sign in with GitHub, pair your computer, pick an agent (Claude Code, Codex, GitHub Copilot CLI or Cursor Agent), describe the idea, attach files if you have them, answer each round of questions in the browser, and watch the glossary, decisions and spec appear.
+Sign in with GitHub, pair your computer, pick an agent (Claude Code, Codex, GitHub Copilot CLI or Cursor Agent), describe the idea, attach files if you have them, answer each round of questions in the browser, and watch the glossary, decisions, spec and mockups appear.
 
 ```
 browser ⇄ Worker + Durable Objects ⇄ outbound WebSocket ⇄ `clearspec connect` (your computer) ⇄ agent CLI

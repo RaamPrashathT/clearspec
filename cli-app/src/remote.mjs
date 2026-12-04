@@ -123,7 +123,7 @@ export async function bridgeRun({ engine, server, runId, runToken, body }) {
   /** Upload the run's outputs and docs/agents/*, paths relative to projectDir (contract §4). Only changed files are sent. */
   function syncFiles(o) {
     if (!session) return;
-    const rels = [o.spec?.path, o.glossary?.path, ...(o.adrs ?? []).map((a) => a.path), ...(o.attachments ?? [])].filter(Boolean);
+    const rels = [o.spec?.path, o.glossary?.path, ...(o.adrs ?? []).map((a) => a.path), ...(o.attachments ?? []), ...(o.mockups?.pages ?? []).map((m) => m.path)].filter(Boolean);
     try {
       for (const f of fs.readdirSync(path.join(session.projectDir, "docs", "agents"))) rels.push(`docs/agents/${f}`);
     } catch {}

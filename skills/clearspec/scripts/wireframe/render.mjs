@@ -15,6 +15,7 @@ const flag = (name) => { const i = argv.indexOf(name); if (i < 0) return null; c
 const APP_PATH = flag('--app');
 const NO_KIT = flag('--no-kit') === true;
 const DENSITIES = ['dense', 'standard', 'roomy'];
+const THEME = (() => { const t = flag('--look'); return t === 'wire' ? 'wire' : 'polished'; })();
 const DEFAULT_DENSITY = (() => { const d = flag('--density'); return typeof d === 'string' && DENSITIES.includes(d) ? d : 'standard'; })();
 const [specsDir = 'specs', outDir = 'mockups'] = argv;
 
@@ -59,6 +60,38 @@ const ICONS = {
   image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7.5l8 6 8-6"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  'trend-up': '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  'trend-down': '<path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
+  download: '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
+  upload: '<path d="M12 16V5M7 9.5l5-5 5 5"/><path d="M5 19.5h14"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+  dollar: '<path d="M12 3v18"/><path d="M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3.2c0 4.3 9 2.3 9 6.6 0 1.9-2 3.2-4.5 3.2s-4.5-1.3-4.5-3"/>',
+  building: '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 20.5v-4h4v4"/>',
+  home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  users: '<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c.5-3.3 3-5 6-5s5.5 1.7 6 5"/><path d="M15.5 5.5a3.2 3.2 0 0 1 0 6.2M17.5 14.6c1.8.7 3 2.3 3.4 4.9"/>',
+  chart: '<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7.5" y="11" width="3" height="6" rx=".8"/><rect x="12.5" y="7" width="3" height="10" rx=".8"/><rect x="17.5" y="13" width="2.5" height="4" rx=".8"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.5 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.5-3.5-8.5s1-5.9 3.5-8.5z"/>',
+  file: '<path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/>',
+  star: '<path d="M12 4l2.5 5.2 5.6.7-4.1 3.9 1 5.6L12 16.7l-5 2.7 1-5.6-4.1-3.9 5.6-.7z"/>',
+  heart: '<path d="M12 19.5s-7.5-4.4-7.5-9.7A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4c0 5.3-7.5 9.7-7.5 9.7z"/>',
+  'map-pin': '<path d="M12 20.5s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0c0 4.9-6.5 10.5-6.5 10.5z"/><circle cx="12" cy="10" r="2.3"/>',
+  sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+  wifi: '<path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.7a7.7 7.7 0 0 1 11 0M9.5 15.8a3.4 3.4 0 0 1 5 0"/><circle cx="12" cy="19" r=".8"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  share: '<circle cx="6" cy="12" r="2.3"/><circle cx="17.5" cy="6" r="2.3"/><circle cx="17.5" cy="18" r="2.3"/><path d="M8 11l7.5-4M8 13l7.5 4"/>',
+  briefcase: '<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17"/>',
+  bed: '<path d="M3.5 19V6.5M3.5 15h17V19M20.5 15v-3a3 3 0 0 0-3-3H11v6"/><circle cx="7.3" cy="11.3" r="1.8"/>',
+  plane: '<path d="M10.5 13.5L4 11l1.5-1.5 7 1 4-4.5c1-1 2.6-1.3 3-.9s.1 2-.9 3L14 12l1 7-1.5 1.5-2.5-6.5-3 2.5v2.5L6.5 20l-1-3-3-1L4 14.5h2.5z"/>',
+  tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4"/>',
+  square: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  tablet: '<rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  monitor: '<rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  zap: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
 };
 export const ICON_NAMES = Object.keys(ICONS);
 const ico = (name, size = 16, p = '') => {
@@ -66,7 +99,8 @@ const ico = (name, size = 16, p = '') => {
     err(`${p}: unknown icon "${name}" (known: ${ICON_NAMES.join(', ')})`);
     return '';
   }
-  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const z = isz(size);
+  return `<svg class="ic" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${z > 16 ? 1.5 : 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 };
 
 /* ---------- node rendering ---------- */
@@ -78,6 +112,16 @@ const href = (to, p) => {
 };
 const AL = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch', between: 'space-between' };
 const sty = (o) => Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => `${k}:${v}`).join(';');
+// spacing scale: gaps are given in 4px steps and snapped to 0/4/8/16/32/48, then mapped to tokens so density can scale them
+const SCALE = [0, 4, 8, 16, 32, 48];
+const snapPx = (px) => SCALE.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) || (Math.abs(b - px) === Math.abs(a - px) && b > a) ? b : a), 0);
+const gp = (steps) => { const px = snapPx((Number(steps) || 0) * 4); return px ? `var(--s${px})` : '0px'; };
+const gap = (steps) => `--gp:${gp(steps)}`;
+const ICON_SIZES = [16, 24, 32];
+const isz = (s) => ICON_SIZES.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a), 16);
+const NUM_RE = /^[\s(+\-−$€£¥₹]*\d[\d,.:/\s]*(%|[a-zA-Z]{0,3}|\/[a-z]{1,5})?\)?$/;
+const isNum = (v) => (typeof v === 'number') || (typeof v === 'string' && v.length < 24 && NUM_RE.test(v.trim()));
+const numWrap = (v, html) => (isNum(v) ? `<span class="num">${html}</span>` : html);
 
 function R(n, p) {
   if (n == null) return '';
@@ -112,21 +156,21 @@ const LEGEND = { done: 'On time', backfilled: 'Back-filled', missed: 'Missed', t
 
 const T = {
   /* layout */
-  stack: (n, p) => `<div class="stack" style="${sty({ '--g': n.gap ?? 3, 'align-items': AL[n.align] })}">${kids(n, p)}</div>`,
-  row: (n, p) => `<div class="row${n.wrap ? ' wrap' : ''}" style="${sty({ '--g': n.gap ?? 3, 'align-items': AL[n.align], 'justify-content': AL[n.justify] })}">${kids(n, p)}</div>`,
+  stack: (n, p) => `<div class="stack" style="${sty({ '--gp': gp(n.gap ?? 4), 'align-items': AL[n.align] })}">${kids(n, p)}</div>`,
+  row: (n, p) => `<div class="row${n.wrap ? ' wrap' : ''}" style="${sty({ '--gp': gp(n.gap ?? 2), 'align-items': AL[n.align], 'justify-content': AL[n.justify] })}">${kids(n, p)}</div>`,
   grid: (n, p) => {
     const c = typeof n.cols === 'number' ? { mobile: 1, tablet: Math.min(n.cols, 2), desktop: n.cols } : { mobile: 1, tablet: 2, desktop: 3, ...(n.cols || {}) };
-    return `<div class="grid" style="--cm:${c.mobile};--ct:${c.tablet};--cd:${c.desktop};--g:${n.gap ?? 4}">${kids(n, p)}</div>`;
+    return `<div class="grid" style="--cm:${c.mobile};--ct:${c.tablet};--cd:${c.desktop};${gap(n.gap ?? 4)}">${kids(n, p)}</div>`;
   },
   divider: () => '<hr class="div">',
-  spacer: (n) => `<div style="height:${(n.size ?? 4) * 4}px"></div>`,
+  spacer: (n) => `<div style="height:${gp(n.size ?? 4)}"></div>`,
 
   /* text */
   heading: (n, p) => {
     need(n, p, 'text');
     const l = oneOf(String(n.level || 1), ['1', '2', '3'], p, 'level');
     const h = `<h${l} class="h${l}">${esc(n.text)}</h${l}>${n.sub ? `<p class="sub">${esc(n.sub)}</p>` : ''}`;
-    return n.actions ? `<div class="ph"><div>${h}</div><div class="row" style="--g:2">${R(n.actions, `${p}.actions`)}</div></div>` : `<div>${h}</div>`;
+    return n.actions ? `<div class="ph"><div>${h}</div><div class="row" style="--gp:var(--s8)">${R(n.actions, `${p}.actions`)}</div></div>` : `<div>${h}</div>`;
   },
   text: (n, p) => {
     need(n, p, 'text');
@@ -190,8 +234,7 @@ const T = {
   badge: (n, p) => {
     need(n, p, 'label');
     const t = oneOf(n.tone || 'neutral', ['neutral', 'solid', 'outline', 'dashed', 'success', 'danger', 'warning', 'info'], p, 'tone');
-    const dot = ['success', 'danger', 'warning'].includes(t) && n.dot !== false ? '<i class="dot"></i>' : '';
-    return `<span class="badge ${t}">${dot}${n.icon ? ico(n.icon, 12, p) : ''}${esc(n.label)}</span>`;
+    return `<span class="badge ${t}">${n.icon ? ico(n.icon, 12, p) : ''}${esc(n.label)}</span>`;
   },
   avatar: (n, p) => (need(n, p, 'name'), avatar(n.name, oneOf(n.size || 'md', ['sm', 'md', 'lg'], p, 'size'))),
   'avatar-group': (n, p) => {
@@ -202,15 +245,15 @@ const T = {
   person: (n, p) => (need(n, p, 'name'), `<div class="person">${avatar(n.name, n.size || 'md')}<div class="pn"><b>${esc(n.name)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}</div></div>`),
   card: (n, p) => {
     const head = n.title || n.description || n.actions
-      ? `<div class="card-h"><div>${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}${n.description ? `<div class="card-d">${esc(n.description)}</div>` : ''}</div>${n.actions ? `<div class="row" style="--g:2">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>` : '';
-    const body = n.children ? `<div class="card-b"><div class="stack" style="--g:${n.gap ?? 4}">${kids(n, p)}</div></div>` : '';
+      ? `<div class="card-h"><div>${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}${n.description ? `<div class="card-d">${esc(n.description)}</div>` : ''}</div>${n.actions ? `<div class="row" style="--gp:var(--s8)">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>` : '';
+    const body = n.children ? `<div class="card-b"><div class="stack" style="${gap(n.gap ?? 4)}">${kids(n, p)}</div></div>` : '';
     const foot = n.footer ? `<div class="card-f">${R(n.footer, `${p}.footer`)}</div>` : '';
     return `<section class="card${n.flush ? ' flush' : ''}${n.emphasis ? ' em' : ''}">${head}${body}${foot}</section>`;
   },
   accordion: (n, p) => {
     const items = n.items || [];
     if (!items.length) err(`${p}: needs "items"`);
-    return `<div class="acc">${items.map((it, i) => `<details${it.open ? ' open' : ''}><summary><span>${esc(it.title)}</span>${ico('chevron-down', 18, p)}</summary><div class="acc-b"><div class="stack" style="--g:3">${R(it.children || [], `${p}.items[${i}].children`)}</div></div></details>`).join('')}</div>`;
+    return `<div class="acc">${items.map((it, i) => `<details${it.open ? ' open' : ''}><summary><span>${esc(it.title)}</span>${ico('chevron-down', 18, p)}</summary><div class="acc-b"><div class="stack" style="--gp:var(--s16)">${R(it.children || [], `${p}.items[${i}].children`)}</div></div></details>`).join('')}</div>`;
   },
   tabs: (n, p) => `<div class="tabs">${(n.items || []).map((t) => `<span class="tab${t.active ? ' on' : ''}">${esc(t.label)}${t.badge != null ? R({ type: 'badge', label: String(t.badge) }, p) : ''}</span>`).join('')}</div>`,
   alert: (n, p) => {
@@ -219,7 +262,34 @@ const T = {
     return `<div class="alert ${t}" role="alert">${ico(ic, 18, p)}<div>${n.title ? `<b>${esc(n.title)}</b>` : ''}${n.text ? `<p>${esc(n.text)}</p>` : ''}</div></div>`;
   },
   empty: (n, p) => (need(n, p, 'title'), `<div class="empty"><span class="eic">${ico(n.icon || 'image', 22, p)}</span><b>${esc(n.title)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.action ? R(n.action, `${p}.action`) : ''}</div>`),
-  stat: (n, p) => (need(n, p, 'label', 'value'), `<div class="stat"><span class="sl">${esc(n.label)}</span><span class="sv">${esc(n.value)}</span>${n.hint ? `<span class="sh">${esc(n.hint)}</span>` : ''}</div>`),
+  stat: (n, p) => {
+    need(n, p, 'label', 'value');
+    const neg = String(n.delta || '').trim().startsWith('-');
+    const tr = n.trend || (neg ? 'down' : 'up'); // trend = colour: up good, down bad; the arrow follows the sign
+    const delta = n.delta ? `<span class="delta ${tr === 'up' ? '' : tr}">${tr === 'flat' ? '' : ico(neg ? 'trend-down' : 'trend-up', 12, p)}${esc(n.delta)}</span>` : '';
+    const label = `<span class="slr">${n.icon ? `<span class="si">${ico(n.icon, 13, p)}</span>` : ''}<span class="sl">${esc(n.label)}</span></span>`;
+    return `<div class="stat">${label}<span class="sr"><span class="sv">${esc(n.value)}</span>${delta}</span>${n.hint ? `<span class="sh">${esc(n.hint)}</span>` : ''}</div>`;
+  },
+  kpis: (n, p) => `<div class="kpis" style="--kn:${(n.items || []).length || 1}">${R(n.items || [], `${p}.items`)}</div>`,
+  meter: (n, p) => {
+    need(n, p, 'label', 'value');
+    const max = n.max ?? 100, pct = Math.max(0, Math.min(100, (n.value / (max || 1)) * 100));
+    const shown = n.text ? String(n.text).split(' of ') : [String(n.value), String(max)];
+    return `<div class="meter${n.value > max ? ' over' : ''}"><div class="meter-h"><span>${esc(n.label)}</span><b>${esc(shown[0])}${shown[1] != null ? ` <small>of</small> ${esc(shown[1])}` : ''}</b></div><div class="meter-t"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+  },
+  chips: (n, p) => { const on = new Set(n.selected || []); return `<div class="field">${n.label ? `<span class="lbl">${esc(n.label)}</span>` : ''}<div class="chips">${(n.items || []).map((t, i) => `<span class="chip${on.has(i) ? ' on' : ''}">${on.has(i) ? ico('check', 14, p) : n.icons?.[i] ? ico(n.icons[i], 14, p) : ''}${esc(t)}</span>`).join('')}</div></div>`; },
+  choices: (n, p) => { const on = new Set(n.selected || []); return `<div class="field">${n.label ? `<span class="lbl">${esc(n.label)}</span>` : ''}<div class="choices">${(n.items || []).map((t, i) => `<div class="choice${on.has(i) ? ' on' : ''}">${ico(n.icons?.[i] || 'square', 16, p)}<b>${esc(t)}</b></div>`).join('')}</div></div>`; },
+  slider: (n, p) => {
+    const min = n.min ?? 0, max = n.max ?? 100, a = n.from ?? min, b = n.to;
+    const pos = (v) => ((v - min) / ((max - min) || 1)) * 100;
+    const f = (v) => `${n.prefix || ''}${Number(v).toLocaleString('en-US')}${n.suffix || ''}`;
+    const fill = b != null ? `left:${pos(a)}%;width:${pos(b) - pos(a)}%` : `left:0;width:${pos(a)}%`;
+    return `<div class="slider"><div class="slider-h"><span>${esc(n.label)}</span><span>${esc(b != null ? `${f(a)} – ${f(b)}` : f(a))}</span></div><div class="slider-t"><i style="${fill}"></i>${b != null ? `<b style="left:${pos(a)}%"></b><b style="left:${pos(b)}%"></b>` : `<b style="left:${pos(a)}%"></b>`}</div><div class="slider-f"><span>${esc(f(min))}</span><span>${esc(f(max))}</span></div></div>`;
+  },
+  stepper: (n, p) => `<div class="stepper">${field(n, `<div class="ctl"><span>${esc(n.value ?? 0)}</span><i>${ico('minus', 16, p)}${ico('plus', 16, p)}</i></div>`, uid())}</div>`,
+  'tag-input': (n, p) => `<div class="tagin">${field(n, `<div class="ctl">${(n.tags || []).map((t) => `<span class="tag-x">${esc(t)}${ico('x', 13, p)}</span>`).join('')}<input placeholder="${esc(n.placeholder || '')}"></div>`, uid())}</div>`,
+  media: (n, p) => `<article class="media" style="${n.height ? `min-height:${esc(n.height)}` : ''}"><div class="media-ph">${ico('image', 28, p)}</div>${n.tag ? `<div class="media-tag">${R({ type: 'badge', label: n.tag }, p)}</div>` : ''}<div class="media-b"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}${n.price ? `<span class="media-p">${esc(n.price)}</span>` : ''}${n.action ? R(n.action, `${p}.action`) : ''}</div></article>`,
+  'section-title': (n, p) => `<div class="section-t"><span>${esc(n.text)}</span>${n.actions ? `<div class="row" style="--gp:var(--s8)">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`,
   skeleton: (n) => `<div class="sk">${'<i></i>'.repeat(n.lines || 3)}</div>`,
   progress: (n, p) => {
     const pct = Math.max(0, Math.min(100, Math.round(((n.value ?? 0) / (n.max ?? 100)) * 100)));
@@ -242,31 +312,229 @@ const T = {
     const rows = n.rows || [];
     const al = (c) => (c.align === 'right' ? ' r num' : c.align === 'center' ? ' c' : '');
     const head = `<tr>${n.selectable ? '<th class="selc"><label class="chk"><input type="checkbox"></label></th>' : ''}${cols.map((c) => `<th class="${al(c).trim()}"${c.width ? ` style="width:${esc(c.width)}"` : ''}>${esc(c.label)}</th>`).join('')}${n.rowActions ? '<th class="actc"></th>' : ''}</tr>`;
-    const cellHtml = (v, pp) => (v == null || v === '' ? '<span class="mute">&mdash;</span>' : R(v, pp));
+    const cellHtml = (v, pp) => (v == null || v === '' ? '<span class="mute">&mdash;</span>' : numWrap(v, R(v, pp)));
     const body = rows.length
       ? rows.map((r, ri) => `<tr${r._selected ? ' class="sel"' : ''}>${n.selectable ? `<td class="selc"><label class="chk"><input type="checkbox"${r._selected ? ' checked' : ''}></label></td>` : ''}${cols.map((c, ci) => `<td class="${(al(c) + (ci === 0 ? ' first' : '')).trim()}" data-label="${esc(c.label)}">${cellHtml(r[c.key], `${p}.rows[${ri}].${c.key}`)}</td>`).join('')}${n.rowActions ? `<td class="actc">${R({ type: 'button', icon: 'more', variant: 'ghost', size: 'sm' }, p)}</td>` : ''}</tr>`).join('')
       : `<tr><td colspan="${cols.length + (n.selectable ? 1 : 0) + (n.rowActions ? 1 : 0)}" class="c">${esc(n.emptyText || 'No rows')}</td></tr>`;
     const tb = n.toolbar
       ? `<div class="tb"><div>${n.toolbar.title ? `<div class="card-t">${esc(n.toolbar.title)}</div>` : ''}</div><div class="tb-r">${n.toolbar.search ? R({ type: 'input', icon: 'search', placeholder: n.toolbar.search === true ? 'Search' : n.toolbar.search }, p) : ''}${R(n.toolbar.actions || [], `${p}.toolbar.actions`)}</div></div>` : '';
-    const foot = n.footer ? `<div class="tf"><span>${esc(n.footer)}</span>${n.pager ? `<div class="row" style="--g:1">${R([{ type: 'button', icon: 'chevron-left', variant: 'ghost', size: 'sm' }, { type: 'button', icon: 'chevron-right', variant: 'ghost', size: 'sm' }], p)}</div>` : ''}</div>` : '';
+    const foot = n.footer ? `<div class="tf"><span>${esc(n.footer)}</span>${n.pager ? `<div class="row" style="--gp:var(--s4)">${R([{ type: 'button', icon: 'chevron-left', variant: 'ghost', size: 'sm' }, { type: 'button', icon: 'chevron-right', variant: 'ghost', size: 'sm' }], p)}</div>` : ''}</div>` : '';
     return `<div class="tbl-wrap">${tb}<div class="tbl-scroll"><table class="tbl"><thead>${head}</thead><tbody>${body}</tbody></table></div>${foot}</div>`;
   },
   dialog: (n, p) => {
     need(n, p, 'title');
-    const d = `<div class="dialog${n.static ? ' static' : ''}" role="dialog" aria-label="${esc(n.title)}"><div class="dlg-h"><div><div class="dlg-t">${esc(n.title)}</div>${n.description ? `<div class="dlg-d">${esc(n.description)}</div>` : ''}</div>${R({ type: 'button', icon: 'x', variant: 'ghost', size: 'sm' }, p)}</div>${n.children ? `<div class="dlg-b"><div class="stack" style="--g:4">${kids(n, p)}</div></div>` : ''}${n.actions ? `<div class="dlg-f">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`;
+    const d = `<div class="dialog${n.static ? ' static' : ''}" role="dialog" aria-label="${esc(n.title)}"><div class="dlg-h"><div><div class="dlg-t">${esc(n.title)}</div>${n.description ? `<div class="dlg-d">${esc(n.description)}</div>` : ''}</div>${R({ type: 'button', icon: 'x', variant: 'ghost', size: 'sm' }, p)}</div>${n.children ? `<div class="dlg-b"><div class="stack" style="--gp:var(--s16)">${kids(n, p)}</div></div>` : ''}${n.actions ? `<div class="dlg-f">${R(n.actions, `${p}.actions`)}</div>` : ''}</div>`;
     return n.static ? d : `<div class="scrim">${d}</div>`;
   },
   toast: (n, p) => (need(n, p, 'text'), `<div class="toast">${ico(n.icon || 'check', 16, p)}${esc(n.text)}</div>`),
+
+  /* more layout + display */
+  split: (n, p) => `<div class="split${n.sideRight ? ' rt' : ''}" style="--sw:${esc(n.sideWidth || '256px')}"><aside class="split-s stack" style="--gp:var(--s8)">${R(n.side || [], `${p}.side`)}</aside><div class="split-m stack" style="--gp:var(--s16)">${R(n.main || [], `${p}.main`)}</div></div>`,
+  segmented: (n, p) => `<div class="segc" role="group">${(n.items || []).map((t, i) => `<button type="button" class="${i === (n.active ?? 0) ? 'on' : ''}">${n.icon?.[i] ? ico(n.icon[i], 15, p) : ''}${esc(t)}</button>`).join('')}</div>`,
+  navlist: (n, p) => `<nav class="navl">${n.title ? `<div class="navl-t">${esc(n.title)}</div>` : ''}${(n.items || []).map((t, i) => { const [l, c] = String(t).split('|'); return `<a class="navl-i${i === n.active ? ' on' : ''}" href="#"><span>${esc(l)}</span>${c ? `<span class="navl-c">${esc(c)}</span>` : ''}</a>`; }).join('')}</nav>`,
+  list: (n, p) => `<div class="lst${n.dividers === true ? ' dv' : ''}">${n.title ? `<div class="lst-t">${esc(n.title)}</div>` : ''}${(n.items || []).map((it, i) => {
+    const h = href(it.to, `${p}.items[${i}]`);
+    const lead = it.avatar ? avatar(it.avatar) : it.icon ? `<span class="lst-ic">${ico(it.icon, 16, p)}</span>` : '';
+    const inner = `${lead}<div class="lst-m"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</div>${it.badge ? R({ type: 'badge', label: it.badge, tone: it.tone }, p) : ''}${it.meta ? `<span class="lst-meta">${numWrap(it.meta, esc(it.meta))}</span>` : ''}`;
+    return h ? `<a class="lst-i${it.active ? ' on' : ''}" href="${h}">${inner}</a>` : `<div class="lst-i${it.active ? ' on' : ''}">${inner}</div>`;
+  }).join('')}</div>`,
+  details: (n, p) => `<dl class="dl" style="--dc:${n.cols || 2}">${(n.pairs || []).map((pr, i) => `<div><dt>${R(pr[0], `${p}.pairs[${i}]`)}</dt><dd>${numWrap(pr[1], R(pr[1] ?? '', `${p}.pairs[${i}]`))}</dd></div>`).join('')}</dl>`,
+  steps: (n, p) => `<ol class="steps">${(n.items || []).map((t, i) => { const c = n.current ?? 0; const s = i < c ? 'done' : i === c ? 'on' : ''; return `<li class="${s}"><span class="sn">${i < c ? ico('check', 14, p) : i + 1}</span><span>${esc(t)}</span></li>`; }).join('')}</ol>`,
+  timeline: (n, p) => `<ol class="tl">${(n.items || []).map((e) => `<li class="${esc(e.tone || '')}"><i></i><div><div class="tl-h"><b>${esc(e.title)}</b>${e.time ? `<span>${esc(e.time)}</span>` : ''}</div>${e.text ? `<p>${esc(e.text)}</p>` : ''}</div></li>`).join('')}</ol>`,
+  pagination: (n, p) => {
+    const pages = Math.max(1, n.pages || 1), cur = Math.min(Math.max(1, n.page || 1), pages);
+    const set = [...new Set([1, cur - 1, cur, cur + 1, pages].filter((x) => x >= 1 && x <= pages))].sort((a, b) => a - b);
+    const out = [];
+    set.forEach((x, i) => { if (i && x - set[i - 1] > 1) out.push('<span class="pg-gap">…</span>'); out.push(`<span class="pg${x === cur ? ' on' : ''}">${x}</span>`); });
+    return `<div class="pgn">${R({ type: 'button', icon: 'chevron-left', variant: 'ghost', size: 'sm' }, p)}${out.join('')}${R({ type: 'button', icon: 'chevron-right', variant: 'ghost', size: 'sm' }, p)}</div>`;
+  },
+  message: (n, p) => `<div class="msg${n.mine ? ' me' : ''}">${n.mine ? '' : avatar(n.author, 'sm')}<div><div class="msg-h"><b>${esc(n.author)}</b>${n.time ? `<span>${esc(n.time)}</span>` : ''}</div><div class="msg-b">${esc(n.text)}</div></div></div>`,
+  image: (n, p) => `<div class="img" style="${sty({ 'aspect-ratio': n.height ? null : esc(n.ratio || '16/9'), height: n.height ? esc(n.height) : null })}">${ico('image', 22, p)}${n.label ? `<span>${esc(n.label)}</span>` : ''}</div>`,
+  html: (n, p) => (need(n, p, 'html'), `<div class="htm">${cleanHtml(n.html)}</div>`),
+
+  /* patterns */
+  matrix: (n, p) => {
+    const cols = n.cols || [];
+    const rows = n.rows || [];
+    if (!cols.length) err(`${p}: needs "cols"`);
+    const shade = new Set(n.shade || []);
+    const cc = (i) => [shade.has(i) ? 'sh' : '', n.today === i ? 'td' : ''].filter(Boolean).join(' ');
+    const head = `<tr><th class="mx-corner">${esc(n.corner || '')}</th>${cols.map((c, i) => `<th class="${cc(i)}">${mxText(c, p)}</th>`).join('')}</tr>`;
+    const body = rows.map((r, ri) => {
+      if ((r.cells || []).length !== cols.length) warn(`${p}.rows[${ri}]: ${(r.cells || []).length} cells for ${cols.length} cols`);
+      return `<tr><th class="mx-rh"><div class="mx-rl">${r.avatar ? avatar(r.label, 'sm') : ''}<div class="mx-rn"><b>${esc(r.label)}</b>${r.sub ? `<span>${esc(r.sub)}</span>` : ''}</div>${r.aside ? `<span class="mx-as">${mxText(r.aside, p)}</span>` : ''}</div></th>${cols.map((_, i) => { const v = (r.cells || [])[i]; return `<td class="${cc(i)}">${v == null || v === '' ? '' : typeof v === 'object' ? R(v, `${p}.rows[${ri}].cells[${i}]`) : mxText(v, p)}</td>`; }).join('')}</tr>`;
+    }).join('');
+    const legend = n.legend?.length ? `<div class="mx-lg">${n.legend.map((l) => { const [k, ...m] = String(l).split(' = '); return `<span>${mxText(k, p)}${m.length ? `<em>${esc(m.join(' = '))}</em>` : ''}</span>`; }).join('')}</div>` : '';
+    return `<div class="mx-wrap"><div class="mx-scroll"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>${legend}</div>`;
+  },
+  timegrid: (n, p) => {
+    const days = n.days || [];
+    if (!days.length) err(`${p}: needs "days"`);
+    const s = n.start ?? 0, e = n.end ?? 24, rh = Math.max(32, Math.round((n.rowHeight || 48) / 8) * 8);
+    const shade = new Set(n.shade || []);
+    const hm = (t, w) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t)); if (!m) { err(`${w}: time "${t}" must be HH:MM`); return s; } return +m[1] + +m[2] / 60; };
+    const hours = Array.from({ length: e - s }, (_, i) => s + i);
+    const head = `<div class="tg-h"><div class="tg-gut"></div>${days.map((d, i) => `<div class="tg-d${shade.has(i) ? ' sh' : ''}${n.today === i ? ' td' : ''}"><div>${mxText(d, p)}</div>${n.add ? R({ type: 'button', icon: 'plus', variant: 'ghost', size: 'sm' }, p) : ''}</div>`).join('')}</div>`;
+    const gut = `<div class="tg-gut">${hours.map((h) => `<span style="height:${rh}px">${String(h).padStart(2, '0')}:00</span>`).join('')}</div>`;
+    const cols = days.map((_, di) => {
+      const evs = (n.events || []).filter((ev) => ev.day === di).map((ev, k) => {
+        const w = `${p}.events(day ${di} #${k})`;
+        const a = Math.max(s, hm(ev.start, w)), b = Math.min(e, hm(ev.end, w));
+        if (b <= a) { warn(`${w}: ends before it starts or outside ${s}:00–${e}:00`); return ''; }
+        return `<div class="tg-ev ${esc(ev.tone || '')}" style="top:${(a - s) * rh + 2}px;height:${(b - a) * rh - 4}px"><b>${esc(ev.title)}</b><span>${esc(ev.start)} – ${esc(ev.end)}${ev.sub ? ` · ${esc(ev.sub)}` : ''}</span></div>`;
+      }).join('');
+      return `<div class="tg-c${shade.has(di) ? ' sh' : ''}${n.today === di ? ' td' : ''}" style="height:${hours.length * rh}px">${evs}</div>`;
+    }).join('');
+    (n.events || []).forEach((ev, k) => { if (!(ev.day >= 0 && ev.day < days.length)) err(`${p}.events[${k}]: day ${ev.day} is outside 0–${days.length - 1}`); });
+    return `<div class="tg" style="--tgn:${days.length};--rh:${rh}px">${head}<div class="tg-b">${gut}${cols}</div></div>`;
+  },
+  board: (n, p) => `<div class="bd">${(n.columns || []).map((c, ci) => {
+    const cards = c.cards || [];
+    const title = c.avatar ? `<div class="person">${avatar(c.title, 'sm')}<div class="pn"><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</div></div>` : `<div class="pn"><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</div>`;
+    return `<section class="bd-c"><div class="bd-h">${title}<span class="bd-n">${esc(c.count ?? cards.length)}</span></div>${c.add ? `<button type="button" class="bd-add">${ico('plus', 14, p)}${esc(c.add)}</button>` : ''}<div class="bd-l">${cards.map((k) => `<article class="bd-k"><div class="bd-kt"><b>${esc(k.title)}</b>${k.avatar ? avatar(k.avatar, 'sm') : ''}</div>${k.badge ? R({ type: 'badge', label: k.badge, tone: k.tone || 'outline' }, `${p}.columns[${ci}]`) : ''}${(k.meta || []).length ? `<div class="bd-km">${k.meta.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}</article>`).join('')}</div></section>`;
+  }).join('')}</div>`,
+  month: (n, p) => {
+    const wd = n.weekdays || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const shade = new Set(n.shade || [5, 6]);
+    const first = ((n.first ?? 0) % 7 + 7) % 7, days = n.days || 30;
+    const cells = [];
+    for (let i = 0; i < first; i++) cells.push(`<div class="mo-d out${shade.has(i) ? ' sh' : ''}"></div>`);
+    for (let d = 1; d <= days; d++) {
+      const col = (first + d - 1) % 7;
+      const evs = (n.events || []).filter((x) => x.day === d);
+      cells.push(`<div class="mo-d${shade.has(col) ? ' sh' : ''}${n.today === d ? ' td' : ''}"><span class="mo-n">${d}</span>${evs.slice(0, 3).map((x) => `<span class="mo-e ${esc(x.tone || '')}">${esc(x.label)}</span>`).join('')}${evs.length > 3 ? `<span class="mo-more">+${evs.length - 3} more</span>` : ''}</div>`);
+    }
+    while (cells.length % 7) cells.push(`<div class="mo-d out${shade.has(cells.length % 7) ? ' sh' : ''}"></div>`);
+    return `<div class="mo">${n.title ? `<div class="mo-t">${esc(n.title)}</div>` : ''}<div class="mo-g">${wd.map((w) => `<div class="mo-w">${esc(w)}</div>`).join('')}${cells.join('')}</div></div>`;
+  },
+  chart: (n, p) => chart(n, p),
 };
+
+/* cell text mini-format for matrix/timegrid headers: "a|b" = two lines; first char ! alert, ~ muted, * strong, # filled */
+function mxText(s, p) {
+  if (s != null && typeof s === 'object') return R(s, p);
+  let t = String(s ?? '');
+  let tone = '';
+  const m = { '!': 'al', '~': 'mu', '*': 'st', '#': 'fi' }[t[0]];
+  if (m && t.length > 1) { tone = m; t = t.slice(1); }
+  const [a, b] = t.split('|');
+  return `<span class="mxt${tone ? ` ${tone}` : ''}">${b != null ? `<b>${numWrap(a, esc(a))}</b><small>${esc(b)}</small>` : numWrap(a, esc(a))}</span>`;
+}
+
+function cleanHtml(h) {
+  return String(h)
+    .replace(/<\s*(script|style|iframe|object|template|noscript)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*\/?\s*(script|style|iframe|object|embed|link|meta|base|template|noscript)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
+}
+
+const COL = (i) => `var(--c${i % 6})`;
+function chart(n, p) {
+  const labels = n.labels || [];
+  const series = (n.series || []).filter(Boolean);
+  if (!series.length) err(`${p}: needs "series"`);
+  const round = n.kind === 'pie' || n.kind === 'donut' || n.kind === 'gauge';
+  const legendItems = round ? labels : series.length > 1 ? series.map((s) => s.name) : [];
+  const vals0 = series[0]?.values || [];
+  const tot0 = vals0.reduce((a, b) => a + b, 0) || 1;
+  const legend = legendItems.length
+    ? `<div class="ch-lg">${legendItems.map((l, i) => `<span><i style="background:${COL(i)}"></i>${esc(l)}${round ? ` <em>${Math.round((vals0[i] || 0) / tot0 * 100)}%</em>` : ''}</span>`).join('')}</div>` : '';
+  const head = n.title || legendItems.length && !round ? `<div class="ch-h">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : '<span></span>'}${!round ? legend : ''}</div>` : '';
+  const mid = n.center ? `<div class="ch-mid">${String(n.center).split('|').map((x, i) => (i ? `<span>${esc(x)}</span>` : `<b>${esc(x)}</b>`)).join('')}</div>` : '';
+  if (round) {
+    const H = Math.round((n.height || 200) / 8) * 8, cx = H / 2, r = H / 2 - 10, sw = n.kind === 'pie' ? r : r * 0.24;
+    const rr = n.kind === 'pie' ? r / 2 : r - sw / 2;
+    const span = n.kind === 'gauge' ? Math.PI : Math.PI * 2, start = n.kind === 'gauge' ? Math.PI : -Math.PI / 2;
+    const C = 2 * Math.PI * rr * (span / (Math.PI * 2));
+    let off = 0;
+    const gap = n.kind === 'pie' ? 0 : 3;
+    const arcs = vals0.map((v, i) => {
+      const len = Math.max(0, (v / tot0) * C - gap);
+      const a = `<circle cx="${cx}" cy="${cx}" r="${rr}" fill="none" style="stroke:${COL(i)}" stroke-width="${sw}" stroke-dasharray="${len} ${2 * Math.PI * rr}" stroke-dashoffset="${-off}" transform="rotate(${(start * 180) / Math.PI} ${cx} ${cx})"${n.kind === 'pie' ? '' : ' stroke-linecap="butt"'}/>`;
+      off += (v / tot0) * C;
+      return a;
+    }).join('');
+    const track = n.kind === 'pie' ? '' : `<circle cx="${cx}" cy="${cx}" r="${rr}" fill="none" stroke="var(--fill-2)" stroke-width="${sw}" stroke-dasharray="${C} ${2 * Math.PI * rr}" transform="rotate(${(start * 180) / Math.PI} ${cx} ${cx})"/>`;
+    const vh = n.kind === 'gauge' ? cx + 6 : H;
+    return `<figure class="ch">${n.title ? `<div class="card-t">${esc(n.title)}</div>` : ''}<div class="ch-pie"><div class="ch-c${n.kind === 'gauge' ? ' gauge' : ''}" style="width:${H}px;height:${vh}px"><svg viewBox="0 0 ${H} ${vh}" width="${H}" height="${vh}">${track}${arcs}</svg>${mid}</div>${legend}</div></figure>`;
+  }
+  const H = Math.round((n.height || 224) / 8) * 8, W = 640, pad = { l: 44, r: 8, t: 10, b: 26 };
+  const all = series.flatMap((s) => s.values || []);
+  const max = Math.max(1, ...all);
+  const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)); const m = max / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; })();
+  const fmt = (v) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : `${+v.toFixed(2)}`);
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  if (n.kind === 'hbar') {
+    const rowH = 32, HH = labels.length * rowH + 8, lw = 112;
+    const bars = labels.map((l, i) => series.map((s, si) => { const w = ((s.values?.[i] || 0) / nice) * (W - lw - 50); const h = 16 / series.length; return `<rect x="${lw}" y="${i * rowH + 8 + si * h}" width="${Math.max(2, w)}" height="${h}" rx="3" style="fill:${COL(si)}"/>`; }).join('') + `<text x="${lw - 8}" y="${i * rowH + 20}" text-anchor="end">${esc(l)}</text><text x="${lw + ((series[0].values?.[i] || 0) / nice) * (W - lw - 50) + 6}" y="${i * rowH + 20}" class="v">${fmt(series[0].values?.[i] || 0)}</text>`).join('');
+    return `<figure class="ch">${head}<svg viewBox="0 0 ${W} ${HH}" class="ch-svg">${bars}</svg></figure>`;
+  }
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = pad.t + ih * (1 - f); return `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="var(--line-2)"${f ? ' stroke-dasharray="3 4"' : ''}/><text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" class="n">${fmt(nice * f)}</text>`; }).join('');
+  const step = iw / Math.max(1, labels.length);
+  const every = Math.ceil(labels.length / 12);
+  const xl = labels.map((l, i) => (i % every ? '' : `<text x="${pad.l + step * i + step / 2}" y="${H - 6}" text-anchor="middle">${esc(l)}</text>`)).join('');
+  let svg = '';
+  if (n.kind === 'bar') {
+    const bw = Math.min(22, (step * 0.62) / series.length);
+    const g0 = (step - bw * series.length - 3 * (series.length - 1)) / 2;
+    svg = series.map((s, si) => (s.values || []).map((v, i) => { const h = Math.max(1, (v / nice) * ih); return `<rect x="${pad.l + step * i + g0 + si * (bw + 3)}" y="${pad.t + ih - h}" width="${bw}" height="${h}" rx="${Math.min(4, bw / 3)}" style="fill:${COL(si)}"/>`; }).join('')).join('');
+  } else {
+    svg = series.map((s, si) => {
+      const pts = (s.values || []).map((v, i) => [pad.l + step * i + step / 2, pad.t + ih - (v / nice) * ih]);
+      const d = pts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ');
+      const gid = `g${uid()}`;
+      const area = n.kind === 'area' && pts.length ? `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${COL(si)}" stop-opacity=".22"/><stop offset="1" style="stop-color:${COL(si)}" stop-opacity="0"/></linearGradient></defs><path d="${d} L${pts.at(-1)[0]},${pad.t + ih} L${pts[0][0]},${pad.t + ih} Z" fill="url(#${gid})"/>` : '';
+      const last = pts.at(-1);
+      return `${area}<path d="${d}" fill="none" style="stroke:${COL(si)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${last ? `<circle cx="${last[0]}" cy="${last[1]}" r="3.5" style="fill:${COL(si)}" stroke="#fff" stroke-width="2"/>` : ''}`;
+    }).join('');
+  }
+  return `<figure class="ch">${head}<svg viewBox="0 0 ${W} ${H}" class="ch-svg">${grid}${svg}${xl}</svg></figure>`;
+}
 
 /* ---------- screens ---------- */
 const VPS = [['mobile', 'Mobile'], ['tablet', 'Tablet'], ['desktop', 'Desktop']];
 
-function shell(app, sc, p) {
+// App shell. Up to 5 nav items: top bar (desktop, tablet) and a bottom tab bar (mobile).
+// More than 5: sidebar (desktop, tablet) and a menu drawer (mobile). Layout switches by the frame's width.
+function shell(app, sc, p, content) {
   const active = sc.activeNav || sc.id;
-  const nav = (app.nav || []).map((i) => `<a class="nl${i.screen === active ? ' on' : ''}" href="${href(i.screen, `app.json nav "${i.label}"`)}">${esc(i.label)}</a>`).join('');
+  const items = app.nav || [];
+  const side = items.length > 5;
+  const link = (i, cls) => `<a class="${cls}${i.screen === active ? ' on' : ''}" href="${href(i.screen, `app.json nav "${i.label}"`)}"${i.screen === active ? ' aria-current="page"' : ''}>${i.icon ? ico(i.icon, cls === 'tb-i' ? 24 : 16, `app.json nav "${i.label}"`) : ''}<span>${esc(i.label)}</span></a>`;
+  const brand = `<div class="brand"><span class="logo"></span><span>${esc(app.name || 'App')}</span></div>`;
   const user = app.user ? `<div class="user">${avatar(app.user.name, 'sm')}<span class="un">${esc(app.user.name)}</span></div>` : '';
-  return `<header class="appbar"><div class="brand"><span class="logo"></span>${esc(app.name || 'App')}</div><nav>${nav}</nav>${user}</header>`;
+  const menu = side ? `<button type="button" class="menu-btn" data-menu aria-label="Menu" aria-expanded="false">${ico('menu', 24)}</button>` : '';
+  const top = `<header class="appbar">${menu}${brand}${side ? '' : `<nav class="topnav">${items.map((i) => link(i, 'nl')).join('')}</nav>`}${user}</header>`;
+  const sidebar = side ? `<aside class="sidenav">${brand}<nav>${items.map((i) => link(i, 'sl')).join('')}</nav>${user}</aside><div class="nav-scrim" data-menu></div>` : '';
+  const tabbar = !side && items.length > 1 ? `<nav class="tabbar${items.some((i) => i.icon) ? '' : ' txt'}">${items.map((i) => link(i, 'tb-i')).join('')}</nav>` : '';
+  return `<div class="shell ${side ? 'side' : 'top'}">${sidebar}<div class="shell-m">${top}${content}${tabbar}</div></div>`;
+}
+
+/* screen order (app nav first, then the rest) for the index and the previous / next links */
+let ORDER = [];
+function pager(id) {
+  const i = ORDER.indexOf(id);
+  if (i < 0 || ORDER.length < 2) return '';
+  const a = (j, icon, l) => (j >= 0 && j < ORDER.length ? `<a href="${ORDER[j]}.html" aria-label="${l}: ${esc(ORDER[j])}" title="${l}">${ico(icon, 16)}</a>` : `<span aria-hidden="true">${ico(icon, 16)}</span>`);
+  return `<span class="m-pg">${a(i - 1, 'chevron-left', 'Previous')}<span class="num">${i + 1}/${ORDER.length}</span>${a(i + 1, 'chevron-right', 'Next')}</span>`;
+}
+
+/* index.html: every screen as a live thumbnail, its states and requirement ids; links to the density compare page */
+function renderIndex(list, app) {
+  const stateCount = list.reduce((a, s) => a + Math.max(1, Object.keys(s.states || {}).length), 0);
+  const cards = list.map((s) => {
+    const keys = Object.keys(s.states || {});
+    const states = keys.length > 1 ? `<div class="ix-states">${keys.map((k) => `<a href="${s.id}.html?state=${encodeURIComponent(k)}">${esc(s.states[k].label || k)}</a>`).join('')}</div>` : '';
+    const tags = (s.serves || []).map((x) => `<span class="tag">${esc(x)}</span>`).join('');
+    return `<article class="ix-card"><a class="ix-thumb" href="${s.id}.html" tabindex="-1" aria-hidden="true"><iframe src="${s.id}.html?embed=1" loading="lazy" scrolling="no" tabindex="-1" title="${esc(s.title)}"></iframe></a><div class="ix-b"><h2><a href="${s.id}.html">${esc(s.title)}</a></h2><div class="ix-m"><span class="mid">${esc(s.id)}</span>${tags}</div>${states}</div></article>`;
+  }).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(app.name || 'Mockups')} · Screens</title><style>${CSS}</style></head>
+<body data-theme="${THEME}" data-density="${DEFAULT_DENSITY}">
+<main class="ix"><header class="ix-h"><div><div class="brand"><span class="logo"></span><span>${esc(app.name || 'App')}</span></div><h1>Screens</h1><p><span class="num">${list.length}</span> screens · <span class="num">${stateCount}</span> states</p></div><a class="btn btn-secondary" href="compare.html">Compare densities</a></header>
+<div class="ix-grid">${cards}</div></main>
+<script>(()=>{const f=()=>document.querySelectorAll('.ix-thumb').forEach(t=>t.style.setProperty('--s',t.clientWidth/1200));addEventListener('resize',f);f()})();</script>
+</body></html>`;
 }
 
 function renderScreen(sc, app) {
@@ -288,36 +556,48 @@ function renderScreen(sc, app) {
   }).join('');
   const overlays = keys.filter((k) => states[k].overlay).map((k) => `<div class="ov" data-state="${esc(k)}"${hid(k)}>${R(states[k].overlay, `${p}.states.${k}.overlay`)}</div>`).join('');
   const tags = [...(sc.serves || []).map((x) => `<span class="tag">${esc(x)}</span>`), ...(sc.edge || []).map((x) => `<span class="tag ec">${esc(x)}</span>`)].join('');
-  const notes = [...(sc.notes || []).map((x) => `<li>${esc(x)}</li>`), ...keys.flatMap((k) => (states[k].notes || []).map((x) => `<li><b>${esc(states[k].label || k)}:</b> ${esc(x)}</li>`))].join('');
-  const stateBtns = keys.length > 1 ? `<div class="seg"><span>State</span>${keys.map((k) => `<button type="button" data-s="${esc(k)}" aria-pressed="${k === def}">${esc(states[k].label || k)}</button>`).join('')}</div>` : '';
+  const stateBtns = keys.length > 1 ? `<div class="fab-g" role="group" aria-label="State">${keys.map((k) => `<button type="button" data-s="${esc(k)}" aria-pressed="${k === def}">${esc(states[k].label || k)}</button>`).join('')}</div><span class="fab-sep"></span>` : '';
+  const viewBtns = `<div class="fab-g" role="group" aria-label="View">${[['mobile', 'phone', 'Mobile'], ['tablet', 'tablet', 'Tablet'], ['desktop', 'monitor', 'Desktop']].map(([k, icon, l]) => `<button type="button" class="fab-i" data-v="${k}" aria-pressed="${k === 'desktop'}" aria-label="${l}" title="${l}">${ico(icon, 16)}</button>`).join('')}</div>`;
   const content = `<main class="content${bare && sc.layout !== 'wide' ? ' center' : ''}">${main}</main>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(sc.title)} · ${esc(app.name || 'Wireframe')}</title><style>${CSS}</style></head>
-<body data-vp="desktop" data-density="${density}">
+<body data-vp="desktop" data-density="${density}" data-theme="${THEME}">
 <div class="page">
-<div class="meta"><span class="mid">${esc(sc.id)}</span><h1>${esc(sc.title)}</h1><div class="tags">${tags}</div></div>
-<div class="stage"><div class="frame">${bare ? '' : shell(app, sc, p)}${content}${overlays}</div></div>
-${notes ? `<aside class="notes" hidden><h2>Notes</h2><ul>${notes}</ul></aside>` : ''}
+<div class="meta"><a class="m-back" href="index.html">${ico('chevron-left', 16)}All screens</a><span class="mid">${esc(sc.id)}</span><h1>${esc(sc.title)}</h1><div class="tags">${tags}</div>${pager(sc.id)}</div>
+<div class="stage"><div class="frame">${bare ? content : shell(app, sc, p, content)}${overlays}</div></div>
 </div>
-<div class="bar">${stateBtns}<div class="seg"><span>View</span>${VPS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === 'desktop'}">${l}</button>`).join('')}</div><div class="seg"><span>Density</span>${DENSITIES.map((k) => `<button type="button" data-d="${k}" aria-pressed="${k === density}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>${notes ? '<div class="seg"><button type="button" data-notes aria-pressed="false">Notes</button></div>' : ''}</div>
+<div class="fab" data-corner="br"><div class="fab-strip" id="fab-strip">${stateBtns}${viewBtns}</div><button type="button" class="fab-btn" aria-label="Preview controls" aria-expanded="false" aria-controls="fab-strip">${ico('sliders', 24)}</button></div>
 <script>${CLIENT_JS}</script>
 </body></html>`;
 }
 
 const CLIENT_JS = `(()=>{const $=(s)=>[...document.querySelectorAll(s)],q=new URLSearchParams(location.search),b=document.body,DS=['dense','standard','roomy'];
 const report=()=>{if(window.parent===window)return;const f=document.querySelector('.frame');if(f)parent.postMessage({wfh:Math.round(f.offsetHeight)},'*')};
-const sync=()=>{if(b.classList.contains('embed'))return;const u=new URLSearchParams();const s=$('[data-s][aria-pressed="true"]')[0];if(s)u.set('state',s.dataset.s);u.set('view',b.dataset.vp);u.set('density',b.dataset.density);history.replaceState(null,'','?'+u)};
+const sync=()=>{if(b.classList.contains('embed'))return;const u=new URLSearchParams();const s=$('[data-s][aria-pressed="true"]')[0];if(s)u.set('state',s.dataset.s);u.set('view',b.dataset.vp);u.set('density',b.dataset.density);u.set('look',b.dataset.theme);history.replaceState(null,'','?'+u)};
 const press=(sel,val,attr)=>$(sel).forEach(x=>x.setAttribute('aria-pressed',String(x.dataset[attr]===val)));
 const setState=(k)=>{$('[data-state]').forEach(e=>e.hidden=e.dataset.state!==k);press('[data-s]',k,'s');$('.dd .menu').forEach(m=>m.hidden=true);report()};
 const setView=(v)=>{b.dataset.vp=v;press('[data-v]',v,'v');report()};
+const setTheme=(t)=>{if(!['polished','wire'].includes(t))return;b.dataset.theme=t;report()};
 const setDensity=(d)=>{if(!DS.includes(d))return;b.dataset.density=d;press('[data-d]',d,'d');report()};
-document.addEventListener('click',e=>{const t=e.target.closest('button,[data-dd]');
+document.addEventListener('click',e=>{const mb=e.target.closest('[data-menu]');if(mb){const sh=document.querySelector('.shell'),o=!sh.classList.contains('menu-open');sh.classList.toggle('menu-open',o);$('.menu-btn').forEach(x=>x.setAttribute('aria-expanded',String(o)));return}
+ const t=e.target.closest('button,[data-dd]');
  if(t&&t.dataset.s){setState(t.dataset.s);sync();return}
  if(t&&t.dataset.v){setView(t.dataset.v);sync();return}
- if(t&&t.dataset.d){setDensity(t.dataset.d);sync();return}
- if(t&&t.hasAttribute('data-notes')){const n=document.querySelector('.notes');n.hidden=!n.hidden;t.setAttribute('aria-pressed',String(!n.hidden));return}
  const d=e.target.closest('[data-dd]');$('.dd .menu').forEach(m=>{if(d&&m.previousElementSibling===d)m.hidden=!m.hidden;else m.hidden=true});});
-addEventListener('message',e=>{const d=e.data;if(!d||!d.wf)return;if(d.embed)b.classList.add('embed');if(d.view)setView(d.view);if(d.density)setDensity(d.density);if(d.state&&$('[data-state="'+d.state+'"]').length)setState(d.state);report()});
-if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data-state="'+s+'"]').length)setState(s);if(['mobile','tablet','desktop'].includes(q.get('view')))setView(q.get('view'));setDensity(q.get('density'));
+/* preview controls: tap the circle to open the strip; drag it to any corner (it snaps and remembers) */
+const fab=document.querySelector('.fab'),fb=fab&&fab.querySelector('.fab-btn');
+if(fab){try{const c=localStorage.getItem('cs-fab');if(/^[tb][lr]$/.test(c||''))fab.dataset.corner=c}catch(e){}
+ const open=(o)=>{fab.classList.toggle('open',o);fb.setAttribute('aria-expanded',String(o))};
+ let st=null;
+ fb.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,moved:false};try{fb.setPointerCapture(e.pointerId)}catch(_){}});
+ fb.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.moved&&Math.hypot(dx,dy)<6)return;st.moved=true;fab.classList.add('drag');fab.style.transform='translate('+dx+'px,'+dy+'px)'});
+ fb.addEventListener('pointerup',e=>{if(!st)return;const m=st.moved;st=null;if(!m){open(!fab.classList.contains('open'));return}
+  const a=fab.getBoundingClientRect();const c=(e.clientY<innerHeight/2?'t':'b')+(e.clientX<innerWidth/2?'l':'r');
+  fab.classList.remove('drag');fab.style.transform='';fab.dataset.corner=c;try{localStorage.setItem('cs-fab',c)}catch(_){}
+  const z=fab.getBoundingClientRect();fab.style.transition='none';fab.style.transform='translate('+(a.left-z.left)+'px,'+(a.top-z.top)+'px)';fab.offsetWidth;fab.style.transition='';fab.style.transform=''});
+ fb.addEventListener('pointercancel',()=>{st=null;fab.classList.remove('drag');fab.style.transform=''});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)})}
+addEventListener('message',e=>{const d=e.data;if(!d||!d.wf)return;if(d.embed)b.classList.add('embed');if(d.view)setView(d.view);if(d.density)setDensity(d.density);if(d.theme)setTheme(d.theme);if(d.state&&$('[data-state="'+d.state+'"]').length)setState(d.state);report()});
+if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data-state="'+s+'"]').length)setState(s);if(['mobile','tablet','desktop'].includes(q.get('view')))setView(q.get('view'));setDensity(q.get('density'));if(q.get('look'))setTheme(q.get('look'));
 })();`;
 
 
@@ -326,7 +606,7 @@ if(q.get('embed'))b.classList.add('embed');const s=q.get('state');if(s&&$('[data
 const FIELD = new Set(['input', 'select', 'textarea']);
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
 const wordCount = (s) => String(s || '').trim().split(/s+/).filter(Boolean).length;
-const kidsOf = (n) => [...(n.children || []), ...(n.actions || []), ...(n.footer || []), ...(n.items || []).flatMap((i) => i.children || []), ...(n.rows && n.type === 'status-grid' ? n.rows.map((r) => r.meta).filter(Boolean) : [])];
+const kidsOf = (n) => [...(n.children || []), ...(n.side || []), ...(n.main || []), ...(n.actions || []), ...(n.footer || []), ...(n.items || []).flatMap((i) => i.children || []), ...(n.rows && n.type === 'status-grid' ? n.rows.map((r) => r.meta).filter(Boolean) : [])];
 function walk(n, f, ctx = {}) {
   if (Array.isArray(n)) return n.forEach((x) => walk(x, f, ctx));
   if (!n || typeof n !== 'object' || !n.type) return;
@@ -354,16 +634,63 @@ function est(n) {
     case 'status-grid': return 24 + (n.rows || []).length * 52 + (n.legend ? 28 : 0);
     case 'table': return (n.toolbar ? 60 : 0) + 42 + (n.rows || []).length * 56 + (n.footer ? 40 : 0);
     case 'stat': return 78;
-    case 'input': case 'select': return 66;
+    case 'input': case 'select': return 68;
     case 'textarea': return 120;
     case 'checkbox': case 'radio': case 'toggle': return n.emphasis ? 44 : 26;
-    case 'button': return 36;
+    case 'button': return 40;
     case 'alert': return 66;
     case 'empty': return 190;
     case 'tabs': return 44;
     case 'accordion': return (n.items || []).length * 52;
     case 'skeleton': return 80;
+    case 'split': return Math.max(est(n.side || []), est(n.main || []));
+    case 'matrix': return 70 + (n.rows || []).length * 46 + (n.legend ? 30 : 0);
+    case 'timegrid': return 60 + ((n.end ?? 24) - (n.start ?? 0)) * (n.rowHeight || 44);
+    case 'board': return 120 + Math.max(0, ...(n.columns || []).map((c) => (c.cards || []).length)) * 96;
+    case 'month': return 80 + Math.ceil(((n.first ?? 0) + (n.days || 30)) / 7) * 104;
+    case 'chart': return (n.height || 220) + 50;
+    case 'list': return (n.items || []).length * 56;
+    case 'html': return 200;
+    case 'kpis': return 96;
+    case 'meter': return 34;
+    case 'slider': return 70;
+    case 'choices': return 110;
+    case 'chips': return 70;
+    case 'media': return 260;
     default: return 26;
+  }
+}
+/* the kit's visual standards (guide.md "Standards"): grid sizes, no emoji, no decorative badges, digits not words, no box in a box */
+const EMOJI = /(?![©®™↔-↙★☆])\p{Extended_Pictographic}/u;
+const NUM_WORD = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|hundred)\b(?!-)/i;
+const FAKE_BADGE = /^(new|beta|live|hot|trending)!?$/i;
+const SIZE_KEYS = new Set(['width', 'height', 'sideWidth', 'metaWidth']);
+const GRID_PX = new Set([0, 1, 2, 4, 8, 16, 32, 48]);
+function lintStandards(n, ctx, where) {
+  const at = `${where}: lint: ${n.type}`;
+  for (const [key, v] of Object.entries(n)) {
+    if (key === 'html' || key === 'type') continue;
+    const strs = typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+    for (const s of strs) {
+      if (EMOJI.test(s)) err(`${at}.${key} "${s}" has an emoji; use an icon name instead`);
+      if (s.includes('...')) warn(`${at}.${key} "${s}" uses "..."; write the ellipsis character …`);
+    }
+    if (SIZE_KEYS.has(key) && typeof v === 'string') {
+      const m = /^(\d+(?:\.\d+)?)px$/.exec(v.trim());
+      if (m && +m[1] % 8) err(`${at}.${key} "${v}" is off the 8px grid; use ${Math.round(+m[1] / 8) * 8}px`);
+    }
+    if ((key === 'height' || key === 'rowHeight') && typeof v === 'number' && v % 8) warn(`${at}.${key} ${v} is off the 8px grid; it renders as ${Math.round(v / 8) * 8}`);
+  }
+  for (const key of ['text', 'label', 'title', 'value']) if (typeof n[key] === 'string' && NUM_WORD.test(n[key])) warn(`${at}.${key} "${n[key]}" spells a number; write digits (3 days, not three days)`);
+  if (n.type === 'badge' && FAKE_BADGE.test(String(n.label || '').trim())) warn(`${at} "${n.label}" is decoration; keep a badge only for a real status the user acts on`);
+  if (n.type === 'card' && ctx.card) warn(`${at} "${n.title || ''}" sits inside card "${ctx.card.title || ''}"; one box is enough: group with space or a SectionTitle`);
+  if (n.type === 'html') {
+    const h = String(n.html || '');
+    if (EMOJI.test(h)) err(`${at} has an emoji; use the kit's icons or plain text`);
+    if (/#0{3}\b|#0{6}\b|:\s*black\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)/i.test(h)) warn(`${at} uses black; use var(--ink) for text and var(--accent) for emphasis`);
+    if (/gradient\(/i.test(h)) warn(`${at} uses a gradient; use a flat token colour`);
+    const off = [...h.matchAll(/(?:margin|padding|gap|width|height|top|left|right|bottom|radius)[^;"']*?(\d+(?:\.\d+)?)px/gi)].map((m) => +m[1]).filter((x) => !GRID_PX.has(x) && x % 8);
+    if (off.length) warn(`${at} has off-grid sizes (${[...new Set(off)].join(', ')}px); spacing is 4/8/16/32/48 and sizes divide by 8`);
   }
 }
 function lintScreen(sc) {
@@ -393,6 +720,7 @@ function lintScreen(sc) {
         }
       }
       if (n.type === 'heading' && n.sub && wordCount(n.sub) > 10) warn(`${where}: lint: heading subtitle is ${wordCount(n.sub)} words; keep it to one short line (rules go in notes)`);
+      lintStandards(n, ctx, where);
     });
     if (primaries > 1) warn(`${where}: lint: ${primaries} primary buttons; keep one primary per screen, the rest secondary`);
     if ((k === 'screen' || k === firstKey) && est(body) > 1500) warn(`${where}: lint: page is about ${est(body)}px tall; compact it or move detail into tabs or an accordion`);
@@ -430,7 +758,9 @@ const write = (name, html) => {
   fs.writeFileSync(path.join(outDir, name), html);
   written.add(name);
 };
+ORDER = [...new Set([...(app.nav || []).map((i) => i.screen).filter((id) => SCREEN_IDS.has(id)), ...screens.map((x) => x.sc.id)])];
 for (const { sc } of screens) write(`${sc.id}.html`, renderScreen(sc, app));
+write('index.html', renderIndex(ORDER.map((id) => screens.find((x) => x.sc.id === id).sc), app));
 
 // component gallery, rendered with link validation off
 const gallery = readJson(path.join(here, '../../assets/wireframe/gallery.json'));
@@ -442,12 +772,9 @@ if (gallery && !NO_KIT) {
 }
 
 // remove stale generated pages so the file set always equals the specs
-// remove stale generated pages so the file set always equals the specs. index.html is only removed when it is
-// an old generated screen list (class="ix"), never the compare page that compare.mjs --flat writes there.
 for (const f of fs.readdirSync(outDir)) {
   if (written.has(f)) continue;
   if (/^(SCR-[a-z0-9-]+|_kit)\.html$/.test(f)) fs.unlinkSync(path.join(outDir, f));
-  else if (f === 'index.html' && fs.readFileSync(path.join(outDir, f), 'utf8').includes('class="ix"')) fs.unlinkSync(path.join(outDir, f));
 }
 
 const stateCount = screens.reduce((a, x) => a + Math.max(1, Object.keys(x.sc.states || {}).length), 0);

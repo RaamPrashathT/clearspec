@@ -12,5 +12,5 @@ if (!fs.existsSync(path.join(src, "SKILL.md"))) {
   process.exit(1);
 }
 fs.rmSync(dest, { recursive: true, force: true });
-fs.cpSync(src, dest, { recursive: true, filter: (p) => !p.split(path.sep).includes("evals") && !p.endsWith("README.md") });
+fs.cpSync(src, dest, { recursive: true, filter: (p) => { const parts = path.relative(src, p).split(path.sep); return !parts.includes("evals") && !parts.includes("build") && !parts.includes("node_modules") && !p.endsWith("README.md"); } });
 console.log(`Copied ${src} → ${dest}`);

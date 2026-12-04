@@ -29,3 +29,10 @@ Thumbs.db
 
 # Sample apps used for testing
 test-apps/
+# Dev-only build deps for the mockup bundle
+skills/clearspec/build/node_modules/
+# Generated mockup output (sources are src/*.oui)
+skills/clearspec/assets/mockup/examples/*.html
+skills/clearspec/assets/mockup/examples/specs/
+skills/clearspec/assets/mockup/gallery/*.html
+skills/clearspec/assets/mockup/gallery/specs/
