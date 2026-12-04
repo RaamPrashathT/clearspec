@@ -10,14 +10,24 @@ disable-model-invocation: true
 Turn `$ARGUMENTS` into `.scratch/<slug>/spec.md` (and UI mockups in `.scratch/<slug>/mockups/`) by conducting the installed skills. You do not invent method: those skills hold it. This file only says which skill runs when, and how to talk to the developer.
 
 ```
-1. Setup (once per repo) → 2. Idea → 3. Grill → 4. Ready gate → 5. Spec → 6. Mockups
+1. Setup (once per repo) → 2. Idea → 3. Interview → 4. Ready gate → 5. Spec → 6. Mockups
 ```
 
-The skills it runs are installed next to this one (`../<name>/SKILL.md`, e.g. `.claude/skills/grilling/SKILL.md`). If a sibling is missing, use the bundled copy at `vendor/mattpocock/<name>/SKILL.md` (relative to `${CLAUDE_SKILL_DIR}`). Never edit either. Below, **skill X** means that file.
+The skills it runs are installed next to this one (`../<name>/SKILL.md`, e.g. `.claude/skills/grilling/SKILL.md`, or `.agents/skills/<name>/SKILL.md`). If one is missing, use the bundled copy at `vendor/mattpocock/<name>/SKILL.md` (relative to `${CLAUDE_SKILL_DIR}`). Never edit any of them. Below, **skill X** means that file.
 
 ## Reading a skill
 
 Read the skill's `SKILL.md` and follow it. Wherever it says **"Call the Skill tool with X"**, read skill X instead and follow that too. Do not use the Skill tool for them (most cannot be invoked that way).
+
+## Slots
+
+The developer chooses which skill runs the interview (step 3) and the spec (step 5), plus optional **add-on** skills. The app lists them in the kickoff under "Skills for this run". Without the app, take them from flags in `$ARGUMENTS` and drop the flags from the idea: `--interview <skill>`, `--spec <skill>`, `--addon <skill>[:interview|spec|mockups]` (add-on phase defaults to `mockups`). Anything not chosen: interview `grill-with-docs`, spec `to-spec`, no add-ons.
+
+The defaults follow steps 3 and 5 as written. Any other skill in a slot is one clearspec may not know; follow it, with these rules on top (they win where the skill disagrees):
+
+- **Interview slot:** every question goes through `ask_user` (see below), one call per turn, each with `recommended`. Write no code, spec, plan or commits. Ignore the skill's own ending ("stop", "next steps", offering paths). When it would end, write `.scratch/<slug>/interview.md` (who it is for, the problem, what was decided, out of scope, open points) and go to step 4. Write `GLOSSARY.md` and ADRs only if the skill itself does.
+- **Spec slot:** questions go through `ask_user`. Write the spec to `.scratch/<slug>/spec.md`, whatever path the skill names (if it writes more than one file, put the others next to it). Stop after the spec: no plan, tasks, tickets or code.
+- **Add-ons** are guidance. Read each one just before its phase: `interview` before the first question, `spec` before the spec skill, `mockups` after step 6.1. An add-on may add topics to cover, sections to include or design choices (density, hierarchy, copy, which states to draw, what to cut). It may not change how you ask, where outputs go, or how mockups are made. Do not run its scripts, hooks or browser checks.
 
 ## Asking the developer
 
@@ -33,24 +43,26 @@ If `docs/agents/issue-tracker.md` exists, skip this step. Otherwise read skill `
 
 The idea is `$ARGUMENTS`. Your feature folder is `.scratch/<slug>/` (the app gives you the slug; otherwise pick a short kebab-case one). Read every file in `.scratch/<slug>/attachments/` before asking anything; files the developer attaches later arrive there too and are named in their message. Read `GLOSSARY.md` and `docs/adr/` if they exist: reuse their terms.
 
-## 3. Grill
+## 3. Interview
 
-Read skill `grill-with-docs` and follow it (it runs `grilling` and `domain-modeling`). Ask every round through `ask_user`. Write `GLOSSARY.md` and ADRs as the skills say, as terms and decisions settle. There is no question limit: the session ends when the frontier is empty.
+Read the interview slot's skill (see Slots) and follow it. For the default, `grill-with-docs`: follow it (it runs `grilling` and `domain-modeling`). Ask every round through `ask_user`. Write `GLOSSARY.md` and ADRs as the skills say, as terms and decisions settle. There is no question limit: the session ends when the frontier is empty.
 
 ## 4. Ready gate
 
-When the frontier is empty, call `ask_user` with exactly one question: header `Ready`, question "Shared understanding reached. Write the spec?", options `Write the spec (Recommended)` and `Keep grilling`. On "Keep grilling", or any other answer, take it as input and continue step 3.
+When the frontier is empty, call `ask_user` with exactly one question: header `Ready`, question "Shared understanding reached. Write the spec?", options `Write the spec (Recommended)` and `Keep grilling`. On "Keep grilling", or any other answer, take it as input and continue step 3. With an interview skill that ends by restating what it understood and asking for a yes, make that restatement the gate's question text.
 
 ## 5. Spec
 
-Read skill `to-spec` and follow it. The issue tracker is local markdown, so "publish" means write `.scratch/<slug>/spec.md`. Its seams check goes through `ask_user`. Then go to step 6.
+Read the spec slot's skill (see Slots) and follow it. For the default, `to-spec`: the issue tracker is local markdown, so "publish" means write `.scratch/<slug>/spec.md`. Its seams check goes through `ask_user`. Then go to step 6.
 
 ## 6. Mockups
 
+Mockups are always made this way, in OpenUI Lang with the clearspec kit. Never use another skill or tool to make them (`prototype`, `impeccable`, hand-written HTML); a `mockups` add-on only guides your choices (see Slots), and when the kit's guide or lint disagrees with it, the kit wins. When the developer asks for mockups later in the session, come back to this step.
+
 Skip this step if the spec has no user interface (a library, an API, a CLI). Otherwise call `ask_user` with one question: header `Mockups`, question "Draw UI mockups of the spec's screens?", options `Draw mockups (Recommended)` and `Skip`. On Skip, go to the report.
 
-1. Read `references/mockup/guide.md` and `references/mockup/language.md` (relative to `${CLAUDE_SKILL_DIR}`; the bundled copy lives at the same paths).
-2. List the screens the spec needs (one per distinct place a user works, not per story). Write `.scratch/<slug>/mockups/src/app.oui` and one `SCR-<name>.oui` per screen, each with the states the spec implies. Link `serves` to the spec's ids or story numbers.
+1. Read `references/mockup/guide.md` and `references/mockup/language.md` (relative to `${CLAUDE_SKILL_DIR}`; the bundled copy lives at the same paths). Then read any `mockups` add-ons.
+2. List the screens the spec needs (one per distinct place a user works, not per story). Write `.scratch/<slug>/mockups/src/app.oui` and one `SCR-<name>.oui` per screen, each with the states the spec implies. Link `serves` to the spec's ids or story numbers. Draw what the grilling settled, not a generic app: every role's screens and nav, every rule as a visible state (a blocked action, an empty balance, a pending approval), and the glossary's terms as labels.
 3. Run `node ${CLAUDE_SKILL_DIR}/scripts/mockup/oui.mjs .scratch/<slug>/mockups` and fix every `ERROR` and `lint:` line. Repeat until it prints 0 errors.
 4. Do not ask the developer about each screen: they review `.scratch/<slug>/mockups/index.html` (every screen and its states), pick a density per screen on `compare.html` and comment in chat. Apply their comments to the `.oui` files and render again.
 

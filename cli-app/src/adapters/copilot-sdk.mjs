@@ -78,7 +78,7 @@ export class CopilotSdkAdapter {
     this.wire(this.copilot);
     s.watchOutputs();
     s.setState("running");
-    await this.copilot.send({ prompt: buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), channel: "tool" }) });
+    await this.copilot.send({ prompt: buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "tool" }) });
   }
 
   wire(c) {

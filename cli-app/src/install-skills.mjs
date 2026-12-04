@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { hashSkillFolder } from "./skills-registry.mjs";
 
 const DIRS = [".claude/skills", ".agents/skills"];
 const MARK = "clearspec"; // lock entries we wrote carry installedBy: "clearspec"
@@ -36,8 +37,10 @@ export function bundledSkills(skillDir) {
   const out = [{ name: "clearspec", src: skillDir, source: "RaamPrashathT/clearspec", commit: `v${pkg?.version ?? "dev"}+${folderHash(skillDir)}`, skillPath: "skills/clearspec/SKILL.md" }];
   for (const [vendor, v] of Object.entries(lock)) {
     const source = String(v.source ?? "").replace(/^github:/, "");
-    for (const name of v.skills ?? []) {
-      out.push({ name, src: path.join(skillDir, "vendor", vendor, name), source, commit: v.commit, skillPath: `skills/${name}/SKILL.md` });
+    // skills: { name: "folder/in/the/source/repo" } (older locks: a plain list of names)
+    const entries = Array.isArray(v.skills) ? v.skills.map((n) => [n, `skills/${n}`]) : Object.entries(v.skills ?? {});
+    for (const [name, folder] of entries) {
+      out.push({ name, src: path.join(skillDir, "vendor", vendor, name), source, commit: v.commit, skillPath: `${folder}/SKILL.md` });
     }
   }
   return out.filter((s) => fs.existsSync(path.join(s.src, "SKILL.md")));
@@ -49,7 +52,7 @@ export function bundledSkills(skillDir) {
  */
 export function installSkills(projectDir, skillDir) {
   const lockPath = path.join(projectDir, "skills-lock.json");
-  const lock = readJson(lockPath) ?? { skills: {}, version: 2 };
+  const lock = readJson(lockPath) ?? { version: 2, skills: {} };
   lock.skills ??= {};
   const report = { installed: [], refreshed: [], kept: [], current: [] };
 
@@ -58,7 +61,8 @@ export function installSkills(projectDir, skillDir) {
     const present = DIRS.some((d) => fs.existsSync(path.join(projectDir, d, s.name, "SKILL.md")));
     const ours = entry?.installedBy === MARK;
     if (present && !ours) { report.kept.push({ name: s.name, commit: entry?.commit ?? null }); continue; }
-    if (present && ours && entry.commit === s.commit && DIRS.every((d) => fs.existsSync(path.join(projectDir, d, s.name, "SKILL.md")))) {
+    // An entry from before computedHash and the real skillPath is rewritten once.
+    if (present && ours && entry.commit === s.commit && entry.computedHash && entry.skillPath === s.skillPath &&DIRS.every((d) => fs.existsSync(path.join(projectDir, d, s.name, "SKILL.md")))) {
       report.current.push(s.name);
       continue;
     }
@@ -67,7 +71,8 @@ export function installSkills(projectDir, skillDir) {
       fs.rmSync(dest, { recursive: true, force: true });
       fs.cpSync(s.src, dest, { recursive: true, filter: (p) => { const parts = p.slice(s.src.length).split(/[\\/]/); return !["vendor", "build", "node_modules"].some((x) => parts.includes(x)) && !p.endsWith("README.md"); } });
     }
-    lock.skills[s.name] = { source: s.source, sourceType: "github", skillPath: s.skillPath, commit: s.commit, installedBy: MARK };
+    // computedHash: the v2 lock hash of the files written (vercel-labs/skills), so `npx skills check` can verify them.
+    lock.skills[s.name] = { source: s.source, sourceType: "github", skillPath: s.skillPath, commit: s.commit, computedHash: hashSkillFolder(path.join(projectDir, DIRS[0], s.name)), installMode: "copy", installedBy: MARK };
     (present ? report.refreshed : report.installed).push(s.name);
   }
 

@@ -150,10 +150,36 @@ try { fs.rmSync(project, { recursive: true, force: true }); } catch { /* the age
   assert.equal(path.resolve(r1.runDir), path.resolve(proj, ".claude/skills/clearspec"), "runs the project's conductor");
   const lock = JSON.parse(fs.readFileSync(path.join(proj, "skills-lock.json"), "utf8"));
   assert.equal(lock.skills["to-spec"].installedBy, "clearspec");
+  assert.equal(lock.skills["to-spec"].skillPath, "skills/engineering/to-spec/SKILL.md", "real upstream path");
+  assert.match(lock.skills["to-spec"].computedHash, /^[0-9a-f]{64}$/, "v2 lock hash");
+  assert.ok(r1.installed.includes("grill-me"), "grill-me is vendored as an interview choice");
   assert.ok(!lock.skills.grilling, "no lock entry written for a kept skill");
   const r2 = installSkills(proj, skillDir);
   assert.equal(r2.installed.length + r2.refreshed.length, 0, "second run installs nothing");
   assert.ok(r2.current.includes("clearspec"));
+  fs.rmSync(proj, { recursive: true, force: true });
+}
+
+// skills: the search box, the lock hash (vercel-labs/skills test vector style: path NUL length NUL content) and slots
+{
+  const { parseQuery, hashSkillFiles, parseFrontmatter, listInstalledSkills } = await import("../src/skills-registry.mjs");
+  const { resolveSlots } = await import("../src/server.mjs");
+  assert.deepEqual(parseQuery("taste"), { kind: "search", q: "taste" });
+  assert.deepEqual(parseQuery("Leonxlnx/taste-skill/design-taste-frontend"), { kind: "repo", owner: "Leonxlnx", repo: "taste-skill", ref: null, path: null, skill: "design-taste-frontend" });
+  assert.deepEqual(parseQuery("https://github.com/pbakaus/impeccable/tree/main/.claude/skills/impeccable/SKILL.md"), { kind: "repo", owner: "pbakaus", repo: "impeccable", ref: "main", path: ".claude/skills/impeccable", skill: null });
+  assert.equal(parseQuery("grill me").kind, "search");
+  assert.equal(hashSkillFiles([{ path: "b", content: "x\r\ny" }, { path: "a", content: "1" }]), hashSkillFiles([{ path: "a", content: "1" }, { path: "b", content: "x\ny" }]), "sorted, CRLF-insensitive");
+  assert.deepEqual(parseFrontmatter('---\nname: x\ndescription: "a: b"\nhooks:\n  Stop: y\n---\nbody'), { name: "x", description: "a: b", hooks: true });
+
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), "clearspec-slots-"));
+  installSkills(proj, skillDir);
+  fs.mkdirSync(path.join(proj, ".claude/skills/my-interview"), { recursive: true });
+  fs.writeFileSync(path.join(proj, ".claude/skills/my-interview/SKILL.md"), "---\nname: my-interview\ndescription: Asks things\n---\n");
+  assert.ok(listInstalledSkills(proj).some((k) => k.name === "my-interview" && k.description === "Asks things"));
+  assert.deepEqual(resolveSlots(undefined, proj, skillDir), { interview: "grill-with-docs", spec: "to-spec", addons: [] }, "defaults");
+  assert.deepEqual(resolveSlots({ interview: "my-interview", addons: [{ skill: "grill-me", phase: "bogus" }] }, proj, skillDir).addons, [{ skill: "grill-me", phase: "mockups" }]);
+  assert.throws(() => resolveSlots({ spec: "not-installed" }, proj, skillDir), /isn't installed/);
+  assert.throws(() => resolveSlots({ interview: "../etc" }, proj, skillDir), /isn't a skill name/);
   fs.rmSync(proj, { recursive: true, force: true });
 }
 

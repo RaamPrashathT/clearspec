@@ -9,7 +9,19 @@ const SHAPE = "`{ questions: [{ question, header?, recommended?, multiSelect?, o
  * channel: "claude" = in-process tool that waits and returns the answers; "tool" = Copilot tool, returns at once;
  * anything else = MCP bridge for ACP agents (returns at once, with the ❓/➡️ chat fallback).
  */
-export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = [], idea, channel }) {
+/** The "Skills for this run" lines of the kickoff. */
+export function slotLines(slots) {
+  if (!slots) return [];
+  const addons = slots.addons?.length ? slots.addons.map((a) => `${a.skill} (${a.phase})`).join(", ") : "none";
+  return [
+    "Skills for this run (the developer chose them; see the clearspec skill's \"Slots\" section):",
+    `  - Interview: ${slots.interview}`,
+    `  - Spec: ${slots.spec}`,
+    `  - Add-ons: ${addons}`,
+  ];
+}
+
+export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = [], idea, channel, slots = null }) {
   const skill = fwd(skillDir);
   const ask = channel === "claude"
     ? [
@@ -38,6 +50,7 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
     `Repo setup: ${setup === "done" ? "done (docs/agents/issue-tracker.md exists), skip step 1" : "needed (docs/agents/issue-tracker.md is missing), run step 1"}.`,
     "Attachments already saved:",
     saved,
+    ...slotLines(slots),
     "",
     "Talking to the developer in this app:",
     ...ask,

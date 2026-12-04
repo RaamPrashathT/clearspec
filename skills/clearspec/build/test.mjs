@@ -55,12 +55,13 @@ for (const src of [path.join(here, 'test/kit'), path.join(skill, 'assets/mockup/
 // 4. more than 5 nav items draw a sidebar (and a drawer on mobile); up to 5 draw a top bar and a mobile tab bar
 {
   const dir = copy(path.join(here, 'test/kit'));
-  const navs = ['A', 'B', 'C', 'D', 'E', 'F'].map((l, i) => `Nav("${l}", "${i % 2 ? 'SCR-bare' : 'SCR-kit'}", "home")`).join(', ');
+  const navs = ['A', 'B', 'C', 'D', 'E', 'F'].map((l, i) => `Nav("${l}", "${i % 2 ? 'SCR-bare' : 'SCR-kit'}", "home", "${i < 3 ? 'Mine' : 'Team'}")`).join(', ');
   fs.writeFileSync(path.join(dir, 'src/app.oui'), `root = App("Six", [${navs}], "Sam Lee")
 `);
   const r = spawnSync(process.execPath, [oui, dir], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const html = fs.readFileSync(path.join(dir, 'SCR-kit.html'), 'utf8');
   assert.ok(html.includes('class="shell side"') && html.includes('class="sidenav"') && html.includes('data-menu'), 'no sidebar for 6 nav items');
+  assert.ok((html.match(/class="sg-t"/g) || []).length === 2 && html.includes('>Team<'), 'nav groups are not drawn');
 }
 console.log(`mockup kit: ok (${names.length} components, errors reported, kit + examples render)`);
