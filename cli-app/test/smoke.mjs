@@ -12,6 +12,7 @@ import { Session } from "../src/session.mjs";
 import { formatAnswers, extractQuestions } from "../src/prompt.mjs";
 import { installSkills } from "../src/install-skills.mjs";
 import { isReadOnlyCommand } from "../src/adapters/claude-sdk.mjs";
+import { isSkillScriptCommand } from "../src/script-approval.mjs";
 
 // Read-only shell commands run without a prompt; anything that writes, chains or redirects still asks.
 for (const c of ["git remote -v", "ls docs", "git config --get remote.origin.url", "cat AGENTS.md", "git status --short", "git log --oneline -5"]) assert.ok(isReadOnlyCommand(c), `should allow: ${c}`);
@@ -20,6 +21,21 @@ for (const c of ["git remote add x y", "git branch -D main", "ls; rm -rf x", "ca
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = resolveSkillDir();
 assert.ok(skillDir, "skill folder not found");
+
+// An unquoted ": " makes the frontmatter invalid YAML, which stricter skill installers reject.
+const frontmatter = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8").split(/^---\r?$/m)[1];
+for (const line of frontmatter.trim().split(/\r?\n/)) assert.ok(!/^[\w-]+:\s+[^"'\s].*:\s/.test(line), `quote this frontmatter value: ${line}`);
+
+// Only a lone `node <skill>/scripts/x.mjs` runs without a prompt.
+const script = path.join(skillDir, "scripts", "mockup", "oui.mjs");
+for (const c of [`node "${script}" .scratch/x/mockups`, `node ${script.replaceAll("\\", "/")} .scratch/x/mockups --no-render`]) {
+  if (c.includes('"') || !/\s/.test(script)) assert.ok(isSkillScriptCommand(c, skillDir), `should allow: ${c}`);
+}
+for (const c of [
+  `node "${script}"; rm -rf x`, `node "${script}" && git push`, `node "${script}" | sh`, `node "${script}" > a`,
+  `node "${script}" $(whoami)`, `node "${script}"\nrm x`, `node -e "1" "${script}"`, `node --require ./x.js "${script}"`,
+  `node evil.mjs "${script}"`, `node "${path.join(skillDir, "scripts")}/../../evil.mjs"`, "node scripts/mockup/oui.mjs",
+]) assert.ok(!isSkillScriptCommand(c, skillDir), `should ask: ${c}`);
 
 // The registry must list the four agents the web app offers.
 const ids = listAgents().map((a) => a.id);

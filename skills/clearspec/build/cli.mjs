@@ -3,7 +3,7 @@
 //   <mockupsDir>/src/app.oui        root = App(...)         (optional)
 //   <mockupsDir>/src/SCR-*.oui      root = Screen(...)      one file per screen; the file name is the screen id
 // Writes <mockupsDir>/specs/{app.json,screens/*.json}, then runs ../wireframe/compare.mjs <mockupsDir> --flat,
-// which writes <mockupsDir>/SCR-*.html and the compare page <mockupsDir>/index.html.
+// which writes <mockupsDir>/SCR-*.html, the screen list index.html and the density compare page compare.html.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

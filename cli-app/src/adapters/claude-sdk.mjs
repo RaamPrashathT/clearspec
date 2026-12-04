@@ -6,6 +6,7 @@ import { query, createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk"
 import { buildKickoff, formatAnswers, withReminder } from "../prompt.mjs";
 import { questionsShape, ASK_DESCRIPTION } from "../question-schema.mjs";
 import { normalizeLimits } from "../agent-info.mjs";
+import { isSkillScriptCommand } from "../script-approval.mjs";
 
 const ASK_TOOL = "mcp__clearspec__ask_user";
 
@@ -56,7 +57,6 @@ export class ClaudeSdkAdapter {
     }
     else delete env.ANTHROPIC_API_KEY; // CLI-login mode: never fall back to a stray key
 
-    const skillScripts = this.skillDir.replaceAll("\\", "/") + "/scripts/";
     const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), channel: "claude" });
     s.emitEvent({ type: "text", role: "system", id: "kickoff", text: "Started clearspec with Claude Code." });
     this.inbox.push(userMsg(kickoff));
@@ -88,7 +88,7 @@ export class ClaudeSdkAdapter {
           if (toolName === ASK_TOOL) return { behavior: "allow", updatedInput: input };
           if (AUTO_ALLOW.has(toolName)) return { behavior: "allow", updatedInput: input };
           if (toolName === "Bash" && isReadOnlyCommand(input.command)) return { behavior: "allow", updatedInput: input };
-          if (toolName === "Bash" && /^\s*node\s+/.test(input.command ?? "") && input.command.replaceAll("\\", "/").includes(skillScripts)) {
+          if (toolName === "Bash" && isSkillScriptCommand(input.command, this.skillDir)) {
             return { behavior: "allow", updatedInput: input };
           }
           const choice = await s.approve({

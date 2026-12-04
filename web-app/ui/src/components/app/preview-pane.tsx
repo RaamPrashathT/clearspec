@@ -37,7 +37,7 @@ export function PreviewPane({ runId, outputs }: { runId: string; outputs: Output
   const glossary = outputs?.glossary ?? null
   const adrs = outputs?.adrs ?? []
   const mockups = outputs?.mockups ?? null
-  // reload the compare page whenever any generated page changes
+  // reload the screen list whenever any generated page changes
   const mockupsVersion = mockups ? Math.max(...mockups.pages.map((p) => p.mtime)) : 0
   const [tab, setTab] = React.useState("spec")
   const hadMockups = React.useRef(false)

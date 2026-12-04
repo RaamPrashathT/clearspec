@@ -6,6 +6,7 @@ import path from "node:path";
 import { z } from "zod";
 import { buildKickoff, formatAnswers, extractQuestions, withReminder } from "../prompt.mjs";
 import { questionsShape, ASK_DESCRIPTION } from "../question-schema.mjs";
+import { isSkillScriptCommand } from "../script-approval.mjs";
 
 const inside = (p, base) => {
   const rel = path.relative(path.resolve(base), path.resolve(String(p)));
@@ -118,10 +119,7 @@ export class CopilotSdkAdapter {
     if (req.kind === "write" && inside(req.fileName ?? req.path ?? "", s.projectDir)) return ok;
     if (req.kind === "url") return ok; // research: web search and fetch
     if (req.kind === "custom-tool") return ok; // our ask_user
-    if (req.kind === "shell") {
-      const cmd = fwd(req.fullCommandText ?? "");
-      if (/^\s*node\s+/.test(cmd) && cmd.includes(fwd(this.skillDir) + "/scripts/")) return ok;
-    }
+    if (req.kind === "shell" && isSkillScriptCommand(req.fullCommandText, this.skillDir)) return ok;
     const choice = await s.approve({
       title: req.intention || `Copilot wants to ${req.kind}`,
       detail: (req.fullCommandText ?? req.fileName ?? req.path ?? req.url ?? JSON.stringify(req, null, 2)).toString().slice(0, 1500),

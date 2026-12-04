@@ -32,7 +32,7 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
     "You are running the clearspec skill inside the clearspec app, a local web UI. The developer reads your messages there, not in a terminal.",
     "",
     `Skill directory (CLAUDE_SKILL_DIR): ${skill}`,
-    `Read ${skill}/SKILL.md now and follow it exactly. Replace every \${CLAUDE_SKILL_DIR} with ${skill}. Vendored skills are under ${skill}/vendor/.`,
+    `Read ${skill}/SKILL.md now and follow it exactly. Replace every \${CLAUDE_SKILL_DIR} with ${skill}. The skills it runs are installed next to that folder (../<name>/SKILL.md); if one is missing there, it is under vendor/mattpocock/ inside it.`,
     `Project directory: ${fwd(projectDir)}`,
     `Slug: ${slug}. Write the spec and notes to ${fwd(projectDir)}/.scratch/${slug}/ (spec.md there), GLOSSARY.md at the project root, ADRs in docs/adr/.`,
     `Repo setup: ${setup === "done" ? "done (docs/agents/issue-tracker.md exists), skip step 1" : "needed (docs/agents/issue-tracker.md is missing), run step 1"}.`,

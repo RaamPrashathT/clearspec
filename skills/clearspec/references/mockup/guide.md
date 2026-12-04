@@ -18,7 +18,7 @@ Render after every change:
 node ${CLAUDE_SKILL_DIR}/scripts/mockup/oui.mjs .scratch/<slug>/mockups
 ```
 
-It prints `ERROR` lines (syntax, unknown component, missing arg, unused or undefined name, bad link) and `warn ... lint:` lines (layout rules below). Fix all errors; fix lint warnings unless you have a reason. `index.html` is the compare page the developer reviews.
+It prints `ERROR` lines (syntax, unknown component, missing arg, unused or undefined name, bad link) and `warn ... lint:` lines (layout rules below). Fix all errors; fix lint warnings unless you have a reason. The developer reviews `index.html` (the screen list); it links to `compare.html`.
 
 The app shell follows the nav: up to 5 `Nav` items draw a top bar on desktop and tablet and a bottom tab bar on mobile; more than 5 draw a sidebar, which becomes a menu drawer on mobile. Give every `Nav` an icon; the sidebar and the tab bar show it.
 

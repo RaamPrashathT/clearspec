@@ -1,6 +1,6 @@
 # clearspec skill
 
-The skill is the conductor `SKILL.md` plus `vendor/mattpocock/` (Matt Pocock's skills, unedited, MIT; pinned in `vendor/LOCK.json`). `scripts/` and `assets/` hold the parked mockup tooling.
+The skill is the conductor `SKILL.md` plus `vendor/mattpocock/` (Matt Pocock's skills, unedited, MIT; pinned in `vendor/LOCK.json`). The mockup step uses `references/mockup/`, `scripts/mockup/oui.mjs` (generated from `build/`) and the renderer in `scripts/wireframe/`.
 
 ## Install in a project
 
