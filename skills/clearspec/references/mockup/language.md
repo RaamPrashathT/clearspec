@@ -21,8 +21,8 @@ Arguments marked with ? are optional. Sub-components can be inline or referenced
 
 Screen(title: string, body: any[], serves?: string[], states?: any[], notes?: string[], edge?: string[], shell?: "app" | "none", layout?: "normal" | "wide", activeNav?: string) — one screen (file SCR-<name>.oui, statement `root`). body is the default state
 State(key: string, label: string, body?: any[], overlay?: any, notes?: string[]) — another state of the screen. body null = same body as default; overlay = dialog/toast drawn on top
-App(name: string, nav: any[], user?: string, userSub?: string) — app shell for every screen (file app.oui): name, top nav, signed-in user
-Nav(label: string, screen: string) — top-nav item linking to a screen id
+App(name: string, nav: any[], user?: string, userSub?: string) — app shell for every screen (file app.oui): name, nav, signed-in user. Up to 5 Nav items draw a top bar (a bottom tab bar on mobile); more than 5 draw a sidebar (a menu drawer on mobile)
+Nav(label: string, screen: string, icon?: string) — nav item linking to a screen id; icon is shown in the sidebar and the mobile tab bar
 Stack(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch") — vertical stack; gap in 4px steps, snapped to 4/8/16/32/48px (default 4 = 16px; 2 = 8px inside a group, 8 = 32px between sections)
 Row(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch", justify?: "start" | "center" | "end" | "between", wrap?: boolean) — horizontal row; justify "between" for toolbars; gap in 4px steps (default 2 = 8px)
 Grid(children: any[], cols?: number, gap?: number) — responsive grid; cols on desktop (tablet 2, mobile 1); gap in 4px steps (default 4 = 16px)

@@ -6,9 +6,10 @@ Mockups are polished, product-quality screens written in **OpenUI Lang** with th
 
 ```
 .scratch/<slug>/mockups/
-  src/app.oui              root = App("Name", [Nav("Label", "SCR-id"), ...], "User name", "user sub-line")
+  src/app.oui              root = App("Name", [Nav("Label", "SCR-id", "icon"), ...], "User name", "user sub-line")
   src/SCR-<name>.oui       root = Screen(...)   one per screen; the file name is the screen id
-  specs/  *.html  index.html                     generated: never edit
+  specs/  SCR-*.html                             generated: never edit
+  index.html               every screen as a thumbnail with its states; compare.html: each screen at 3 densities
 ```
 
 Render after every change:
@@ -18,6 +19,8 @@ node ${CLAUDE_SKILL_DIR}/scripts/mockup/oui.mjs .scratch/<slug>/mockups
 ```
 
 It prints `ERROR` lines (syntax, unknown component, missing arg, unused or undefined name, bad link) and `warn ... lint:` lines (layout rules below). Fix all errors; fix lint warnings unless you have a reason. `index.html` is the compare page the developer reviews.
+
+The app shell follows the nav: up to 5 `Nav` items draw a top bar on desktop and tablet and a bottom tab bar on mobile; more than 5 draw a sidebar, which becomes a menu drawer on mobile. Give every `Nav` an icon; the sidebar and the tab bar show it.
 
 ## A screen
 

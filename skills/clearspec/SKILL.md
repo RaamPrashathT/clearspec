@@ -52,7 +52,7 @@ Skip this step if the spec has no user interface (a library, an API, a CLI). Oth
 1. Read `references/mockup/guide.md` and `references/mockup/language.md` (relative to `${CLAUDE_SKILL_DIR}`; the bundled copy lives at the same paths).
 2. List the screens the spec needs (one per distinct place a user works, not per story). Write `.scratch/<slug>/mockups/src/app.oui` and one `SCR-<name>.oui` per screen, each with the states the spec implies. Link `serves` to the spec's ids or story numbers.
 3. Run `node ${CLAUDE_SKILL_DIR}/scripts/mockup/oui.mjs .scratch/<slug>/mockups` and fix every `ERROR` and `lint:` line. Repeat until it prints 0 errors.
-4. Do not ask the developer about each screen: they review `.scratch/<slug>/mockups/index.html`, pick a density per screen and comment in chat. Apply their comments to the `.oui` files and render again.
+4. Do not ask the developer about each screen: they review `.scratch/<slug>/mockups/index.html` (every screen and its states), pick a density per screen on `compare.html` and comment in chat. Apply their comments to the `.oui` files and render again.
 
 ## Report
 

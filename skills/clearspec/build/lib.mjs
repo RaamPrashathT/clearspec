@@ -23,10 +23,10 @@ C('Screen', 'one screen (file SCR-<name>.oui, statement `root`). body is the def
 C('State', 'another state of the screen. body null = same body as default; overlay = dialog/toast drawn on top', {
   key: S, label: S, body: o(z.array(N).nullable()), overlay: o(N), notes: o(z.array(S)),
 });
-C('App', 'app shell for every screen (file app.oui): name, top nav, signed-in user', {
+C('App', 'app shell for every screen (file app.oui): name, nav, signed-in user. Up to 5 Nav items draw a top bar (a bottom tab bar on mobile); more than 5 draw a sidebar (a menu drawer on mobile)', {
   name: S, nav: z.array(N), user: o(S), userSub: o(S),
 });
-C('Nav', 'top-nav item linking to a screen id', { label: S, screen: S });
+C('Nav', 'nav item linking to a screen id; icon is shown in the sidebar and the mobile tab bar', { label: S, screen: S, icon: o(S) });
 
 /* layout */
 C('Stack', 'vertical stack; gap in 4px steps, snapped to 4/8/16/32/48px (default 4 = 16px; 2 = 8px inside a group, 8 = 32px between sections)', { children: z.array(N), gap: n, align: o(z.enum(['start', 'center', 'end', 'stretch'])) });

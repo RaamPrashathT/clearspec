@@ -3,8 +3,8 @@
 // Clicking a box opens that screen at that density in a new tab. "use this" picks a density per screen.
 // "Finalize selected" writes wireframes/final/ and a "UI mockups" section into the requirements file.
 // Usage: node compare.mjs <wireframesDir> [--flat]
-//   --flat  clearspec layout: write the screens and the compare page (as index.html) straight into <wireframesDir>
-//           instead of <wireframesDir>/html/compare.html. The web preview opens index.html.
+//   --flat  clearspec layout: write the screens, index.html (screen list) and compare.html straight into
+//           <wireframesDir> instead of <wireframesDir>/html/. The web preview opens index.html.
 //   <wireframesDir>/specs/app.json and specs/screens/*.json are the input; html/ is the output.
 //   <wireframesDir>/source.json (optional): { "requirements": "path relative to the project root" }
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const FLAT = argv.includes('--flat');
 const root = argv.find((a) => !a.startsWith('--')) || 'wireframes';
-const PAGE = FLAT ? 'index.html' : 'compare.html';
+const PAGE = 'compare.html'; // index.html is the screen list that render.mjs writes
 const rootAbs = path.resolve(root);
 const specs = path.join(root, 'specs');
 const out = FLAT ? root : path.join(root, 'html');
@@ -91,7 +91,7 @@ main{padding:16px;display:grid;gap:20px;max-width:1700px;margin:0 auto}
 .cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px}.cap .h,.pick{white-space:nowrap}.cap .h{color:var(--mute);font-size:12.5px}.pick{margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer}
 .col.sel .box{outline:3px solid #161616;outline-offset:-1px}.col.sel .cap b::after{content:" \\2713"}
 </style></head><body>
-<div class="top"><h1>Pick a density per screen</h1>
+<div class="top"><a href="index.html" style="color:inherit;font-size:14px">&larr; All screens</a><h1>Pick a density per screen</h1>
 <div class="seg"><span>View</span><button data-v="desktop" aria-pressed="true">Desktop</button><button data-v="tablet" aria-pressed="false">Tablet</button><button data-v="mobile" aria-pressed="false">Mobile</button></div>
 <div class="seg"><span>Use for all</span><button class="all" data-all="dense" aria-pressed="false">Dense</button><button class="all" data-all="standard" aria-pressed="false">Standard</button><button class="all" data-all="roomy" aria-pressed="false">Roomy</button></div>
 <div class="push"><span id="msg"></span><button class="go" id="fin">Finalize selected (<span id="cnt">0</span>/${screens.length})</button></div></div>

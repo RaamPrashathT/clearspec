@@ -495,11 +495,46 @@ function chart(n, p) {
 /* ---------- screens ---------- */
 const VPS = [['mobile', 'Mobile'], ['tablet', 'Tablet'], ['desktop', 'Desktop']];
 
-function shell(app, sc, p) {
+// App shell. Up to 5 nav items: top bar (desktop, tablet) and a bottom tab bar (mobile).
+// More than 5: sidebar (desktop, tablet) and a menu drawer (mobile). Layout switches by the frame's width.
+function shell(app, sc, p, content) {
   const active = sc.activeNav || sc.id;
-  const nav = (app.nav || []).map((i) => `<a class="nl${i.screen === active ? ' on' : ''}" href="${href(i.screen, `app.json nav "${i.label}"`)}">${esc(i.label)}</a>`).join('');
+  const items = app.nav || [];
+  const side = items.length > 5;
+  const link = (i, cls) => `<a class="${cls}${i.screen === active ? ' on' : ''}" href="${href(i.screen, `app.json nav "${i.label}"`)}"${i.screen === active ? ' aria-current="page"' : ''}>${i.icon ? ico(i.icon, cls === 'tb-i' ? 24 : 16, `app.json nav "${i.label}"`) : ''}<span>${esc(i.label)}</span></a>`;
+  const brand = `<div class="brand"><span class="logo"></span><span>${esc(app.name || 'App')}</span></div>`;
   const user = app.user ? `<div class="user">${avatar(app.user.name, 'sm')}<span class="un">${esc(app.user.name)}</span></div>` : '';
-  return `<header class="appbar"><div class="brand"><span class="logo"></span>${esc(app.name || 'App')}</div><nav>${nav}</nav>${user}</header>`;
+  const menu = side ? `<button type="button" class="menu-btn" data-menu aria-label="Menu" aria-expanded="false">${ico('menu', 24)}</button>` : '';
+  const top = `<header class="appbar">${menu}${brand}${side ? '' : `<nav class="topnav">${items.map((i) => link(i, 'nl')).join('')}</nav>`}${user}</header>`;
+  const sidebar = side ? `<aside class="sidenav">${brand}<nav>${items.map((i) => link(i, 'sl')).join('')}</nav>${user}</aside><div class="nav-scrim" data-menu></div>` : '';
+  const tabbar = !side && items.length > 1 ? `<nav class="tabbar${items.some((i) => i.icon) ? '' : ' txt'}">${items.map((i) => link(i, 'tb-i')).join('')}</nav>` : '';
+  return `<div class="shell ${side ? 'side' : 'top'}">${sidebar}<div class="shell-m">${top}${content}${tabbar}</div></div>`;
+}
+
+/* screen order (app nav first, then the rest) for the index and the previous / next links */
+let ORDER = [];
+function pager(id) {
+  const i = ORDER.indexOf(id);
+  if (i < 0 || ORDER.length < 2) return '';
+  const a = (j, icon, l) => (j >= 0 && j < ORDER.length ? `<a href="${ORDER[j]}.html" aria-label="${l}: ${esc(ORDER[j])}" title="${l}">${ico(icon, 16)}</a>` : `<span aria-hidden="true">${ico(icon, 16)}</span>`);
+  return `<span class="m-pg">${a(i - 1, 'chevron-left', 'Previous')}<span class="num">${i + 1}/${ORDER.length}</span>${a(i + 1, 'chevron-right', 'Next')}</span>`;
+}
+
+/* index.html: every screen as a live thumbnail, its states and requirement ids; links to the density compare page */
+function renderIndex(list, app) {
+  const stateCount = list.reduce((a, s) => a + Math.max(1, Object.keys(s.states || {}).length), 0);
+  const cards = list.map((s) => {
+    const keys = Object.keys(s.states || {});
+    const states = keys.length > 1 ? `<div class="ix-states">${keys.map((k) => `<a href="${s.id}.html?state=${encodeURIComponent(k)}">${esc(s.states[k].label || k)}</a>`).join('')}</div>` : '';
+    const tags = (s.serves || []).map((x) => `<span class="tag">${esc(x)}</span>`).join('');
+    return `<article class="ix-card"><a class="ix-thumb" href="${s.id}.html" tabindex="-1" aria-hidden="true"><iframe src="${s.id}.html?embed=1" loading="lazy" scrolling="no" tabindex="-1" title="${esc(s.title)}"></iframe></a><div class="ix-b"><h2><a href="${s.id}.html">${esc(s.title)}</a></h2><div class="ix-m"><span class="mid">${esc(s.id)}</span>${tags}</div>${states}</div></article>`;
+  }).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(app.name || 'Mockups')} · Screens</title><style>${CSS}</style></head>
+<body data-theme="${THEME}" data-density="${DEFAULT_DENSITY}">
+<main class="ix"><header class="ix-h"><div><div class="brand"><span class="logo"></span><span>${esc(app.name || 'App')}</span></div><h1>Screens</h1><p><span class="num">${list.length}</span> screens · <span class="num">${stateCount}</span> states</p></div><a class="btn btn-secondary" href="compare.html">Compare densities</a></header>
+<div class="ix-grid">${cards}</div></main>
+<script>(()=>{const f=()=>document.querySelectorAll('.ix-thumb').forEach(t=>t.style.setProperty('--s',t.clientWidth/1200));addEventListener('resize',f);f()})();</script>
+</body></html>`;
 }
 
 function renderScreen(sc, app) {
@@ -527,8 +562,8 @@ function renderScreen(sc, app) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(sc.title)} · ${esc(app.name || 'Wireframe')}</title><style>${CSS}</style></head>
 <body data-vp="desktop" data-density="${density}" data-theme="${THEME}">
 <div class="page">
-<div class="meta"><span class="mid">${esc(sc.id)}</span><h1>${esc(sc.title)}</h1><div class="tags">${tags}</div></div>
-<div class="stage"><div class="frame">${bare ? '' : shell(app, sc, p)}${content}${overlays}</div></div>
+<div class="meta"><a class="m-back" href="index.html">${ico('chevron-left', 16)}All screens</a><span class="mid">${esc(sc.id)}</span><h1>${esc(sc.title)}</h1><div class="tags">${tags}</div>${pager(sc.id)}</div>
+<div class="stage"><div class="frame">${bare ? content : shell(app, sc, p, content)}${overlays}</div></div>
 </div>
 <div class="fab" data-corner="br"><div class="fab-strip" id="fab-strip">${stateBtns}${viewBtns}</div><button type="button" class="fab-btn" aria-label="Preview controls" aria-expanded="false" aria-controls="fab-strip">${ico('sliders', 24)}</button></div>
 <script>${CLIENT_JS}</script>
@@ -543,7 +578,8 @@ const setState=(k)=>{$('[data-state]').forEach(e=>e.hidden=e.dataset.state!==k);
 const setView=(v)=>{b.dataset.vp=v;press('[data-v]',v,'v');report()};
 const setTheme=(t)=>{if(!['polished','wire'].includes(t))return;b.dataset.theme=t;report()};
 const setDensity=(d)=>{if(!DS.includes(d))return;b.dataset.density=d;press('[data-d]',d,'d');report()};
-document.addEventListener('click',e=>{const t=e.target.closest('button,[data-dd]');
+document.addEventListener('click',e=>{const mb=e.target.closest('[data-menu]');if(mb){const sh=document.querySelector('.shell'),o=!sh.classList.contains('menu-open');sh.classList.toggle('menu-open',o);$('.menu-btn').forEach(x=>x.setAttribute('aria-expanded',String(o)));return}
+ const t=e.target.closest('button,[data-dd]');
  if(t&&t.dataset.s){setState(t.dataset.s);sync();return}
  if(t&&t.dataset.v){setView(t.dataset.v);sync();return}
  const d=e.target.closest('[data-dd]');$('.dd .menu').forEach(m=>{if(d&&m.previousElementSibling===d)m.hidden=!m.hidden;else m.hidden=true});});
@@ -722,7 +758,9 @@ const write = (name, html) => {
   fs.writeFileSync(path.join(outDir, name), html);
   written.add(name);
 };
+ORDER = [...new Set([...(app.nav || []).map((i) => i.screen).filter((id) => SCREEN_IDS.has(id)), ...screens.map((x) => x.sc.id)])];
 for (const { sc } of screens) write(`${sc.id}.html`, renderScreen(sc, app));
+write('index.html', renderIndex(ORDER.map((id) => screens.find((x) => x.sc.id === id).sc), app));
 
 // component gallery, rendered with link validation off
 const gallery = readJson(path.join(here, '../../assets/wireframe/gallery.json'));
@@ -734,12 +772,9 @@ if (gallery && !NO_KIT) {
 }
 
 // remove stale generated pages so the file set always equals the specs
-// remove stale generated pages so the file set always equals the specs. index.html is only removed when it is
-// an old generated screen list (class="ix"), never the compare page that compare.mjs --flat writes there.
 for (const f of fs.readdirSync(outDir)) {
   if (written.has(f)) continue;
   if (/^(SCR-[a-z0-9-]+|_kit)\.html$/.test(f)) fs.unlinkSync(path.join(outDir, f));
-  else if (f === 'index.html' && fs.readFileSync(path.join(outDir, f), 'utf8').includes('class="ix"')) fs.unlinkSync(path.join(outDir, f));
 }
 
 const stateCount = screens.reduce((a, x) => a + Math.max(1, Object.keys(x.sc.states || {}).length), 0);

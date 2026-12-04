@@ -43,11 +43,24 @@ for (const src of [path.join(here, 'test/kit'), path.join(skill, 'assets/mockup/
   const r = spawnSync(process.execPath, [oui, dir], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(/0 errors/.test(r.stdout), r.stdout);
-  assert.ok(fs.existsSync(path.join(dir, 'index.html')), 'no compare page');
+  const index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  for (const f of fs.readdirSync(dir).filter((x) => /^SCR-.*\.html$/.test(x))) assert.ok(index.includes(`href="${f}"`), `index.html does not link ${f}`);
+  assert.ok(fs.existsSync(path.join(dir, 'compare.html')), 'no compare page');
   if (src.endsWith('kit')) {
     const html = fs.readFileSync(path.join(dir, 'SCR-kit.html'), 'utf8');
     const raw = html.slice(html.indexOf('class="htm"'), html.indexOf('class="htm"') + 200);
     assert.ok(!/<script|onclick|javascript:/.test(raw), `Html() not cleaned: ${raw}`);
   }
+}
+// 4. more than 5 nav items draw a sidebar (and a drawer on mobile); up to 5 draw a top bar and a mobile tab bar
+{
+  const dir = copy(path.join(here, 'test/kit'));
+  const navs = ['A', 'B', 'C', 'D', 'E', 'F'].map((l, i) => `Nav("${l}", "${i % 2 ? 'SCR-bare' : 'SCR-kit'}", "home")`).join(', ');
+  fs.writeFileSync(path.join(dir, 'src/app.oui'), `root = App("Six", [${navs}], "Sam Lee")
+`);
+  const r = spawnSync(process.execPath, [oui, dir], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const html = fs.readFileSync(path.join(dir, 'SCR-kit.html'), 'utf8');
+  assert.ok(html.includes('class="shell side"') && html.includes('class="sidenav"') && html.includes('data-menu'), 'no sidebar for 6 nav items');
 }
 console.log(`mockup kit: ok (${names.length} components, errors reported, kit + examples render)`);

@@ -37,7 +37,7 @@ export function compile(dir) {
   const appFile = path.join(src, 'app.oui');
   if (fs.existsSync(appFile)) {
     const a = parse(appFile, 'App');
-    if (a) app = { name: a.name, ...(a.user ? { user: { name: a.user, sub: a.userSub } } : {}), nav: (a.nav || []).filter(Boolean).map((x) => ({ label: x.label, screen: x.screen })) };
+    if (a) app = { name: a.name, ...(a.user ? { user: { name: a.user, sub: a.userSub } } : {}), nav: (a.nav || []).filter(Boolean).map((x) => ({ label: x.label, screen: x.screen, ...(x.icon ? { icon: x.icon } : {}) })) };
   }
   const files = fs.existsSync(src) ? fs.readdirSync(src).filter((f) => /^SCR-.*\.oui$/.test(f)).sort() : [];
   if (!files.length) errors.push(`no screens: put SCR-<name>.oui files in ${src}`);
