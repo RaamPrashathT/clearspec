@@ -71,6 +71,8 @@ export type Outputs = {
   glossary: OutputFile | null
   adrs: OutputFile[]
   attachments: string[]
+  /** Generated mockup pages; index is the screen list. null until rendered. */
+  mockups: { index: string; pages: OutputFile[] } | null
 }
 
 /** Answers to one round: question text to the answer, null when skipped. */

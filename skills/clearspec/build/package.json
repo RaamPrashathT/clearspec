@@ -1,0 +1,12 @@
+{
+  "name": "clearspec-mockup-build",
+  "private": true,
+  "type": "module",
+  "description": "Dev-only: builds scripts/mockup/oui.mjs (lang-core + zod + the kit library, bundled) and references/mockup/language.md.",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": {
+    "@openuidev/lang-core": "1.2.0",
+    "esbuild": "^0.25.0",
+    "zod": "^4.1.0"
+  }
+}

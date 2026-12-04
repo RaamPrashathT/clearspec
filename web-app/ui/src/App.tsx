@@ -28,7 +28,7 @@ function SignIn() {
       <div className="grid gap-2">
         <h1 className="font-heading text-3xl font-semibold tracking-tight">clearspec</h1>
         <p className="text-sm text-muted-foreground text-balance">
-          Turn an idea into a REQUIREMENTS.md a coding agent can build from, plus clickable mockups. It asks only the questions that change what gets built.
+          Turn an idea into a spec a coding agent can build from, plus UI mockups. It asks only the questions that change what gets built.
         </p>
       </div>
       <Button size="lg" render={<a href="/auth/login" />}><GithubIcon /> Sign in with GitHub</Button>

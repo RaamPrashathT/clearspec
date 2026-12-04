@@ -1,6 +1,6 @@
 # Screens (UI products)
 
-> **Superseded for UI mockups.** UI screens are now grayscale wireframes drawn from JSON specs: see `references/wireframe/`. This file is kept for the markup conventions that API and CLI pages still share.
+> **Superseded for UI mockups.** UI screens are now grayscale wireframes written in OpenUI Lang: see `references/mockup/`. This file is kept for the markup conventions that API and CLI pages still share.
 
 ## Contents
 - Inventory

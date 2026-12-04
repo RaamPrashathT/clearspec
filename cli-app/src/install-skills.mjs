@@ -15,7 +15,7 @@ function folderHash(dir) {
   const h = createHash("sha256");
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (e.name === "vendor" || e.name === "README.md") continue;
+      if (e.name === "vendor" || e.name === "build" || e.name === "node_modules" || e.name === "README.md") continue;
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
       else h.update(e.name).update(fs.readFileSync(p));
@@ -65,7 +65,7 @@ export function installSkills(projectDir, skillDir) {
     for (const d of DIRS) {
       const dest = path.join(projectDir, d, s.name);
       fs.rmSync(dest, { recursive: true, force: true });
-      fs.cpSync(s.src, dest, { recursive: true, filter: (p) => !p.slice(s.src.length).split(/[\\/]/).includes("vendor") && !p.endsWith("README.md") });
+      fs.cpSync(s.src, dest, { recursive: true, filter: (p) => { const parts = p.slice(s.src.length).split(/[\\/]/); return !["vendor", "build", "node_modules"].some((x) => parts.includes(x)) && !p.endsWith("README.md"); } });
     }
     lock.skills[s.name] = { source: s.source, sourceType: "github", skillPath: s.skillPath, commit: s.commit, installedBy: MARK };
     (present ? report.refreshed : report.installed).push(s.name);
