@@ -22,7 +22,7 @@ Arguments marked with ? are optional. Sub-components can be inline or referenced
 Screen(title: string, body: any[], serves?: string[], states?: any[], notes?: string[], edge?: string[], shell?: "app" | "none", layout?: "normal" | "wide", activeNav?: string) — one screen (file SCR-<name>.oui, statement `root`). body is the default state
 State(key: string, label: string, body?: any[], overlay?: any, notes?: string[]) — another state of the screen. body null = same body as default; overlay = dialog/toast drawn on top
 App(name: string, nav: any[], user?: string, userSub?: string) — app shell for every screen (file app.oui): name, nav, signed-in user. Up to 5 Nav items draw a top bar (a bottom tab bar on mobile); more than 5 draw a sidebar (a menu drawer on mobile)
-Nav(label: string, screen: string, icon?: string) — nav item linking to a screen id; icon is shown in the sidebar and the mobile tab bar
+Nav(label: string, screen: string, icon?: string, group?: string) — nav item linking to a screen id; icon is shown in the sidebar and the mobile tab bar; group = sidebar section label ("My work", "Team"): items with the same group sit together under it
 Stack(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch") — vertical stack; gap in 4px steps, snapped to 4/8/16/32/48px (default 4 = 16px; 2 = 8px inside a group, 8 = 32px between sections)
 Row(children: any[], gap?: number, align?: "start" | "center" | "end" | "stretch", justify?: "start" | "center" | "end" | "between", wrap?: boolean) — horizontal row; justify "between" for toolbars; gap in 4px steps (default 2 = 8px)
 Grid(children: any[], cols?: number, gap?: number) — responsive grid; cols on desktop (tablet 2, mobile 1); gap in 4px steps (default 4 = 16px)
@@ -81,7 +81,7 @@ Entry(title: string, time?: string, text?: string, tone?: "neutral" | "strong" |
 Pagination(page: number, pages: number) — page controls
 Message(author: string, text: string, time?: string, mine?: boolean) — chat bubble
 NavList(items: string[], active?: number, title?: string) — vertical nav (side menu); active = index; items may be "Label|count"
-Matrix(cols: string[], rows: any[], corner?: string, shade?: number[], today?: number, legend?: string[]) — rows x columns grid (attendance, roster, timesheet, permissions, pricing). Cell text: "a|b" = two lines, prefix "!" = alert, "~" = muted, "*" = strong, "#" = filled. cols use the same rules ("1|Mon"). shade/today are column indexes
+Matrix(cols: string[], rows: any[], corner?: string, shade?: number[], today?: number, legend?: string[], heat?: number, edit?: boolean) — rows x columns grid (attendance, roster, timesheet, permissions, pricing). Cell text: "a|b" = two lines, prefix "!" = alert, "~" = muted, "*" = strong, "#" = filled. cols use the same rules ("1|Mon"). shade/today are column indexes. More than 14 cols draw compact (a 31-day month fits). heat = the value of a full cell (e.g. 8): number cells are shaded by value, a heatmap. edit = cells are fields the user types into (timesheets); "~" cells stay text. A col named "Total" is bold and never a field
 MatrixRow(label: string, cells: any[], sub?: string, aside?: string, avatar?: boolean) — one matrix row: label, cells (strings or components), sub-line under the label, aside (e.g. a count; same prefixes)
 TimeGrid(days: string[], events: any[], start?: number, end?: number, today?: number, shade?: number[], add?: boolean, rowHeight?: number) — week/day calendar: day columns, hour rows, events placed by time. days use "a|b" two-line headers; shade/today are day indexes; add = show + per day
 Event(day: number, start: string, end: string, title: string, sub?: string, tone?: "neutral" | "strong" | "muted" | "alert") — timegrid event: day index, "HH:MM" start and end
@@ -99,3 +99,9 @@ Html(html: string) — escape hatch: raw HTML for anything the kit cannot draw. 
 Before finishing, walk your output and verify:
 1. root = Screen(...) is the FIRST line (for optimal streaming).
 2. Every referenced name is defined. Every defined name (other than root) is reachable from root.
+
+## Icons
+
+Every `icon` argument takes one of these names (anything else is an error):
+
+`search`, `external-link`, `copy`, `x`, `check`, `minus`, `plus`, `chevron-down`, `chevron-up`, `chevron-left`, `chevron-right`, `menu`, `user`, `settings`, `trash`, `edit`, `more`, `info`, `alert`, `calendar`, `arrow-right`, `link`, `filter`, `image`, `mail`, `lock`, `trend-up`, `trend-down`, `download`, `upload`, `refresh`, `dollar`, `building`, `home`, `users`, `chart`, `pie`, `clock`, `bell`, `globe`, `file`, `star`, `heart`, `map-pin`, `sun`, `wifi`, `eye`, `share`, `briefcase`, `bed`, `plane`, `tag`, `square`, `phone`, `tablet`, `monitor`, `sliders`, `zap`, `play`, `pause`, `stop`, `send`, `inbox`, `shield`, `shield-check`, `grid`, `table`, `kanban`, `list`, `check-circle`, `x-circle`, `clipboard-check`, `timer`, `log-in`, `log-out`, `folder`, `archive`, `flag`, `activity`, `umbrella`, `thermometer`, `coffee`, `user-plus`, `user-check`, `key`, `layout`, `history`, `repeat`, `help-circle`, `message-square`, `dot`

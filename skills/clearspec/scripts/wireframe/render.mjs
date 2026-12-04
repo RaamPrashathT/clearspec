@@ -92,12 +92,48 @@ const ICONS = {
   monitor: '<rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   zap: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  send: '<path d="M20.5 3.5L10 14"/><path d="M20.5 3.5L14 20.5l-4-6.5-6.5-4z"/>',
+  inbox: '<path d="M4 13.5l2.5-8h11l2.5 8V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>',
+  shield: '<path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/>',
+  'shield-check': '<path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  table: '<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M4 9.5h16M4 14.5h16M10 9.5v10"/>',
+  kanban: '<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M9.5 4.5v15M14.5 4.5v15"/>',
+  list: '<path d="M9 7h11M9 12h11M9 17h11"/><path d="M4.5 7h.1M4.5 12h.1M4.5 17h.1"/>',
+  'check-circle': '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/>',
+  'x-circle': '<circle cx="12" cy="12" r="8.5"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/>',
+  'clipboard-check': '<rect x="5" y="5" width="14" height="15.5" rx="2"/><path d="M9 3.5h6v3H9z"/><path d="M9 13l2 2 4-4"/>',
+  timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M10 3.5h4"/>',
+  'log-in': '<path d="M14 4.5h4A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5h-4"/><path d="M4 12h10M10 8l4 4-4 4"/>',
+  'log-out': '<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4"/><path d="M10 12h10M16 8l4 4-4 4"/>',
+  folder: '<path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h7A1.5 1.5 0 0 1 20 9v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/>',
+  archive: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
+  flag: '<path d="M5.5 20.5V4.5"/><path d="M5.5 5h11.5l-2.5 4 2.5 4H5.5"/>',
+  activity: '<path d="M3.5 12h4l2.5-6.5 4 13 2.5-6.5h4"/>',
+  umbrella: '<path d="M3.5 12a8.5 8.5 0 0 1 17 0z"/><path d="M12 12v6a2 2 0 0 1-4 0"/>',
+  thermometer: '<path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"/>',
+  coffee: '<path d="M5 9h11v5.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v2.5M12 3.5v2.5"/>',
+  'user-plus': '<circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 19.5c.6-3.5 3.1-5.5 6-5.5s5.4 2 6 5.5"/><path d="M18.5 8v6M15.5 11h6"/>',
+  'user-check': '<circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 19.5c.6-3.5 3.1-5.5 6-5.5s5.4 2 6 5.5"/><path d="M15.5 11l2 2 4-4"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2"/>',
+  layout: '<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M4 9.5h16M9.5 9.5v10"/>',
+  history: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4l3 2"/>',
+  repeat: '<path d="M17 3.5l3 3-3 3"/><path d="M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5H20M7 20.5l-3-3 3-3"/><path d="M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5H4"/>',
+  'help-circle': '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4M12 16.5v.1"/>',
+  'message-square': '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-5 3.5z"/>',
+  dot: '<circle cx="12" cy="12" r="3"/>',
 };
+/* names agents reach for (Lucide, Heroicons, Material) mapped to the kit's drawing */
+const ICON_ALIAS = { 'layout-grid': 'grid', 'grid-3x3': 'grid', columns: 'kanban', board: 'kanban', 'square-kanban': 'kanban', sheet: 'table', spreadsheet: 'table', 'list-checks': 'clipboard-check', approval: 'check-circle', 'circle-check': 'check-circle', 'check-square': 'check-circle', 'circle-x': 'x-circle', close: 'x', cancel: 'x-circle', shield_check: 'shield-check', permissions: 'shield', role: 'shield', 'calendar-days': 'calendar', 'calendar-check': 'calendar', date: 'calendar', time: 'clock', 'clock-in': 'log-in', 'clock-out': 'log-out', 'sign-in': 'log-in', 'sign-out': 'log-out', logout: 'log-out', login: 'log-in', people: 'users', team: 'users', group: 'users', person: 'user', profile: 'user', dashboard: 'home', house: 'home', gear: 'settings', cog: 'settings', delete: 'trash', 'trash-2': 'trash', pencil: 'edit', 'edit-2': 'edit', 'more-horizontal': 'more', ellipsis: 'more', 'alert-triangle': 'alert', warning: 'alert', 'alert-circle': 'info', export: 'download', import: 'upload', 'file-text': 'file', document: 'file', 'bar-chart': 'chart', 'bar-chart-2': 'chart', analytics: 'chart', 'pie-chart': 'pie', notification: 'bell', message: 'message-square', chat: 'message-square', 'paper-plane': 'send', submit: 'send', start: 'play', 'play-circle': 'play', 'arrow-up-right': 'trend-up', leave: 'umbrella', vacation: 'umbrella', sick: 'thermometer', 'heart-pulse': 'thermometer', break: 'coffee', task: 'clipboard-check', ticket: 'tag', tickets: 'tag', label: 'tag', work: 'briefcase', job: 'briefcase', location: 'map-pin', pin: 'map-pin', reload: 'refresh', 'rotate-cw': 'refresh', sync: 'repeat', help: 'help-circle', question: 'help-circle', 'user-add': 'user-plus' };
 export const ICON_NAMES = Object.keys(ICONS);
 const ico = (name, size = 16, p = '') => {
+  if (!ICONS[name] && ICON_ALIAS[name]) name = ICON_ALIAS[name];
   if (!ICONS[name]) {
     err(`${p}: unknown icon "${name}" (known: ${ICON_NAMES.join(', ')})`);
-    return '';
+    name = 'dot'; // still draw something, so the layout keeps its shape
   }
   const z = isz(size);
   return `<svg class="ic" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${z > 16 ? 1.5 : 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -195,6 +231,10 @@ const T = {
   },
   input: (n, p) => {
     const id = uid();
+    // date and time fields draw as the product's own picker field: one icon, a readable value, no browser chrome
+    const PICK = { date: ['calendar', 'Pick a date'], time: ['clock', 'Pick a time'], 'datetime-local': ['calendar', 'Pick a date and time'], month: ['calendar', 'Pick a month'], week: ['calendar', 'Pick a week'] };
+    const pk = PICK[n.inputType];
+    if (pk) n = { ...n, inputType: 'text', icon: n.icon || pk[0], placeholder: n.placeholder || pk[1] };
     const ctl = `<div class="ctl${n.error ? ' bad' : ''}${n.disabled ? ' dis' : ''}">${n.icon ? ico(n.icon, 16, p) : ''}<input id="${id}" type="${esc(n.inputType || 'text')}" placeholder="${esc(n.placeholder)}" value="${esc(n.value)}"${n.disabled ? ' disabled' : ''}>${n.suffix ? `<span class="sfx">${esc(n.suffix)}</span>` : ''}${
       n.iconRight ? `<button type="button" class="ib" aria-label="${esc(n.iconRight)}">${ico(n.iconRight, 16, p)}</button>` : ''
     }</div>`;
@@ -358,14 +398,35 @@ const T = {
     const rows = n.rows || [];
     if (!cols.length) err(`${p}: needs "cols"`);
     const shade = new Set(n.shade || []);
-    const cc = (i) => [shade.has(i) ? 'sh' : '', n.today === i ? 'td' : ''].filter(Boolean).join(' ');
+    const compact = cols.length > 14;
+    const heat = Number(n.heat) > 0 ? Number(n.heat) : 0;
+    const isTot = (i) => /^\*?(total|sum)\b/i.test(String(cols[i] ?? ''));
+    const cc = (i, extra = '') => [shade.has(i) ? 'sh' : '', n.today === i ? 'td' : '', isTot(i) ? 'tot' : '', extra].filter(Boolean).join(' ');
+    // heat: band 1-4 from the number in the cell ("7.5h", "#8"); 0 = no number
+    const band = (v) => { const m = /^[#*]?(\d+(?:\.\d+)?)/.exec(String(v)); if (!m) return 0; const x = +m[1]; return x <= 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((x / heat) * 4))); };
+    const cell = (v, i, w) => {
+      if (v != null && typeof v === 'object') return `<td class="${cc(i)}">${R(v, w)}</td>`;
+      const t = v == null ? '' : String(v);
+      if (heat && !isTot(i)) {
+        const b = t && t[0] !== '~' && t[0] !== '!' ? band(t) : 0;
+        const txt = b ? t.replace(/^[#*]/, '') : t;
+        return `<td class="${cc(i)}">${txt ? `<span class="hc${b ? ` h${b}` : ''}">${mxText(txt, w)}</span>` : ''}</td>`;
+      }
+      if (n.edit && !isTot(i) && t[0] !== '~') {
+        const bad = t[0] === '!';
+        const txt = bad ? t.slice(1) : t.replace(/^[#*]/, '');
+        return `<td class="${cc(i)}"><span class="mx-in${bad ? ' bad' : ''}">${txt ? (bad ? esc(txt) : numWrap(txt, esc(txt))) : ''}</span></td>`;
+      }
+      return `<td class="${cc(i)}">${t === '' ? '' : mxText(t, w)}</td>`;
+    };
     const head = `<tr><th class="mx-corner">${esc(n.corner || '')}</th>${cols.map((c, i) => `<th class="${cc(i)}">${mxText(c, p)}</th>`).join('')}</tr>`;
     const body = rows.map((r, ri) => {
       if ((r.cells || []).length !== cols.length) warn(`${p}.rows[${ri}]: ${(r.cells || []).length} cells for ${cols.length} cols`);
-      return `<tr><th class="mx-rh"><div class="mx-rl">${r.avatar ? avatar(r.label, 'sm') : ''}<div class="mx-rn"><b>${esc(r.label)}</b>${r.sub ? `<span>${esc(r.sub)}</span>` : ''}</div>${r.aside ? `<span class="mx-as">${mxText(r.aside, p)}</span>` : ''}</div></th>${cols.map((_, i) => { const v = (r.cells || [])[i]; return `<td class="${cc(i)}">${v == null || v === '' ? '' : typeof v === 'object' ? R(v, `${p}.rows[${ri}].cells[${i}]`) : mxText(v, p)}</td>`; }).join('')}</tr>`;
+      return `<tr><th class="mx-rh"><div class="mx-rl">${r.avatar ? avatar(r.label, 'sm') : ''}<div class="mx-rn"><b>${esc(r.label)}</b>${r.sub ? `<span>${esc(r.sub)}</span>` : ''}</div>${r.aside ? `<span class="mx-as">${mxText(r.aside, p)}</span>` : ''}</div></th>${cols.map((_, i) => cell((r.cells || [])[i], i, `${p}.rows[${ri}].cells[${i}]`)).join('')}</tr>`;
     }).join('');
-    const legend = n.legend?.length ? `<div class="mx-lg">${n.legend.map((l) => { const [k, ...m] = String(l).split(' = '); return `<span>${mxText(k, p)}${m.length ? `<em>${esc(m.join(' = '))}</em>` : ''}</span>`; }).join('')}</div>` : '';
-    return `<div class="mx-wrap"><div class="mx-scroll"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>${legend}</div>`;
+    const ramp = heat ? `<span class="mx-ramp"><em>0</em>${[1, 2, 3, 4].map((b) => `<i class="hc h${b}"></i>`).join('')}<em class="num">${esc(heat)}+</em></span>` : '';
+    const legend = n.legend?.length || ramp ? `<div class="mx-lg">${ramp}${(n.legend || []).map((l) => { const [k, ...m] = String(l).split(' = '); return `<span>${mxText(k, p)}${m.length ? `<em>${esc(m.join(' = '))}</em>` : ''}</span>`; }).join('')}</div>` : '';
+    return `<div class="mx-wrap${compact ? ' cp' : ''}${heat ? ' heat' : ''}${n.edit ? ' ed' : ''}"${compact ? ` style="--mxn:${cols.length}"` : ''}><div class="mx-scroll"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>${legend}</div>`;
   },
   timegrid: (n, p) => {
     const days = n.days || [];
@@ -502,11 +563,15 @@ function shell(app, sc, p, content) {
   const items = app.nav || [];
   const side = items.length > 5;
   const link = (i, cls) => `<a class="${cls}${i.screen === active ? ' on' : ''}" href="${href(i.screen, `app.json nav "${i.label}"`)}"${i.screen === active ? ' aria-current="page"' : ''}>${i.icon ? ico(i.icon, cls === 'tb-i' ? 24 : 16, `app.json nav "${i.label}"`) : ''}<span>${esc(i.label)}</span></a>`;
-  const brand = `<div class="brand"><span class="logo"></span><span>${esc(app.name || 'App')}</span></div>`;
-  const user = app.user ? `<div class="user">${avatar(app.user.name, 'sm')}<span class="un">${esc(app.user.name)}</span></div>` : '';
+  const brand = `<div class="brand"><span class="logo" aria-hidden="true">${esc((app.name || 'A').trim()[0].toUpperCase())}</span><span>${esc(app.name || 'App')}</span></div>`;
+  const user = app.user ? `<div class="user">${avatar(app.user.name, 'sm')}<span class="un"><b>${esc(app.user.name)}</b>${app.user.sub ? `<small>${esc(app.user.sub)}</small>` : ''}</span></div>` : '';
+  // sidebar sections: consecutive items with the same group sit under one label
+  const groups = [];
+  for (const i of items) { const g = i.group || ''; if (!groups.length || groups.at(-1).g !== g) groups.push({ g, items: [] }); groups.at(-1).items.push(i); }
+  const sideNav = groups.map(({ g, items: gi }) => `<div class="sg">${g ? `<div class="sg-t">${esc(g)}</div>` : ''}${gi.map((i) => link(i, 'sl')).join('')}</div>`).join('');
   const menu = side ? `<button type="button" class="menu-btn" data-menu aria-label="Menu" aria-expanded="false">${ico('menu', 24)}</button>` : '';
   const top = `<header class="appbar">${menu}${brand}${side ? '' : `<nav class="topnav">${items.map((i) => link(i, 'nl')).join('')}</nav>`}${user}</header>`;
-  const sidebar = side ? `<aside class="sidenav">${brand}<nav>${items.map((i) => link(i, 'sl')).join('')}</nav>${user}</aside><div class="nav-scrim" data-menu></div>` : '';
+  const sidebar = side ? `<aside class="sidenav">${brand}<nav>${sideNav}</nav>${user}</aside><div class="nav-scrim" data-menu></div>` : '';
   const tabbar = !side && items.length > 1 ? `<nav class="tabbar${items.some((i) => i.icon) ? '' : ' txt'}">${items.map((i) => link(i, 'tb-i')).join('')}</nav>` : '';
   return `<div class="shell ${side ? 'side' : 'top'}">${sidebar}<div class="shell-m">${top}${content}${tabbar}</div></div>`;
 }
