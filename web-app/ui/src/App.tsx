@@ -58,7 +58,7 @@ function SignIn() {
         <li className="flex gap-2"><ShieldCheckIcon className="size-4 shrink-0" /> No API key. Your agent logins never leave your computer</li>
         <li className="flex gap-2"><FileTextIcon className="size-4 shrink-0" /> Specs and mockups are written into your project folder and previewed here</li>
       </ul>
-      <p className="text-sm text-muted-foreground">We only read your public GitHub profile (name and avatar).</p>
+      <p className="text-sm text-muted-foreground">We only read your GitHub profile (name and avatar) and your email address.</p>
     </main>
   )
 }

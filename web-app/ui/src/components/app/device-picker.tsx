@@ -32,7 +32,7 @@ function StatusLine({ status }: { status: Status }) {
   )
 }
 
-/** Top of the sidebar: which computer new work goes to, and what to do about it. */
+/** Top of the sidebar, one line: which computer new work goes to, and what to do about it. */
 export function DevicePicker() {
   const ws = useWorkspace()
   const [open, setOpen] = React.useState(false)
@@ -65,16 +65,15 @@ export function DevicePicker() {
   }
 
   return (
-    <div className="border-b p-2">
+    <>
       <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setReconnect(false) }}>
         <PopoverTrigger
-          render={<button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-muted" />}
+          render={<button type="button" title={status.text} className="flex h-8 w-full min-w-0 items-center gap-2 rounded-lg border border-input px-2 text-left hover:bg-muted aria-expanded:bg-muted" />}
         >
           <LaptopIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className="truncate text-sm font-medium">{device?.name ?? (loaded ? "Choose a computer" : "Computers")}</span>
-            <StatusLine status={status} />
-          </span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{device?.name ?? (loaded ? "Choose a computer" : "Computers")}</span>
+          {/* "Offline · last seen …" is shortened here; the full text is in the list and the tooltip. */}
+          <span className="flex shrink-0"><StatusLine status={{ ...status, text: status.text.split(" · ")[0] }} /></span>
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </PopoverTrigger>
 
@@ -187,7 +186,7 @@ export function DevicePicker() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }
 

@@ -9,6 +9,7 @@ export type Environment = {
   model: string
   effort: string
   targets: Record<string, string> // deviceId → folder
+  icon?: string // sidebar section icon; "" or missing = folder
   createdAt: number
 }
 
@@ -25,6 +26,8 @@ export type Chat = {
   status: string
   lastActivity: number
   archived: boolean
+  pinned: boolean
+  icon: string // "" = none
   runIds: string[]
 }
 

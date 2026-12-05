@@ -24,6 +24,8 @@ export type Environment = {
   model: string
   effort: string
   targets: Record<string, string>
+  /** Icon name picked for the sidebar section; "" or missing = the default folder. */
+  icon?: string
   createdAt: string
 }
 
@@ -40,6 +42,10 @@ export type Chat = {
   status: string
   lastActivity: number
   archived: boolean
+  /** Listed under Pinned instead of its environment or Recent. */
+  pinned: boolean
+  /** Icon name picked for the sidebar row; "" = none. */
+  icon: string
   runIds: string[]
 }
 
@@ -61,7 +67,15 @@ export class UserHub extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created REAL, json TEXT)`)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS environments (id TEXT PRIMARY KEY, name TEXT, json TEXT, created REAL)`)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT, env_id TEXT, device_id TEXT, agent_id TEXT, agent_name TEXT, model TEXT, project_dir TEXT, status TEXT, last_activity REAL, archived INTEGER DEFAULT 0, run_ids TEXT, deleted INTEGER DEFAULT 0)`)
+    this.addColumn("chats", "pinned", "INTEGER DEFAULT 0")
+    this.addColumn("chats", "icon", "TEXT DEFAULT ''")
     this.sql.exec(`CREATE TABLE IF NOT EXISTS caps (device_id TEXT, agent_id TEXT, json TEXT, at REAL, PRIMARY KEY (device_id, agent_id))`)
+  }
+
+  /** Adds a column to a table that older deploys created without it. */
+  private addColumn(table: string, column: string, type: string) {
+    const have = this.sql.exec(`SELECT 1 FROM pragma_table_info(?) WHERE name = ?`, table, column).toArray().length > 0
+    if (!have) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
   }
 
   // ---------- computers ----------
@@ -174,15 +188,17 @@ export class UserHub extends DurableObject<Env> {
     return {
       id: r.id, title: r.title, envId: r.env_id ?? null, deviceId: r.device_id, agentId: r.agent_id, agentName: r.agent_name,
       model: r.model, projectDir: r.project_dir, status: r.status, lastActivity: Number(r.last_activity), archived: !!r.archived,
+      pinned: !!r.pinned, icon: r.icon ?? "",
       runIds: JSON.parse(r.run_ids as string),
     }
   }
 
-  listChats(o: { q?: string; env?: string; archived?: boolean; needs?: boolean; cursor?: string; limit: number }): { items: Chat[]; next: string | null } {
+  listChats(o: { q?: string; env?: string; archived?: boolean; pinned?: boolean; needs?: boolean; cursor?: string; limit: number }): { items: Chat[]; next: string | null } {
     this.backfillChats()
     const where = ["deleted = 0", o.archived ? "archived = 1" : "archived = 0"]
     const args: unknown[] = []
     if (o.needs) where.push(`status = 'waiting'`)
+    if (o.pinned !== undefined) where.push(o.pinned ? "pinned = 1" : "pinned = 0")
     if (o.env) { where.push(`env_id = ?`); args.push(o.env) }
     const q = o.q?.trim().toLowerCase()
     if (q) {
@@ -209,13 +225,15 @@ export class UserHub extends DurableObject<Env> {
     return r ? this.toChat(r) : null
   }
 
-  updateChat(id: string, patch: { title?: string; archived?: boolean; envId?: string | null }): Chat | null {
+  updateChat(id: string, patch: { title?: string; archived?: boolean; pinned?: boolean; icon?: string; envId?: string | null }): Chat | null {
     const c = this.getChat(id)
     if (!c) return null
     const title = patch.title?.trim().slice(0, 80) || c.title
     const archived = patch.archived ?? c.archived
     const envId = patch.envId !== undefined ? patch.envId : c.envId
-    this.sql.exec(`UPDATE chats SET title = ?, archived = ?, env_id = ? WHERE id = ?`, title, archived ? 1 : 0, envId, id)
+    const pinned = !archived && (patch.pinned ?? c.pinned) // archiving unpins
+    const icon = patch.icon ?? c.icon
+    this.sql.exec(`UPDATE chats SET title = ?, archived = ?, pinned = ?, icon = ?, env_id = ? WHERE id = ?`, title, archived ? 1 : 0, pinned ? 1 : 0, icon, envId, id)
     return this.getChat(id)
   }
 

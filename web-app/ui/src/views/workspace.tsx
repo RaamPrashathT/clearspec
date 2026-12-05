@@ -1,12 +1,14 @@
 import * as React from "react"
+import { cn } from "cn"
 import { MenuIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogDrawer, DialogTrigger } from "@/components/ui/dialog"
-import { Sidebar } from "@/components/app/sidebar"
+import { Sidebar, SidebarRail } from "@/components/app/sidebar"
 import { MeContext } from "@/components/app/run-header"
 import { NewChatView, ChatView } from "@/views/chat"
 import { api, baseName, deviceCapabilities, listEnvironments, pickFolder, saveEnvironmentRequest } from "@/lib/api"
 import { useRefreshTick, requestRefresh } from "@/lib/refresh"
+import { useStored } from "@/lib/stored"
 import { WorkspaceContext, type DeviceCaps, type Environment, type Workspace } from "@/lib/workspace"
 import type { Config, Connector } from "@/lib/types"
 
@@ -139,7 +141,7 @@ function WorkspaceProvider({ login, children }: { login: string; children: React
   return <WorkspaceContext.Provider value={ws}>{children}</WorkspaceContext.Provider>
 }
 
-/** Sidebar on the left (drawer below 768px), the conversation in the centre. */
+/** Sidebar on the left (collapsible; a drawer below 768px), the conversation in the centre. */
 export function Workspace({ config, route }: { config: Config; route: WorkspaceRoute }) {
   const me = React.useContext(MeContext)
   return (
@@ -152,6 +154,20 @@ export function Workspace({ config, route }: { config: Config; route: WorkspaceR
 function WorkspaceShell({ config, route }: { config: Config; route: WorkspaceRoute }) {
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const activeChatId = route.kind === "chat" ? route.id : null
+  const [collapsed, setCollapsed] = useStored("clearspec:sidebar-collapsed", false)
+  const [focusSearch, setFocusSearch] = React.useState(false)
+
+  // Ctrl+B (Cmd+B on a Mac) folds the sidebar.
+  React.useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "b") return
+      e.preventDefault()
+      setFocusSearch(false)
+      setCollapsed((v) => !v)
+    }
+    window.addEventListener("keydown", on)
+    return () => window.removeEventListener("keydown", on)
+  }, [setCollapsed])
   const center = route.kind === "new"
     ? <NewChatView config={config} />
     : <ChatView key={route.id} chatId={route.id} config={config} />
@@ -171,8 +187,15 @@ function WorkspaceShell({ config, route }: { config: Config; route: WorkspaceRou
         <span className="text-sm font-semibold tracking-tight">clearspec</span>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[264px] shrink-0 flex-col border-r md:flex">
-          <Sidebar activeChatId={activeChatId} />
+        {/* The width animates; the content keeps its own width and is clipped, so nothing reflows on the way. */}
+        <aside className={cn("hidden shrink-0 overflow-hidden border-r transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex", collapsed ? "w-[49px]" : "w-[264px]")}>
+          {collapsed ? (
+            <SidebarRail activeChatId={activeChatId} onExpand={(search) => { setFocusSearch(search); setCollapsed(false) }} />
+          ) : (
+            <div className="flex w-[263px] shrink-0 flex-col">
+              <Sidebar activeChatId={activeChatId} focusSearch={focusSearch} onCollapse={() => { setFocusSearch(false); setCollapsed(true) }} />
+            </div>
+          )}
         </aside>
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">{center}</main>
       </div>

@@ -10,7 +10,7 @@ function PopoverContent({ className, align = "start", sideOffset = 4, children, 
       <PopoverPrimitive.Positioner align={align} sideOffset={sideOffset} className="z-50 outline-none">
         <PopoverPrimitive.Popup
           data-slot="popover-content"
-          className={cn("grid min-w-64 gap-1 rounded-xl bg-popover p-1 text-popover-foreground shadow-float-lg outline-none", className)}
+          className={cn("popup-motion grid min-w-64 gap-1 rounded-xl bg-popover p-1 text-popover-foreground shadow-float-lg outline-none", className)}
           {...props}
         >
           {children}

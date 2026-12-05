@@ -85,7 +85,7 @@ type ChatT = import("@/lib/workspace").Chat
 type EnvironmentT = import("@/lib/workspace").Environment
 type DeviceCapsT = import("@/lib/workspace").DeviceCaps
 
-export type ChatQuery = { q?: string; env?: string; archived?: boolean; cursor?: string | null; limit?: number }
+export type ChatQuery = { q?: string; env?: string; archived?: boolean; pinned?: boolean; cursor?: string | null; limit?: number }
 
 /** GET /api/chats with only the parameters that are set. */
 export function listChats(query: ChatQuery = {}): Promise<ChatPageT> {
@@ -93,6 +93,7 @@ export function listChats(query: ChatQuery = {}): Promise<ChatPageT> {
   if (query.q) p.set("q", query.q)
   if (query.env) p.set("env", query.env)
   if (query.archived) p.set("archived", "1")
+  if (query.pinned !== undefined) p.set("pinned", query.pinned ? "1" : "0")
   if (query.cursor) p.set("cursor", query.cursor)
   if (query.limit) p.set("limit", String(query.limit))
   const qs = p.toString()
@@ -100,7 +101,7 @@ export function listChats(query: ChatQuery = {}): Promise<ChatPageT> {
 }
 
 export const getChat = (id: string) => api<ChatDetailT>(`/api/chats/${id}`)
-export const updateChat = (id: string, patch: { title?: string; archived?: boolean; envId?: string | null }) =>
+export const updateChat = (id: string, patch: { title?: string; archived?: boolean; pinned?: boolean; icon?: string; envId?: string | null }) =>
   api<ChatT>(`/api/chats/${id}`, patch)
 export const deleteChat = (id: string) => api<{ ok: boolean }>(`/api/chats/${id}/delete`, {})
 

@@ -95,7 +95,7 @@ export type Pending = {
 // Raw events from the server's WebSocket.
 export type ServerEvent = { seq?: number; at?: number; type: string; [k: string]: any }
 
-export type Me = { uid: string; login: string; name: string; avatar: string }
+export type Me = { uid: string; login: string; name: string; avatar: string; email?: string }
 
 /** A computer paired with `clearspec connect`. */
 export type Connector = {

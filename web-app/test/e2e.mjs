@@ -126,6 +126,15 @@ try {
   const chat = chats.items.find((c) => c.runIds.includes(run.id));
   assert.ok(chat, "run is missing from the chat index");
   assert.equal((await api(`/api/chats/${chat.id}`, { envId: env.id, title: "Tiny reminder" })).title, "Tiny reminder");
+  // Pins and icons: stored on the chat and the environment, filterable, and archiving unpins.
+  const pinned = await api(`/api/chats/${chat.id}`, { pinned: true, icon: "rocket" });
+  assert.deepEqual([pinned.pinned, pinned.icon], [true, "rocket"]);
+  assert.ok((await api("/api/chats?pinned=1&limit=200")).items.some((c) => c.id === chat.id), "pinned chat missing from pinned list");
+  assert.ok(!(await api("/api/chats?pinned=0&limit=200")).items.some((c) => c.id === chat.id), "pinned chat also in the unpinned list");
+  assert.equal((await api(`/api/chats/${chat.id}`, { icon: "<script>" })).icon, "", "a bad icon name was stored");
+  assert.equal((await api(`/api/chats/${chat.id}`, { archived: true })).pinned, false, "archiving did not unpin");
+  assert.equal((await api(`/api/chats/${chat.id}`, { archived: false })).archived, false);
+  assert.equal((await api(`/api/environments/${env.id}`, { icon: "flask" })).icon, "flask");
   const caps = await api(`/api/devices/${computer.id}/capabilities`);
   assert.ok(Array.isArray(caps.agents), "capabilities missing");
   const next = await api("/api/sessions", { connectorId: computer.id, agentId: "custom", customCommand: `node ${JSON.stringify(mockAgent)}`, idea: "", projectDir: project, chatId: chat.id, seedFromRunId: run.id });

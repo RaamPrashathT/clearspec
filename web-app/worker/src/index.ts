@@ -12,6 +12,8 @@ export { Run } from "./run"
 export { UserHub, Pairing } from "./user-hub"
 
 const str = (v: unknown, max = 80) => String(v ?? "").trim().slice(0, max)
+/** A sidebar icon name ("rocket", "shopping-cart"); anything else becomes "" (no icon). */
+const iconName = (v: unknown) => (typeof v === "string" && /^[a-z0-9-]{1,32}$/.test(v) ? v : "")
 const isAgent = (id: string) => AGENTS.some((a) => a.id === id)
 /** Folder per computer: keys are computer ids (hex), values are folders. */
 function targetsOf(v: unknown): Record<string, string> {
@@ -159,7 +161,7 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
     if (!isAgent(agentId)) return err("Choose an agent.")
     const created: Environment = {
       id: randomId(6), name, agentId, model: str(b.model, 120), effort: str(b.effort, 40),
-      targets: targetsOf(b.targets), createdAt: new Date().toISOString(),
+      targets: targetsOf(b.targets), icon: iconName(b.icon), createdAt: new Date().toISOString(),
     }
     await h.saveEnvironment(created)
     return json(created)
@@ -187,6 +189,7 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
     if (b.model !== undefined) next.model = str(b.model, 120)
     if (b.effort !== undefined) next.effort = str(b.effort, 40)
     if (b.targets !== undefined) next.targets = targetsOf(b.targets)
+    if (b.icon !== undefined) next.icon = iconName(b.icon)
     await h.saveEnvironment(next)
     return json(next)
   }
@@ -199,6 +202,7 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
       q: q.get("q") ?? undefined,
       env: q.get("env") || undefined,
       archived: q.get("archived") === "1",
+      pinned: q.has("pinned") ? q.get("pinned") === "1" : undefined,
       needs: q.get("needs") === "1",
       cursor: q.get("cursor") || undefined,
       limit,
@@ -240,6 +244,8 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
       const updated = await h.updateChat(id, {
         title: b.title !== undefined ? str(b.title) : undefined,
         archived: typeof b.archived === "boolean" ? b.archived : undefined,
+        pinned: typeof b.pinned === "boolean" ? b.pinned : undefined,
+        icon: b.icon !== undefined ? iconName(b.icon) : undefined,
         envId,
       })
       return updated ? json(updated) : err("not found", 404)

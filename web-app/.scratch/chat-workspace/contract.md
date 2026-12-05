@@ -4,8 +4,8 @@ Implements both plans in docs/plans/2026-12-05-*.md. Storage stays in the existi
 
 ## Domain
 - **Device** = existing Connector (id, name, online, lastSeen…).
-- **Environment** `{ id, name, agentId, model, effort, targets: Record<deviceId, folder>, createdAt }`.
-- **Chat** `{ id, title, envId: string|null, deviceId, agentId, agentName, model, projectDir, status, lastActivity, archived: boolean, runIds: string[] }`.
+- **Environment** `{ id, name, agentId, model, effort, targets: Record<deviceId, folder>, icon?, createdAt }`.
+- **Chat** `{ id, title, envId: string|null, deviceId, agentId, agentName, model, projectDir, status, lastActivity, archived: boolean, pinned: boolean, icon: string, runIds: string[] }`.
   - `id` = the first run's id. Every legacy run is its own chat (backfilled lazily from the `runs` table).
   - `status` = the latest run's state (`starting|running|waiting|idle|done|stopped|error|interrupted`). **Needs you** = `waiting`.
 - **Run** = existing. Gains `chatId` and the `interrupted` state.
@@ -17,9 +17,9 @@ Implements both plans in docs/plans/2026-12-05-*.md. Storage stays in the existi
 | POST | /api/environments | `{name, agentId?, model?, effort?, targets?}` | Environment |
 | POST | /api/environments/:id | partial Environment | Environment |
 | POST | /api/environments/:id/delete | | `{ok}` (chats keep `envId` but show under Recent) |
-| GET | /api/chats | `q` (title/env name contains), `env`, `archived=1`, `needs=1`, `cursor`, `limit` (default 50) | `{ items: Chat[], next: string\|null }`, ordered by lastActivity desc |
+| GET | /api/chats | `q` (title/env name contains), `env`, `archived=1`, `pinned=1` or `0`, `needs=1`, `cursor`, `limit` (default 50) | `{ items: Chat[], next: string\|null }`, ordered by lastActivity desc |
 | GET | /api/chats/:id | | `{ chat: Chat, runs: SessionSummary[] }` (oldest first) |
-| POST | /api/chats/:id | `{ title?, archived?, envId? }` | Chat |
+| POST | /api/chats/:id | `{ title?, archived?, pinned?, icon?, envId? }` (archiving unpins) | Chat |
 | POST | /api/chats/:id/delete | | `{ok}`; stops a live run, deletes run storage + index row (tombstoned so a replay can't recreate it) |
 | GET | /api/devices/:id/capabilities | | `{ agents: [{ id, name, available, signedIn?, models: [{id,label,efforts?}], defaultModel? }], at }`, cached; `{agents:[],at:0}` if never seen |
 | POST | /api/sessions | existing body + optional `chatId`, `envId`, `seedFromRunId` | `{ id, chatId }` |
@@ -42,4 +42,4 @@ Routes (hash): `#/new` new chat · `#/c/<chatId>` chat · `#/setup` old setup pa
 
 `src/lib/workspace.tsx` (already written) exports `WorkspaceContext`. The shell (ticket 08) provides it; the center (ticket 09) consumes it.
 
-Layout: left sidebar 264px (device picker on top; New chat; Search; environments with their chats; Recent; Archived), center column max 720px with the composer at the bottom, and a right panel that appears only when there are artifacts or the user opens Skills. Below 768px the sidebar is a drawer and the panel is a sheet.
+Layout: left sidebar 264px, collapsible to a 48px rail (one-line device picker on top; New chat; Search; Pinned; environments with their chats; Recent; the account at the bottom, whose menu holds the theme, Archived and Sign out), center column max 720px with the composer at the bottom, and a right panel that appears only when there are artifacts or the user opens Skills. Below 768px the sidebar is a drawer and the panel is a sheet.
