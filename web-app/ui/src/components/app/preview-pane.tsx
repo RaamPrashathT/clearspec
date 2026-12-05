@@ -1,8 +1,7 @@
 import * as React from "react"
-import { BookOpenIcon, ExternalLinkIcon, FileTextIcon, LayoutTemplateIcon, ScaleIcon } from "lucide-react"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Separator } from "@/components/ui/separator"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { cn } from "cn"
+import { ExternalLinkIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import type { OutputFile, Outputs } from "@/lib/types"
 import { Markdown } from "./markdown"
 
@@ -27,80 +26,100 @@ function Doc({ runId, file }: { runId: string; file: OutputFile }) {
   return text ? <Markdown text={text} className="text-sm" /> : <p className="text-xs text-muted-foreground">Loading {file.path}…</p>
 }
 
-function Blank({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
-  return <Empty><EmptyHeader><EmptyMedia variant="icon">{icon}</EmptyMedia><EmptyTitle>{title}</EmptyTitle><EmptyDescription>{children}</EmptyDescription></EmptyHeader></Empty>
+const Blank = ({ children }: { children: React.ReactNode }) => <p className="text-muted-foreground">{children}</p>
+
+/** "…/mockups/SCR-add-bill.html" → "Add bill"; index and compare get their own names. */
+function screenName(path: string) {
+  const f = path.split("/").pop() ?? path
+  if (f === "index.html") return "Overview"
+  if (f === "compare.html") return "Compare"
+  const words = f.replace(/^SCR-/, "").replace(/\.html$/, "").replace(/-/g, " ")
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/** The spec, glossary, decision records and UI mockups, read live from the run. They can appear while the interview is still going. */
-export function PreviewPane({ runId, outputs }: { runId: string; outputs: Outputs | null }) {
-  const spec = outputs?.spec ?? null
-  const glossary = outputs?.glossary ?? null
-  const adrs = outputs?.adrs ?? []
-  const mockups = outputs?.mockups ?? null
-  // reload the screen list whenever any generated page changes
-  const mockupsVersion = mockups ? Math.max(...mockups.pages.map((p) => p.mtime)) : 0
-  const [tab, setTab] = React.useState("spec")
-  const hadMockups = React.useRef(false)
-  // Jump to the mockups the first time they exist.
-  React.useEffect(() => {
-    if (mockups && !hadMockups.current) setTab("mockups")
-    hadMockups.current = Boolean(mockups)
-  }, [mockups])
-  const hadSpec = React.useRef(false)
-  // Jump to the spec the first time it exists.
-  React.useEffect(() => {
-    if (spec && !hadSpec.current) setTab("spec")
-    hadSpec.current = Boolean(spec)
-  }, [spec])
-  // Until a spec exists, open on whatever there is.
-  React.useEffect(() => {
-    if (!spec && tab === "spec") setTab(glossary ? "glossary" : adrs.length ? "decisions" : "spec")
-  }, [spec, glossary, adrs.length, tab])
+const ago = (mtime: number) => {
+  const s = Math.round((Date.now() - mtime) / 1000)
+  return s < 60 ? "Updated just now" : s < 3600 ? `Updated ${Math.round(s / 60)} min ago` : ""
+}
+
+type Tab = "spec" | "mockups" | "skills"
+
+/**
+ * The run's one right-hand panel once a document exists: the spec, the UI mockups, and the run's skills, one at a time.
+ * The documents can appear while the interview is still going.
+ */
+export function DocPane({ runId, outputs, skills }: { runId: string; outputs: Outputs; skills: React.ReactNode }) {
+  const spec = outputs.spec ?? null
+  const mockups = outputs.mockups ?? null
+  // Until the developer picks a tab, show the furthest thing written.
+  const [picked, setPicked] = React.useState<Tab | null>(null)
+  const tab: Tab = picked ?? (mockups ? "mockups" : "spec")
+  const tabs: { id: Tab; label: string }[] = [{ id: "spec", label: "Spec" }, { id: "mockups", label: "Mockups" }, { id: "skills", label: "Skills" }]
+
+  // One screen at a time; the overview (index) only when there are no screens of their own.
+  const screens = mockups ? [...mockups.pages.filter((p) => /\/SCR-[^/]+$/.test(p.path)), ...mockups.pages.filter((p) => !/\/SCR-[^/]+$/.test(p.path))] : []
+  const [screenPath, setScreenPath] = React.useState<string | null>(null)
+  const screen = screens.find((p) => p.path === screenPath) ?? screens[0] ?? null
+  const [phone, setPhone] = React.useState(false)
+  const [, tick] = React.useReducer((n: number) => n + 1, 0)
+  React.useEffect(() => { const t = setInterval(tick, 30_000); return () => clearInterval(t) }, [])
 
   return (
-    <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col gap-0">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
-        <TabsList>
-          <TabsTrigger value="spec"><FileTextIcon /> Spec</TabsTrigger>
-          <TabsTrigger value="glossary"><BookOpenIcon /> Glossary</TabsTrigger>
-          <TabsTrigger value="decisions"><ScaleIcon /> Decisions{adrs.length > 0 && ` (${adrs.length})`}</TabsTrigger>
-          <TabsTrigger value="mockups"><LayoutTemplateIcon /> Mockups{mockups && ` (${mockups.pages.length - 1})`}</TabsTrigger>
-        </TabsList>
-        {tab === "mockups" && mockups && (
-          <a href={fileUrl(runId, mockups.index)} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-            <ExternalLinkIcon className="size-3.5" /> Open in new tab
-          </a>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2">
+        <nav aria-label="Panel" className="inline-flex gap-1 rounded-lg bg-muted p-0.5">
+          {tabs.map((t) => (
+            <button
+              key={t.id} type="button" onClick={() => setPicked(t.id)} aria-current={tab === t.id ? "page" : undefined}
+              className={cn("h-7 rounded-md px-3 text-[13px] font-medium", tab === t.id ? "bg-background text-foreground shadow-[0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground")}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        {tab === "spec" && spec && <span className="ms-2 text-xs text-muted-foreground">{ago(spec.mtime)}</span>}
+        <span className="flex-1" />
+        {tab === "spec" && spec && (
+          <Button size="sm" variant="outline" nativeButton={false} render={<a href={fileUrl(runId, spec.path)} target="_blank" rel="noreferrer" />}><ExternalLinkIcon /> Open file</Button>
+        )}
+        {tab === "mockups" && screen && (
+          <>
+            <div role="group" aria-label="Preview width" className="inline-flex gap-1">
+              <Button size="sm" variant="outline" aria-pressed={!phone} className={cn(!phone && "bg-muted")} onClick={() => setPhone(false)}>Desktop</Button>
+              <Button size="sm" variant="outline" aria-pressed={phone} className={cn(phone && "bg-muted")} onClick={() => setPhone(true)}>Phone</Button>
+            </div>
+            <Button size="sm" variant="outline" nativeButton={false} render={<a href={fileUrl(runId, screen.path)} target="_blank" rel="noreferrer" />}><ExternalLinkIcon /> Open in new tab</Button>
+          </>
         )}
       </div>
-      <TabsContent value="spec" className="min-h-0 flex-1 overflow-y-auto">
-        {spec
-          ? <div className="mx-auto max-w-3xl px-6 py-6"><Doc runId={runId} file={spec} /></div>
-          : <Blank icon={<FileTextIcon />} title="No spec yet">It shows up here once you choose "Write the spec".</Blank>}
-      </TabsContent>
-      <TabsContent value="glossary" className="min-h-0 flex-1 overflow-y-auto">
-        {glossary
-          ? <div className="mx-auto max-w-3xl px-6 py-6"><Doc runId={runId} file={glossary} /></div>
-          : <Blank icon={<BookOpenIcon />} title="No glossary yet">Terms the interview settles are written to GLOSSARY.md.</Blank>}
-      </TabsContent>
-      <TabsContent value="decisions" className="min-h-0 flex-1 overflow-y-auto">
-        {adrs.length
-          ? (
-            <div className="mx-auto grid max-w-3xl gap-6 px-6 py-6">
-              {adrs.map((a, i) => (
-                <React.Fragment key={a.path}>
-                  {i > 0 && <Separator />}
-                  <div className="grid gap-2"><p className="font-mono text-xs text-muted-foreground">{a.path}</p><Doc runId={runId} file={a} /></div>
-                </React.Fragment>
+
+      {tab === "mockups" && screen ? (
+        <>
+          {screens.length > 1 && (
+            <nav aria-label="Screens" className="flex shrink-0 flex-wrap gap-1 px-4 pb-2">
+              {screens.map((p) => (
+                <button
+                  key={p.path} type="button" onClick={() => setScreenPath(p.path)} aria-current={p.path === screen.path ? "page" : undefined}
+                  className={cn("h-7 rounded-md px-3 text-[13px]", p.path === screen.path ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {screenName(p.path)}
+                </button>
               ))}
-            </div>
-          )
-          : <Blank icon={<ScaleIcon />} title="No decisions yet">Hard-to-reverse choices are recorded as ADRs in docs/adr.</Blank>}
-      </TabsContent>
-      <TabsContent value="mockups" className="min-h-0 flex-1">
-        {mockups
-          ? <iframe key={mockupsVersion} title="UI mockups" src={fileUrl(runId, mockups.index)} className="size-full border-0 bg-white" />
-          : <Blank icon={<LayoutTemplateIcon />} title="No mockups yet">After the spec, the agent draws the screens it needs. They show up here.</Blank>}
-      </TabsContent>
-    </Tabs>
+            </nav>
+          )}
+          <div className="flex min-h-0 flex-1 justify-center px-4 pb-4">
+            <iframe key={`${screen.path}-${screen.mtime}`} title={`Mockup: ${screenName(screen.path)}`} src={fileUrl(runId, screen.path)} className={cn("h-full rounded-lg border bg-white", phone ? "w-[390px] max-w-full" : "w-full")} />
+          </div>
+        </>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="grid w-full max-w-3xl gap-4 px-6 pt-2 pb-8">
+            {tab === "spec" && (spec ? <Doc runId={runId} file={spec} /> : <Blank>The spec shows up here once you choose "Write the spec".</Blank>)}
+            {tab === "mockups" && <Blank>After the spec, the agent draws the screens it needs. They show up here.</Blank>}
+            {tab === "skills" && skills}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

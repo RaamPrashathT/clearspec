@@ -1,0 +1,182 @@
+{
+ "id": "SCR-bulk-entry",
+ "title": "Bulk entry",
+ "serves": [
+  "FR-3",
+  "FR-4"
+ ],
+ "notes": [
+  "Blocks snap to 30 minutes",
+  "Weekend columns accept entries only with approval"
+ ],
+ "body": [
+  {
+   "type": "alert",
+   "text": "Wed 2 Dec was rejected by your manager: add a project code to the 10:00 block.",
+   "tone": "danger",
+   "title": "1 day rejected"
+  },
+  {
+   "type": "row",
+   "children": [
+    {
+     "type": "row",
+     "children": [
+      {
+       "type": "button",
+       "icon": "chevron-left",
+       "variant": "ghost"
+      },
+      {
+       "type": "text",
+       "text": "30 Nov – 6 Dec 2026",
+       "muted": false,
+       "size": "lg",
+       "strong": true
+      },
+      {
+       "type": "button",
+       "icon": "chevron-right",
+       "variant": "ghost"
+      },
+      {
+       "type": "button",
+       "label": "Today",
+       "variant": "secondary",
+       "size": "sm"
+      }
+     ],
+     "gap": 1
+    },
+    {
+     "type": "row",
+     "children": [
+      {
+       "type": "button",
+       "label": "Save",
+       "variant": "secondary"
+      },
+      {
+       "type": "button",
+       "label": "Submit week",
+       "variant": "primary"
+      }
+     ],
+     "gap": 2
+    }
+   ],
+   "gap": 3,
+   "align": "center",
+   "justify": "between"
+  },
+  {
+   "type": "timegrid",
+   "days": [
+    "Mon|30",
+    "Tue|1",
+    "Wed|2",
+    "Thu|3",
+    "Fri|4",
+    "Sat|5",
+    "Sun|6"
+   ],
+   "events": [
+    {
+     "day": 0,
+     "start": "10:00",
+     "end": "18:00",
+     "title": "Client portal",
+     "sub": "PRJ-112"
+    },
+    {
+     "day": 1,
+     "start": "10:00",
+     "end": "18:00",
+     "title": "Client portal",
+     "sub": "PRJ-112"
+    },
+    {
+     "day": 2,
+     "start": "10:00",
+     "end": "13:00",
+     "title": "Missing code",
+     "sub": "rejected",
+     "tone": "alert"
+    },
+    {
+     "day": 2,
+     "start": "14:00",
+     "end": "18:00",
+     "title": "Client portal",
+     "sub": "PRJ-112"
+    },
+    {
+     "day": 3,
+     "start": "09:30",
+     "end": "17:30",
+     "title": "Design review",
+     "sub": "PRJ-118",
+     "tone": "strong"
+    },
+    {
+     "day": 4,
+     "start": "10:00",
+     "end": "14:00",
+     "title": "Support rota",
+     "sub": "OPS-7",
+     "tone": "muted"
+    }
+   ],
+   "start": 7,
+   "end": 20,
+   "today": 3,
+   "shade": [
+    5,
+    6
+   ],
+   "add": true
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "submitted": {
+   "label": "Submit dialog",
+   "overlay": {
+    "type": "dialog",
+    "title": "Submit this week?",
+    "children": [
+     {
+      "type": "text",
+      "text": "37.5 hours over 5 days go to Anil Kumar for approval."
+     },
+     {
+      "type": "checkbox",
+      "label": "Notify me when it is approved",
+      "checked": true
+     }
+    ],
+    "actions": [
+     {
+      "type": "button",
+      "label": "Cancel",
+      "variant": "ghost"
+     },
+     {
+      "type": "button",
+      "label": "Submit",
+      "variant": "primary"
+     }
+    ]
+   }
+  },
+  "saved": {
+   "label": "Saved toast",
+   "overlay": {
+    "type": "toast",
+    "text": "Week saved as draft"
+   }
+  }
+ }
+}

@@ -1,0 +1,12 @@
+root = Screen("Attendance report", [head, filters, grid], ["FR-9", "FR-10"], [loading], ["Cell = worked / expected; letters: H holiday, L leave, CO comp-off, TO time off", "Red count = days with exceptions this month"], null, null, "wide")
+head = Heading("Attendance report", 1, "December 2026", [Segmented(["Grid", "Table"], 0), Button("Export", "secondary", "external-link")])
+filters = Row([Select("Team", ["All teams", "Engineering", "Design"]), Select("Location", ["All locations", "Chennai", "Lisbon"]), Input("Search", "Name or ID", null, "search")], 3, "end", "start", true)
+grid = Matrix(days, rows, "Employee", [4, 5, 11, 12], 2, ["8h|8h = worked / expected", "~H|0h = holiday", "!L|TO = leave, not approved", "CO|TO = comp-off"])
+days = ["1|Tue", "2|Wed", "3|Thu", "4|Fri", "5|Sat", "6|Sun", "7|Mon", "8|Tue", "9|Wed", "10|Thu", "11|Fri", "12|Sat", "13|Sun", "14|Mon"]
+rows = [r1, r2, r3, r4, r5]
+r1 = MatrixRow("Ana Silva", ["8h|8h", "8h|8h", "7h|8h", "8h|8h", "~–|0h", "~–|0h", "8h|8h", "8h|8h", "8h|8h", "8h|8h", "~H|0h", "~–|0h", "~–|0h", "8h|8h"], "EMP-014 · Backend", "*0")
+r2 = MatrixRow("Raj Patel", ["8h|8h", "!L|TO", "!L|TO", "8h|8h", "~–|0h", "~–|0h", "6h|8h", "8h|8h", "8h|8h", "8h|8h", "~H|0h", "~–|0h", "~–|0h", "8h|8h"], "EMP-022 · Frontend", "!3")
+r3 = MatrixRow("Mei Chen", ["CO|TO", "8h|8h", "8h|8h", "8h|8h", "~–|0h", "4h|0h", "8h|8h", "8h|8h", "!3h|8h", "8h|8h", "~H|0h", "~–|0h", "~–|0h", "8h|8h"], "EMP-031 · Design", "!1")
+r4 = MatrixRow("Tom Okafor", ["8h|8h", "8h|8h", "8h|8h", "8h|8h", "~–|0h", "~–|0h", "8h|8h", "8h|8h", "8h|8h", "8h|8h", "~H|0h", "~–|0h", "~–|0h", "8h|8h"], "EMP-040 · QA", "*0")
+r5 = MatrixRow("Lena Vogel", ["!0h|8h", "!0h|8h", "8h|8h", "8h|8h", "~–|0h", "~–|0h", "8h|8h", "L|TO", "L|TO", "8h|8h", "~H|0h", "~–|0h", "~–|0h", "8h|8h"], "EMP-052 · Support", "!2")
+loading = State("loading", "Loading", [head, filters, Card(null, [Skeleton(6)])])

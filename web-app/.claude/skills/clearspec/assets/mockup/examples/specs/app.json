@@ -1,0 +1,57 @@
+{
+ "name": "Examples",
+ "user": {
+  "name": "Alex Morgan",
+  "sub": "Admin"
+ },
+ "nav": [
+  {
+   "label": "Budget",
+   "screen": "SCR-q4-budget",
+   "icon": "dollar",
+   "group": "Finance"
+  },
+  {
+   "label": "Orders",
+   "screen": "SCR-orders",
+   "icon": "inbox",
+   "group": "Store"
+  },
+  {
+   "label": "Pipeline",
+   "screen": "SCR-deals",
+   "icon": "kanban",
+   "group": "Sales"
+  },
+  {
+   "label": "Appointments",
+   "screen": "SCR-appointments",
+   "icon": "calendar",
+   "group": "Clinic"
+  },
+  {
+   "label": "Trips",
+   "screen": "SCR-plan-trip",
+   "icon": "plane",
+   "group": "Travel"
+  },
+  {
+   "label": "Bulk entry",
+   "screen": "SCR-bulk-entry",
+   "icon": "edit",
+   "group": "Team"
+  },
+  {
+   "label": "Planner",
+   "screen": "SCR-planner",
+   "icon": "users",
+   "group": "Team"
+  },
+  {
+   "label": "Heatmap",
+   "screen": "SCR-attendance-report",
+   "icon": "grid",
+   "group": "Team"
+  }
+ ]
+}

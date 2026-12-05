@@ -52,6 +52,8 @@ export type SessionSummary = {
   slug?: string
   /** The skills that run each step. Absent from older helpers. */
   slots?: Slots | null
+  /** The computer the run is on. Absent on older runs. */
+  connectorId?: string
 }
 
 export type Question = {

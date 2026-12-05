@@ -1,0 +1,29 @@
+{
+ "name": "Kit",
+ "user": {
+  "name": "Sam Lee",
+  "sub": "Design"
+ },
+ "nav": [
+  {
+   "label": "Inputs",
+   "screen": "SCR-inputs"
+  },
+  {
+   "label": "Display",
+   "screen": "SCR-display"
+  },
+  {
+   "label": "Data",
+   "screen": "SCR-data"
+  },
+  {
+   "label": "Patterns",
+   "screen": "SCR-patterns"
+  },
+  {
+   "label": "Charts",
+   "screen": "SCR-charts"
+  }
+ ]
+}

@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import type { Config, Me, Pending } from "@/lib/types"
+import { MeContext } from "@/components/app/run-header"
 import { Setup } from "@/views/setup"
 import { DraftView, RunView } from "@/views/run"
 
@@ -24,20 +25,20 @@ const GithubIcon = () => (
 
 function SignIn() {
   return (
-    <main className="m-auto flex max-w-md flex-col items-center gap-6 px-6 py-16 text-center">
+    <main className="m-auto flex max-w-md flex-col items-center gap-8 px-4 py-16 text-center">
       <div className="grid gap-2">
         <h1 className="font-heading text-3xl font-semibold tracking-tight">clearspec</h1>
-        <p className="text-sm text-muted-foreground text-balance">
+        <p className="text-base text-muted-foreground text-balance">
           Turn an idea into a spec a coding agent can build from, plus UI mockups. It asks only the questions that change what gets built.
         </p>
       </div>
       <Button size="lg" render={<a href="/auth/login" />}><GithubIcon /> Sign in with GitHub</Button>
-      <ul className="grid gap-2 text-start text-xs text-muted-foreground">
+      <ul className="grid gap-2 text-start text-sm text-muted-foreground">
         <li className="flex gap-2"><LaptopIcon className="size-4 shrink-0" /> Runs with the agent already on your computer: Claude Code, Codex, GitHub Copilot CLI or Cursor</li>
         <li className="flex gap-2"><ShieldCheckIcon className="size-4 shrink-0" /> No API key. Your agent logins never leave your computer</li>
         <li className="flex gap-2"><FileTextIcon className="size-4 shrink-0" /> Specs and mockups are written into your project folder and previewed here</li>
       </ul>
-      <p className="text-xs text-muted-foreground">We only read your public GitHub profile (name and avatar).</p>
+      <p className="text-sm text-muted-foreground">We only read your public GitHub profile (name and avatar).</p>
     </main>
   )
 }
@@ -80,13 +81,15 @@ export function App() {
   else if (!me || !config) body = <Spinner className="m-auto size-6" />
   else if (hash === "new" && pending) body = <DraftView config={config} pending={pending} onHome={home} onStarted={(id) => { setPending(null); location.hash = id }} />
   else if (hash && hash !== "new") body = <RunView key={hash} runId={hash} onHome={home} />
-  else body = <Setup config={config} me={me} onContinue={(p) => { setPending(p); location.hash = "new" }} />
+  else body = <Setup config={config} onContinue={(p) => { setPending(p); location.hash = "new" }} />
 
   return (
+    <MeContext.Provider value={me ?? null}>
     <TooltipProvider>
       <div className="flex h-dvh flex-col bg-background text-foreground">{body}</div>
       <VersionLabel />
     </TooltipProvider>
+    </MeContext.Provider>
   )
 }
 

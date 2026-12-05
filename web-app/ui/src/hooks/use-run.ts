@@ -6,7 +6,8 @@ export type ToolRow = { id: string; title: string; status: string; sub?: boolean
 
 export type Item =
   | { kind: "sys"; id: string; text: string }
-  | { kind: "user"; id: string; text: string }
+  /** eid: the runner's id for the message, which Restore and Edit name. */
+  | { kind: "user"; id: string; text: string; eid?: string }
   | { kind: "agent"; id: string; text: string }
   | { kind: "thought"; id: string; text: string }
   | { kind: "tools"; id: string; tools: ToolRow[] }
@@ -49,8 +50,12 @@ const initial: RunState = {
   outputs: null, attached: { files: [], n: 0 }, models: null, limits: [], usage: null, working: "Starting the agent…", connected: false,
 }
 
+/** Older runs sent this as the answer to "Explain with an example". Kept so their history still reads right. */
 export const EXPLAIN =
   "Please explain this question first: what it decides, one short scenario with real names and numbers, and what each option would mean in practice. Then ask me the same question again."
+
+/** An answer that starts with "explain:" pauses the interview: the agent stops asking and talks it through. */
+export const isExplain = (v: unknown) => typeof v === "string" && (/^\s*explain\s*:/i.test(v) || v === EXPLAIN)
 
 type Action = { type: "reset" } | { type: "event"; e: ServerEvent } | { type: "hello"; session: SessionSummary; events: ServerEvent[] } | { type: "closed" }
 
@@ -70,7 +75,7 @@ function apply(s: RunState, e: ServerEvent): RunState {
       return { ...s, status: e.state, detail: e.detail ?? "" }
     case "text": {
       if (e.role === "system") return { ...s, items: [...s.items, { kind: "sys", id: `s${e.seq}`, text: e.text }] }
-      if (e.role === "user") return { ...s, items: [...s.items, { kind: "user", id: `u${e.seq}`, text: e.text }] }
+      if (e.role === "user") return { ...s, items: [...s.items, { kind: "user", id: `u${e.seq}`, text: e.text, eid: e.id }] }
       return { ...s, working: "Writing…", items: [...s.items, { kind: "agent", id: e.id, text: e.text }] }
     }
     case "text-delta": {
@@ -114,7 +119,7 @@ function apply(s: RunState, e: ServerEvent): RunState {
     }
     case "question-answered": {
       const q = s.items.find((x) => x.kind === "question" && x.id === e.id) as Extract<Item, { kind: "question" }> | undefined
-      const given = e.value && typeof e.value === "object" ? Object.values(e.value as Answers).filter((v) => v != null && v !== "" && v !== EXPLAIN && !(Array.isArray(v) && !v.length)).length : 0
+      const given = e.value && typeof e.value === "object" ? Object.values(e.value as Answers).filter((v) => v != null && v !== "" && !isExplain(v) && !(Array.isArray(v) && !v.length)).length : 0
       const counts = q && !isReady(q.questions) ? given : 0
       return { ...s, answered: s.answered + counts, items: replaceItem(s.items, e.id, "question", (it) => ({ ...it, answers: e.value ?? null, cancelled: Boolean(e.cancelled) || !e.value })) }
     }
@@ -146,6 +151,13 @@ function apply(s: RunState, e: ServerEvent): RunState {
       const next = { ...s, outputs: { ...o, adrs: o.adrs ?? [], attachments: o.attachments ?? [], mockups: o.mockups ?? null } }
       return o.mockups ? advance(next, 4) : o.spec ? advance(next, 3) : next
     }
+    case "rewind": {
+      // Restored to before a message: it and everything after it leave the chat.
+      const i = s.items.findIndex((x) => x.kind === "user" && x.eid === e.to)
+      return i < 0 ? s : { ...s, items: s.items.slice(0, i) }
+    }
+    case "slots":
+      return s.session ? { ...s, session: { ...s.session, slots: { interview: e.interview, spec: e.spec, addons: e.addons ?? [] } } } : s
     case "models":
       return { ...s, models: { current: e.current ?? "", options: e.options } }
     case "limits":

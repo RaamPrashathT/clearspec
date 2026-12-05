@@ -1,0 +1,180 @@
+{
+ "id": "SCR-planner",
+ "title": "Planner",
+ "serves": [
+  "FR-7"
+ ],
+ "body": [
+  {
+   "type": "heading",
+   "text": "Sprint 14 planner",
+   "level": 1,
+   "sub": "1 – 14 Dec",
+   "actions": [
+    {
+     "type": "segmented",
+     "items": [
+      "Board",
+      "List"
+     ],
+     "active": 0
+    },
+    {
+     "type": "button",
+     "label": "New task",
+     "variant": "primary",
+     "icon": "plus"
+    }
+   ]
+  },
+  {
+   "type": "board",
+   "columns": [
+    {
+     "title": "Ana Silva",
+     "cards": [
+      {
+       "title": "Timesheet export to CSV",
+       "meta": [
+        "Due 4 Dec",
+        "HR-201"
+       ],
+       "badge": "In progress",
+       "tone": "solid"
+      },
+      {
+       "title": "Fix weekend rule",
+       "meta": [
+        "Due 5 Dec",
+        "HR-207"
+       ],
+       "badge": "Blocked",
+       "tone": "danger"
+      }
+     ],
+     "sub": "Backend",
+     "avatar": true,
+     "add": "Add task"
+    },
+    {
+     "title": "Raj Patel",
+     "cards": [
+      {
+       "title": "Approval inbox",
+       "meta": [
+        "Due 8 Dec",
+        "HR-188"
+       ],
+       "badge": "Review",
+       "tone": "outline"
+      },
+      {
+       "title": "Leave balance API",
+       "meta": [
+        "Due 9 Dec",
+        "HR-190"
+       ],
+       "badge": "To do",
+       "tone": "dashed"
+      },
+      {
+       "title": "Holiday calendar import",
+       "meta": [
+        "Due 10 Dec",
+        "HR-211"
+       ],
+       "badge": "To do",
+       "tone": "dashed"
+      }
+     ],
+     "sub": "Frontend",
+     "avatar": true,
+     "add": "Add task"
+    },
+    {
+     "title": "Mei Chen",
+     "cards": [
+      {
+       "title": "Attendance report grid",
+       "meta": [
+        "Due 3 Dec",
+        "HR-176"
+       ],
+       "badge": "Done",
+       "tone": "neutral"
+      }
+     ],
+     "sub": "Design",
+     "avatar": true,
+     "add": "Add task"
+    },
+    {
+     "title": "Unassigned",
+     "cards": [
+      {
+       "title": "Audit log retention",
+       "meta": [
+        "No date",
+        "HR-215"
+       ]
+      },
+      {
+       "title": "SSO for contractors",
+       "meta": [
+        "No date",
+        "HR-219"
+       ]
+      }
+     ],
+     "sub": "Backlog",
+     "avatar": false,
+     "add": "Add task"
+    }
+   ]
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "empty": {
+   "label": "No tasks",
+   "body": [
+    {
+     "type": "heading",
+     "text": "Sprint 14 planner",
+     "level": 1,
+     "sub": "1 – 14 Dec",
+     "actions": [
+      {
+       "type": "segmented",
+       "items": [
+        "Board",
+        "List"
+       ],
+       "active": 0
+      },
+      {
+       "type": "button",
+       "label": "New task",
+       "variant": "primary",
+       "icon": "plus"
+      }
+     ]
+    },
+    {
+     "type": "empty",
+     "title": "No tasks in this sprint",
+     "text": "Create a task or pull one from the backlog.",
+     "icon": "calendar",
+     "action": {
+      "type": "button",
+      "label": "New task",
+      "variant": "primary",
+      "icon": "plus"
+     }
+    }
+   ]
+  }
+ }
+}

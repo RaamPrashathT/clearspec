@@ -1,0 +1,308 @@
+{
+ "id": "SCR-patterns",
+ "title": "Patterns",
+ "serves": [
+  "KIT"
+ ],
+ "layout": "wide",
+ "body": [
+  {
+   "type": "heading",
+   "text": "Patterns",
+   "level": 1,
+   "sub": "Big screens from small data"
+  },
+  {
+   "type": "split",
+   "side": [
+    {
+     "type": "navlist",
+     "items": [
+      "Inbox|12",
+      "Starred",
+      "Sent",
+      "Drafts|2"
+     ],
+     "active": 0,
+     "title": "Mail"
+    }
+   ],
+   "main": [
+    {
+     "type": "list",
+     "items": [
+      {
+       "title": "Raj Patel",
+       "sub": "Re: Q4 budget numbers",
+       "meta": "9:41",
+       "avatar": "Raj Patel",
+       "active": true
+      },
+      {
+       "title": "Mei Chen",
+       "sub": "Design review moved to Thursday",
+       "meta": "Yesterday",
+       "avatar": "Mei Chen"
+      }
+     ]
+    }
+   ],
+   "sideWidth": "200px"
+  },
+  {
+   "type": "matrix",
+   "cols": [
+    "1|Tue",
+    "2|Wed",
+    "3|Thu",
+    "4|Fri",
+    "5|Sat",
+    "6|Sun",
+    "7|Mon"
+   ],
+   "rows": [
+    {
+     "label": "Ana Silva",
+     "cells": [
+      "8h|8h",
+      "8h|8h",
+      "7h|8h",
+      "8h|8h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h"
+     ],
+     "sub": "Backend",
+     "aside": "*0",
+     "avatar": true
+    },
+    {
+     "label": "Raj Patel",
+     "cells": [
+      "8h|8h",
+      "!L|TO",
+      "!L|TO",
+      "8h|8h",
+      "~–|0h",
+      "~–|0h",
+      "6h|8h"
+     ],
+     "sub": "Frontend",
+     "aside": "!2",
+     "avatar": true
+    },
+    {
+     "label": "Mei Chen",
+     "cells": [
+      "CO|TO",
+      "8h|8h",
+      "8h|8h",
+      "#8h|8h",
+      "~–|0h",
+      "4h|0h",
+      "8h|8h"
+     ],
+     "sub": "Design",
+     "aside": "*0",
+     "avatar": true
+    }
+   ],
+   "corner": "Matrix",
+   "shade": [
+    4,
+    5
+   ],
+   "today": 2,
+   "legend": [
+    "8h|8h = worked / expected",
+    "!L|TO = leave, not approved",
+    "CO|TO = comp-off"
+   ]
+  },
+  {
+   "type": "timegrid",
+   "days": [
+    "Mon|30",
+    "Tue|1",
+    "Wed|2",
+    "Thu|3",
+    "Fri|4"
+   ],
+   "events": [
+    {
+     "day": 0,
+     "start": "09:00",
+     "end": "12:00",
+     "title": "Client portal",
+     "sub": "PRJ-112"
+    },
+    {
+     "day": 1,
+     "start": "10:00",
+     "end": "11:30",
+     "title": "Standup + planning",
+     "tone": "muted"
+    },
+    {
+     "day": 2,
+     "start": "09:00",
+     "end": "11:00",
+     "title": "Missing code",
+     "sub": "rejected",
+     "tone": "alert"
+    },
+    {
+     "day": 3,
+     "start": "09:30",
+     "end": "13:00",
+     "title": "Design review",
+     "sub": "PRJ-118",
+     "tone": "strong"
+    },
+    {
+     "day": 4,
+     "start": "10:00",
+     "end": "12:00",
+     "title": "Support rota",
+     "sub": "OPS-7"
+    }
+   ],
+   "start": 8,
+   "end": 14,
+   "today": 3,
+   "add": true,
+   "rowHeight": 40
+  },
+  {
+   "type": "board",
+   "columns": [
+    {
+     "title": "Ana Silva",
+     "cards": [
+      {
+       "title": "Timesheet export",
+       "meta": [
+        "Due 4 Dec",
+        "HR-201"
+       ],
+       "badge": "In progress",
+       "tone": "solid",
+       "avatar": "Ana Silva"
+      },
+      {
+       "title": "Fix weekend rule",
+       "meta": [
+        "Due 5 Dec",
+        "HR-207"
+       ],
+       "badge": "Blocked",
+       "tone": "danger"
+      }
+     ],
+     "sub": "Backend",
+     "avatar": true,
+     "add": "Add task"
+    },
+    {
+     "title": "Raj Patel",
+     "cards": [
+      {
+       "title": "Approval inbox",
+       "meta": [
+        "Due 8 Dec",
+        "HR-188"
+       ],
+       "badge": "Review",
+       "tone": "info"
+      }
+     ],
+     "sub": "Frontend",
+     "avatar": true,
+     "add": "Add task"
+    },
+    {
+     "title": "Done",
+     "cards": [
+      {
+       "title": "Attendance grid",
+       "meta": [
+        "HR-176"
+       ],
+       "badge": "Done",
+       "tone": "success"
+      }
+     ],
+     "sub": "This sprint"
+    }
+   ]
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "month",
+     "title": "December 2026",
+     "first": 1,
+     "days": 31,
+     "events": [
+      {
+       "day": 3,
+       "label": "Design review",
+       "tone": "strong"
+      },
+      {
+       "day": 8,
+       "label": "Ana · leave",
+       "tone": "alert"
+      },
+      {
+       "day": 8,
+       "label": "Raj · WFH"
+      },
+      {
+       "day": 15,
+       "label": "Payroll"
+      },
+      {
+       "day": 24,
+       "label": "Holiday",
+       "tone": "muted"
+      },
+      {
+       "day": 25,
+       "label": "Holiday",
+       "tone": "muted"
+      }
+     ],
+     "today": 3
+    },
+    {
+     "type": "grid",
+     "children": [
+      {
+       "type": "media",
+       "title": "Le Horizon",
+       "sub": "Rooftop · ★ 4.7",
+       "price": "€€€",
+       "tag": "Free wifi"
+      },
+      {
+       "type": "media",
+       "title": "Villa Lumière",
+       "sub": "Montmartre · ★ 4.9",
+       "price": "From €540 / night",
+       "tag": "Top pick",
+       "action": {
+        "type": "button",
+        "label": "Book",
+        "variant": "primary"
+       }
+      }
+     ],
+     "cols": 1
+    }
+   ],
+   "cols": 2
+  }
+ ]
+}

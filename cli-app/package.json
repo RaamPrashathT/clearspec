@@ -1,6 +1,6 @@
 {
   "name": "clearspec",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Connects the clearspec web app to the coding agents on your computer (Claude Code, Codex, GitHub Copilot CLI, Cursor Agent, any ACP agent). Run: npx clearspec connect",
   "keywords": [
     "requirements",

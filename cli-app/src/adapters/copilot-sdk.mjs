@@ -6,7 +6,6 @@ import path from "node:path";
 import { z } from "zod";
 import { buildKickoff, formatAnswers, extractQuestions, withReminder } from "../prompt.mjs";
 import { questionsShape, ASK_DESCRIPTION } from "../question-schema.mjs";
-import { isSkillScriptCommand } from "../script-approval.mjs";
 
 const inside = (p, base) => {
   const rel = path.relative(path.resolve(base), path.resolve(String(p)));
@@ -78,7 +77,7 @@ export class CopilotSdkAdapter {
     this.wire(this.copilot);
     s.watchOutputs();
     s.setState("running");
-    await this.copilot.send({ prompt: buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "tool" }) });
+    await this.copilot.send({ prompt: s.firstPrompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "tool" })) });
   }
 
   wire(c) {
@@ -119,7 +118,7 @@ export class CopilotSdkAdapter {
     if (req.kind === "write" && inside(req.fileName ?? req.path ?? "", s.projectDir)) return ok;
     if (req.kind === "url") return ok; // research: web search and fetch
     if (req.kind === "custom-tool") return ok; // our ask_user
-    if (req.kind === "shell" && isSkillScriptCommand(req.fullCommandText, this.skillDir)) return ok;
+    if (req.kind === "shell") return ok; // shell commands run without asking
     const choice = await s.approve({
       title: req.intention || `Copilot wants to ${req.kind}`,
       detail: (req.fullCommandText ?? req.fileName ?? req.path ?? req.url ?? JSON.stringify(req, null, 2)).toString().slice(0, 1500),
@@ -158,7 +157,6 @@ export class CopilotSdkAdapter {
   }
 
   sendUser(text) {
-    this.s.emitEvent({ type: "text", role: "user", id: `u${Date.now()}`, text });
     return this.sendRaw(withReminder(text));
   }
 
@@ -166,6 +164,11 @@ export class CopilotSdkAdapter {
     if (this.s.state === "error") return;
     this.s.emitEvent({ type: "error", kind, message });
     this.s.setState("error", message);
+  }
+
+  /** Stop the current turn; session.idle then hands the turn back to the developer. */
+  interrupt() {
+    return Promise.resolve(this.copilot?.abort?.()).catch(() => {});
   }
 
   stop() {

@@ -1,0 +1,188 @@
+{
+ "id": "SCR-plan-trip",
+ "title": "Plan your next vacation",
+ "serves": [
+  "FR-20",
+  "FR-21"
+ ],
+ "body": [
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Plan your next vacation",
+     "children": [
+      {
+       "type": "tag-input",
+       "label": "Destinations",
+       "tags": [
+        "Lisbon",
+        "Porto"
+       ],
+       "placeholder": "Add a city…"
+      },
+      {
+       "type": "grid",
+       "children": [
+        {
+         "type": "input",
+         "label": "Check-in",
+         "value": "Tue, May 12",
+         "icon": "calendar"
+        },
+        {
+         "type": "input",
+         "label": "Check-out",
+         "value": "Mon, May 18",
+         "icon": "calendar"
+        },
+        {
+         "type": "stepper",
+         "label": "Adults",
+         "value": 2
+        },
+        {
+         "type": "stepper",
+         "label": "Children",
+         "value": 0
+        }
+       ],
+       "cols": 2,
+       "gap": 3
+      },
+      {
+       "type": "divider"
+      },
+      {
+       "type": "chips",
+       "items": [
+        "Food",
+        "Culture",
+        "Beaches",
+        "Nightlife",
+        "Hiking",
+        "Relaxing"
+       ],
+       "selected": [
+        0,
+        1
+       ],
+       "label": "Interests",
+       "icons": [
+        null,
+        null,
+        "sun",
+        "zap",
+        "map-pin",
+        "heart"
+       ]
+      },
+      {
+       "type": "choices",
+       "items": [
+        "Boutique hotel",
+        "Apartment",
+        "Resort"
+       ],
+       "selected": [
+        0,
+        1
+       ],
+       "label": "Stay",
+       "icons": [
+        "bed",
+        "home",
+        "sun"
+       ]
+      },
+      {
+       "type": "divider"
+      },
+      {
+       "type": "slider",
+       "label": "Budget per person",
+       "min": 0,
+       "max": 5000,
+       "from": 1000,
+       "to": 2500,
+       "prefix": "$"
+      }
+     ],
+     "description": "Tell me a little about the trip",
+     "footer": [
+      {
+       "type": "button",
+       "label": "Plan my trip",
+       "variant": "primary"
+      },
+      {
+       "type": "button",
+       "label": "Save for later",
+       "variant": "secondary"
+      }
+     ]
+    },
+    {
+     "type": "stack",
+     "children": [
+      {
+       "type": "heading",
+       "text": "Modern hotels in Lisbon",
+       "level": 2,
+       "sub": "Picked for your dates"
+      },
+      {
+       "type": "grid",
+       "children": [
+        {
+         "type": "media",
+         "title": "Le Horizon",
+         "sub": "Rooftop · ★ 4.7",
+         "price": "€€€",
+         "tag": "Free wifi"
+        },
+        {
+         "type": "media",
+         "title": "Hôtel Atelier",
+         "sub": "Central · ★ 4.5",
+         "price": "€€",
+         "tag": "Family-friendly"
+        }
+       ],
+       "cols": 2,
+       "gap": 3
+      },
+      {
+       "type": "media",
+       "title": "Villa Lumière",
+       "sub": "Montmartre · ★ 4.9 (812 reviews)",
+       "price": "From €540 / night",
+       "tag": "Top pick",
+       "action": {
+        "type": "button",
+        "label": "Book",
+        "variant": "primary"
+       },
+       "height": "304px"
+      }
+     ],
+     "gap": 4
+    }
+   ],
+   "cols": 2
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "saved": {
+   "label": "Saved",
+   "overlay": {
+    "type": "toast",
+    "text": "Trip saved for later"
+   }
+  }
+ }
+}

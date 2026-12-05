@@ -64,6 +64,12 @@ async function handle(m) {
       update(sid, { sessionUpdate: "notice", severity: "error", title: "Model not available", description: "mock-forbidden requires a paid plan." });
       return;
     }
+    const prompt = m.params.prompt.map((p) => p.text).join("\n");
+    if (turn === 1 && prompt.includes("RESTORED RUN")) {
+      // Restarted after a rewind: report what the kickoff carried, so the test can check it.
+      say(sid, `restored kickoff: ${prompt.includes("add dark mode") ? "has the cut message" : "cut message gone"}, ${prompt.includes("use light mode") ? "has the new message" : "no new message"}`);
+      return out({ id: m.id, result: { stopReason: "end_turn" } });
+    }
     if (turn === 1) {
       for (const t of ["The idea is small. ", "I should check the repo first, ", "then ask who uses it."]) { update(sid, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: t } }); await sleep(400); }
       await sleep(1500);
