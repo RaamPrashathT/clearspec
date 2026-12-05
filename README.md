@@ -4,6 +4,8 @@ Turn an idea into a spec a coding agent can build from. clearspec conducts Matt 
 
 It is a **skill first** and a web app second.
 
+For a product tour and demo runbook, see the [ClearSpec product showcase](docs/product-showcase.md). The [project reference](docs/project-reference.md) covers the architecture, artifacts and verification.
+
 ```
 skills/clearspec/  the clearspec skill: the conductor SKILL.md and vendor/ (the Pocock skills it runs)
 cli-app/    the `clearspec` npm package: the helper behind `npx clearspec connect`

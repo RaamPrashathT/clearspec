@@ -59,7 +59,7 @@ export class ClaudeSdkAdapter {
     }
     else delete env.ANTHROPIC_API_KEY; // CLI-login mode: never fall back to a stray key
 
-    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "claude" });
+    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, seed: s.seed, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "claude" });
     // After a rewind, Claude picks its own history up at the restored message; otherwise the kickoff starts the run.
     const back = s.restore?.resume && s.restore.text ? s.restore : null;
     s.emitEvent({ type: "text", role: "system", id: "kickoff", text: back ? "Restored. Claude Code carries on from that message." : "Started clearspec with Claude Code." });

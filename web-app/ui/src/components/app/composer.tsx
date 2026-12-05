@@ -36,6 +36,8 @@ export type ComposerProps = {
   onContinue?: () => void
   /** Skills the "/" picker offers. Picked ones are named in the message so the agent reads them. */
   commands?: SkillCommand[]
+  /** Told how many files are attached, so a draft can remember that files were there. */
+  onFilesChange?: (count: number) => void
 }
 
 export type SkillCommand = { name: string; description: string }
@@ -102,6 +104,7 @@ export function Composer(p: ComposerProps) {
     if (picker.current) picker.current.value = ""
   }
   React.useEffect(() => { ref.current?.focus() }, [])
+  React.useEffect(() => { p.onFilesChange?.(files.length) }, [files.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     const text = value.trim()
@@ -171,7 +174,7 @@ export function Composer(p: ComposerProps) {
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <input ref={picker} type="file" multiple hidden accept={ATTACH_TYPES.join(",")} onChange={(e) => addFiles(e.target.files)} />
-        <Button type="button" size="icon" variant="outline" aria-label="Attach files" title="Attach files (png, jpg, pdf, md, txt, csv; up to 5, 10 MB each)" disabled={p.disabled} onClick={() => picker.current?.click()}>
+        <Button type="button" size="icon" variant="outline" aria-label="Attach files" title="Attach files (png, jpg, pdf, md, txt, csv; up to 5, 6 MB each)" disabled={p.disabled} onClick={() => picker.current?.click()}>
           <PaperclipIcon />
         </Button>
         {p.modelsLoading && (

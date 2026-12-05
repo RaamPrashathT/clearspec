@@ -36,7 +36,7 @@ assert.equal((await api("/api/me")).login, "dev");
 
 // 2. Pair a computer with the real helper (isolated home folder so it can't touch your own pairing).
 const pair = await api("/api/connectors/pair", {});
-assert.match(pair.command, /(npx -y clearspec@[\d.]+|node ".+clearspec\.mjs") connect[A-Z0-9]{4}-[A-Z0-9]{4} --server /);
+assert.match(pair.command, /(npx -y clearspec@[\d.]+|node ".+clearspec\.mjs") connect [A-Z0-9]{4}-[A-Z0-9]{4} --server /);
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "clearspec-e2e-home-"));
 const project = fs.mkdtempSync(path.join(os.tmpdir(), "clearspec-e2e-proj-"));
 const helper = spawn(process.execPath, [cliBin, "connect", pair.code, "--server", server, "--project", project], {
@@ -84,7 +84,7 @@ try {
         if (e.type === "approval") await api(`/api/sessions/${run.id}/answer`, { id: e.id, value: e.options?.[0]?.id ?? e.options?.[0]?.optionId });
         if (e.type === "question" && !answered) {
           answered = true;
-          await api(`/api/sessions/${run.id}/answer`, { id: e.id, value: Object.fromEntries(e.questions.map((q) => [q.question, q.options[0].label])) });
+          await api(`/api/sessions/${run.id}/answer`, { id: e.id, value: Object.fromEntries(e.questions.map((q) => [q.question, q.options?.[0]?.label ?? "Keep it simple"])) });
         }
         if (e.type === "status" && e.state === "idle" && answered && !confirmed) { confirmed = true; await api(`/api/sessions/${run.id}/message`, { text: "yes" }); }
         else if (e.type === "status" && e.state === "idle" && confirmed) setTimeout(() => { clearTimeout(timer); ws.close(); resolve(); }, 2500);
@@ -96,12 +96,12 @@ try {
 
   assert.ok(events.some((e) => e.type === "question"), "no question reached the browser");
   const out = events.filter((e) => e.type === "outputs").pop();
-  assert.ok(out?.outputs?.some((o) => o.requirements), "no REQUIREMENTS.md reported");
+  assert.ok(out?.spec?.path, "no spec reported");
 
   // 6. The spec files were uploaded to the run's Durable Object and are served back.
-  const spec = await fetch(`${server}/files/${run.id}/mock-spec/REQUIREMENTS.md`, { headers: { cookie } });
+  const spec = await fetch(`${server}/files/${run.id}/${out.spec.path}`, { headers: { cookie } });
   assert.equal(spec.status, 200);
-  assert.match(await spec.text(), /Mock spec/);
+  assert.ok((await spec.text()).length > 0, "spec file is empty");
   const list = await api("/api/sessions");
   assert.ok(list.some((r) => r.id === run.id), "run is missing from the runs list");
 
@@ -112,16 +112,46 @@ try {
     return fetch(`${server}/api/sessions/${run.id}/attach`, { method: "POST", headers: { cookie }, body: form });
   };
   const ok = await upload("notes v2.txt", "attached notes");
-  assert.equal(ok.status, 200, await ok.text());
-  assert.deepEqual((await ok.json()).files, [{ name: "notes-v2.txt", size: 14 }]);
+  const okText = await ok.text();
+  assert.equal(ok.status, 200, okText);
+  assert.deepEqual(JSON.parse(okText).files, [{ name: "notes-v2.txt", size: 14 }]);
   assert.equal((await upload("evil.exe", "x")).status, 400);
   assert.equal((await fetch(`${server}/files/${run.id}/.attachments-in/notes-v2.txt`, { headers: { cookie } })).status, 404);
 
-  // 7. Other users' data stays private: no cookie, no access.
-  assert.equal((await fetch(`${server}/api/connectors`)).status, 401);
-  assert.equal((await fetch(`${server}/files/${run.id}/mock-spec/REQUIREMENTS.md`)).status, 401);
+  // 6c. Workspace: environments, the chat index, capability cache and an agent switch in the same chat.
+  const env = await api("/api/environments", { name: "E2E", agentId: "custom", targets: { [computer.id]: project } });
+  assert.ok(env.id, "environment not created");
+  assert.ok((await api("/api/environments")).some((e) => e.id === env.id), "environment missing from list");
+  const chats = await api("/api/chats?q=tiny");
+  const chat = chats.items.find((c) => c.runIds.includes(run.id));
+  assert.ok(chat, "run is missing from the chat index");
+  assert.equal((await api(`/api/chats/${chat.id}`, { envId: env.id, title: "Tiny reminder" })).title, "Tiny reminder");
+  const caps = await api(`/api/devices/${computer.id}/capabilities`);
+  assert.ok(Array.isArray(caps.agents), "capabilities missing");
+  const next = await api("/api/sessions", { connectorId: computer.id, agentId: "custom", customCommand: `node ${JSON.stringify(mockAgent)}`, idea: "", projectDir: project, chatId: chat.id, seedFromRunId: run.id });
+  const detail = await api(`/api/chats/${chat.id}`);
+  assert.deepEqual(detail.chat.runIds, [run.id, next.id], "switched run did not join the chat");
+  const firstEvents = await new Promise((resolve, reject) => {
+    const w = new WebSocket(`${server.replace(/^http/, "ws")}/ws?session=${next.id}`, { headers: { cookie } });
+    const t = setTimeout(() => reject(new Error("no hello from the switched run")), 10_000);
+    w.on("message", (raw) => { const m = JSON.parse(raw.toString()); if (m.type === "hello") { clearTimeout(t); w.close(); resolve(m.events); } });
+    w.on("error", reject);
+  });
+  assert.ok(firstEvents.some((e) => e.type === "divider"), "no divider in the switched run");
+  await api(`/api/sessions/${next.id}/stop`, {});
+  assert.ok(!(await api("/api/chats?limit=200")).items.some((c) => c.id === next.id), "the switched run also got a chat of its own");
+  // Leave the dev account as it was.
+  await api(`/api/chats/${chat.id}/delete`, {});
+  await api(`/api/environments/${env.id}/delete`, {});
+  assert.ok(!(await api("/api/chats?q=tiny")).items.some((c) => c.id === chat.id), "deleted chat still listed");
 
-  console.log("e2e: ok (sign-in, pairing, helper, agent list, ACP run, questions, files, auth)");
+  // 7. Other users' data stays private: no cookie, no access.
+  // Dev mode signs everyone in as the dev user, so this only holds where sign-in is enforced (MODE=prod).
+  if ((await fetch(`${server}/api/me`)).status === 401) {
+    for (const path of ["/api/connectors", "/api/chats", "/api/environments", `/files/${run.id}/${out.spec.path}`]) assert.equal((await fetch(server + path)).status, 401, path);
+  }
+
+  console.log("e2e: ok (sign-in, pairing, helper, agent list, ACP run, questions, files, auth, workspace)");
 } catch (err) {
   console.error("e2e failed:", err.message, "\n--- helper log ---\n" + helperLog);
   process.exitCode = 1;

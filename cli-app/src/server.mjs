@@ -101,11 +101,12 @@ export function startServer({ port = 0, skillDir, defaultProject = process.cwd()
   function createSession(body) {
     const { agent, projectDir, command, args } = resolveTarget(body);
     const idea = String(body.idea ?? "").trim();
-    if (!idea) throw new Error("Describe the idea first.");
+    const seed = String(body.seed ?? "").trim();
+    if (!idea && !seed) throw new Error("Describe the idea first.");
 
-    const s = new Session({ agent, authMode: "cli", projectDir, idea, model: String(body.model ?? ""), effort: String(body.effort ?? ""), budgetUsd: Number(body.budgetUsd) || 0 });
+    const s = new Session({ agent, authMode: "cli", projectDir, idea, seed, model: String(body.model ?? ""), effort: String(body.effort ?? ""), budgetUsd: Number(body.budgetUsd) || 0 });
     // The idea is the first chat message, so the run reads like a conversation from the start.
-    s.emitEvent({ type: "text", role: "user", id: "idea", text: idea });
+    if (idea) s.emitEvent({ type: "text", role: "user", id: "idea", text: idea });
     // Install the conductor and the skills it runs into the project; the run reads the project's copy.
     let runDir = skillDir;
     try {
@@ -123,7 +124,7 @@ Using the copy bundled with clearspec.` });
     s.launch = { agent, command, args, runDir };
     s.started = new Promise((resolve) => { s.onLaunch = resolve; }); // messages sent before the agent exists wait for it
     sessions.set(s.id, s);
-    // With attachments coming (§6), hold the kickoff until the first one is saved or 30 s pass (a 10 MB upload goes browser → cloud → this computer).
+    // With attachments coming (§6), hold the kickoff until the first one is saved or 30 s pass (a 6 MB upload goes browser → cloud → this computer).
     const hold = Number(body.attachments) > 0
       ? new Promise((resolve) => { const t = setTimeout(resolve, 30_000); s.attachedOnce = () => { clearTimeout(t); resolve(); }; })
       : Promise.resolve();
@@ -276,7 +277,7 @@ Using the copy bundled with clearspec.` });
       if (am && req.method === "POST") {
         const s = sessions.get(am[1]);
         if (!s) return send(res, 404, { error: "session" });
-        const body = await readJson(req, 80e6); // 5 files of 10 MB, base64
+        const body = await readJson(req, 50e6); // 5 files of 6 MB, base64
         try { return send(res, 200, { files: s.saveAttachments(body.files) }); }
         catch (err) { return send(res, 400, { error: err.message }); }
       }

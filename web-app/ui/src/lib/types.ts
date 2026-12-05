@@ -143,3 +143,10 @@ export type SkillPreview = {
   skillMd: string
   problems: string[]
 }
+
+// ---------- workspace: chats and environments (shapes in lib/workspace.tsx) ----------
+
+export type ChatPage = { items: import("@/lib/workspace").Chat[]; next: string | null }
+
+/** GET /api/chats/:id: the chat and its runs, oldest first. */
+export type ChatDetail = { chat: import("@/lib/workspace").Chat; runs: SessionSummary[] }

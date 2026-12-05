@@ -13,6 +13,10 @@ const MAX_FILE = 900 * 1024; // Workers WebSocket messages are capped at 1 MiB
 const wsBase = (server) => server.replace(/^http/, "ws").replace(/\/$/, "");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
+// Full jitter: a random wait up to the exponential cap, so many helpers don't retry in lockstep.
+const backoff = (attempt) => Math.random() * Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+// Runs this process is bridging right now; sent in `hello` so the cloud can mark the others as interrupted.
+const liveRuns = new Set();
 
 // A long run outlives one connection: Wi-Fi changes, NAT idle timeouts and a sleeping laptop all kill it, usually without
 // any close event. Ping every PING_MS (the server answers protocol pings on its own); a connection that answered nothing
@@ -61,7 +65,13 @@ export async function startLocalEngine({ skillDir, defaultProject }) {
  *   runner → cloud: {t:"started", session} {t:"event", n, e} {t:"file", path, data, mtime} {t:"done"}
  *   cloud → runner: {t:"resume", received} {t:"cmd", cmd, body}
  */
-export async function bridgeRun({ engine, server, runId, runToken, body }) {
+export async function bridgeRun(args) {
+  liveRuns.add(args.runId);
+  try { return await relayRun(args); }
+  finally { liveRuns.delete(args.runId); }
+}
+
+async function relayRun({ engine, server, runId, runToken, body }) {
   const sent = []; // every upstream message, so a reconnect can resend what the cloud missed
   let up = null;
   let finished = false;
@@ -104,7 +114,7 @@ export async function bridgeRun({ engine, server, runId, runToken, body }) {
       await connect(); // settles when this connection closes
       if (finished) break;
       if (opened) attempt = 0; // it had connected, so start the backoff over
-      await sleep(Math.min(30_000, 1000 * 2 ** Math.min(attempt++, 5)));
+      await sleep(backoff(attempt++));
     }
   })();
   for (let i = 0; i < 50 && !up; i++) await sleep(200);
@@ -181,6 +191,22 @@ function writeConfig(c) {
   fs.writeFileSync(CONFIG, JSON.stringify(c, null, 2), { mode: 0o600 });
 }
 
+// The lock holds the pid of the window that is connected. A lock whose pid is gone is stale and gets replaced.
+const LOCK = path.join(path.dirname(CONFIG), "connect.lock");
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === "EPERM"; } };
+/** Returns the pid of another live connect window, or null after taking the lock for this process. */
+function takeConnectLock() {
+  let held = NaN;
+  try { held = Number(fs.readFileSync(LOCK, "utf8")); } catch {}
+  if (held && held !== process.pid && pidAlive(held)) return held;
+  fs.mkdirSync(path.dirname(LOCK), { recursive: true });
+  fs.writeFileSync(LOCK, String(process.pid));
+  process.once("exit", () => {
+    try { if (Number(fs.readFileSync(LOCK, "utf8")) === process.pid) fs.rmSync(LOCK, { force: true }); } catch {}
+  });
+  return null;
+}
+
 export async function connect({ code, server, project }) {
   let cfg = readConfig();
   if (code) {
@@ -198,6 +224,10 @@ export async function connect({ code, server, project }) {
   }
   if (!cfg?.token) throw new Error("This computer isn't paired yet. In the web app choose “Add a computer” and run the command it shows.");
 
+  // Two windows for one computer would take turns pushing each other off: only the first one connects.
+  const other = takeConnectLock();
+  if (other) { console.log(`\n  Already connected in another window (pid ${other}).\n`); return; }
+
   const skillDir = resolveSkillDir();
   if (!skillDir) throw new Error("clearspec skill not found next to the package.");
   const engine = await startLocalEngine({ skillDir, defaultProject: path.resolve(project ?? process.cwd()) });
@@ -205,18 +235,25 @@ export async function connect({ code, server, project }) {
 
   for (let attempt = 0; ; attempt++) {
     const ok = await new Promise((resolve) => {
-      const ws = new WebSocket(`${wsBase(cfg.server)}/ws/connector?token=${encodeURIComponent(cfg.token)}`);
+      // The header is what newer servers read; the query keeps older ones working.
+      const ws = new WebSocket(`${wsBase(cfg.server)}/ws/connector?token=${encodeURIComponent(cfg.token)}`, { headers: { Authorization: `Bearer ${cfg.token}` } });
       let alive = null;
+      let readyTimer = null;
+      let ready = false;
       ws.on("open", () => {
         attempt = 0;
-        log("Online.");
-        ws.send(JSON.stringify({ t: "hello", name: cfg.name, platform: `${process.platform}-${process.arch}`, version: VERSION, cwd: path.resolve(project ?? process.cwd()) }));
+        log("Connecting…");
+        ws.send(JSON.stringify({ t: "hello", name: cfg.name, platform: `${process.platform}-${process.arch}`, version: VERSION, cwd: path.resolve(project ?? process.cwd()), runs: [...liveRuns] }));
+        // Older Workers never send "ready", so fall back to "Online." after 10 s.
+        readyTimer = setTimeout(() => { if (!ready) { ready = true; log("Online."); } }, 10_000);
         alive = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ t: "ping" })), 25_000);
       });
       keepAlive(ws, "connection to the web app");
       ws.on("message", async (raw) => {
         const m = JSON.parse(raw.toString());
-        if (m.t === "start") {
+        if (m.t === "ready") {
+          if (!ready) { ready = true; clearTimeout(readyTimer); log("Online."); }
+        } else if (m.t === "start") {
           bridgeRun({ engine, server: cfg.server, runId: m.runId, runToken: m.runToken, body: m.body }).catch((err) => log("Run failed:", err.message));
         } else if (m.t === "rpc") {
           const routes = {
@@ -237,7 +274,7 @@ export async function connect({ code, server, project }) {
           process.exit(1);
         }
       });
-      ws.on("close", (codeNum) => { clearInterval(alive); resolve(codeNum === 4401 ? "rejected" : codeNum === 4000 ? "replaced" : "lost"); });
+      ws.on("close", (codeNum) => { clearInterval(alive); clearTimeout(readyTimer); resolve(codeNum === 4401 ? "rejected" : codeNum === 4000 ? "replaced" : "lost"); });
       ws.on("error", (err) => log("Connection problem:", err.message));
     });
     if (ok === "rejected") throw new Error("The server rejected this computer's token. Pair it again from the web app.");
@@ -246,7 +283,7 @@ export async function connect({ code, server, project }) {
       log("Another clearspec connect window took over this computer, so this one stopped taking new runs. Runs it already started keep going here; close this window when they're done.");
       return;
     }
-    const wait = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+    const wait = backoff(attempt);
     log(`Disconnected. Reconnecting in ${Math.round(wait / 1000)} s…`);
     await sleep(wait);
   }

@@ -16,6 +16,38 @@ export type Connector = {
   createdAt: number
 }
 
+/** A named place to start chats: an agent, model and effort, and the folder each computer uses for it. */
+export type Environment = {
+  id: string
+  name: string
+  agentId: string
+  model: string
+  effort: string
+  targets: Record<string, string>
+  createdAt: string
+}
+
+/** A conversation: one or more runs. `id` is the first run's id. `status` is the latest run's state. */
+export type Chat = {
+  id: string
+  title: string
+  envId: string | null
+  deviceId: string
+  agentId: string
+  agentName: string
+  model: string
+  projectDir: string
+  status: string
+  lastActivity: number
+  archived: boolean
+  runIds: string[]
+}
+
+/** First line of the idea, max 80 characters. */
+export function chatTitle(idea: string) {
+  return idea.split("\n")[0].trim().slice(0, 80) || "Untitled chat"
+}
+
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
 
 export class UserHub extends DurableObject<Env> {
@@ -27,6 +59,9 @@ export class UserHub extends DurableObject<Env> {
     this.sql = ctx.storage.sql
     this.sql.exec(`CREATE TABLE IF NOT EXISTS connectors (id TEXT PRIMARY KEY, name TEXT, platform TEXT, version TEXT, cwd TEXT, secret_hash TEXT, created REAL, last_seen REAL)`)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created REAL, json TEXT)`)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS environments (id TEXT PRIMARY KEY, name TEXT, json TEXT, created REAL)`)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT, env_id TEXT, device_id TEXT, agent_id TEXT, agent_name TEXT, model TEXT, project_dir TEXT, status TEXT, last_activity REAL, archived INTEGER DEFAULT 0, run_ids TEXT, deleted INTEGER DEFAULT 0)`)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS caps (device_id TEXT, agent_id TEXT, json TEXT, at REAL, PRIMARY KEY (device_id, agent_id))`)
   }
 
   // ---------- computers ----------
@@ -86,6 +121,194 @@ export class UserHub extends DurableObject<Env> {
     return this.sql.exec(`SELECT json FROM runs ORDER BY created DESC LIMIT ?`, limit).toArray().map((r) => JSON.parse(r.json as string))
   }
 
+  // ---------- environments ----------
+
+  listEnvironments(): Environment[] {
+    return this.sql.exec(`SELECT json FROM environments ORDER BY created`).toArray().map((r) => JSON.parse(r.json as string))
+  }
+
+  getEnvironment(id: string): Environment | null {
+    const r = this.sql.exec(`SELECT json FROM environments WHERE id = ?`, id).toArray()[0]
+    return r ? JSON.parse(r.json as string) : null
+  }
+
+  saveEnvironment(env: Environment) {
+    this.sql.exec(
+      `INSERT OR REPLACE INTO environments (id, name, json, created) VALUES (?, ?, ?, ?)`,
+      env.id, env.name, JSON.stringify(env), Date.parse(env.createdAt) || Date.now(),
+    )
+  }
+
+  /** Chats keep their envId; they just show under Recent once the environment is gone. */
+  deleteEnvironment(id: string) {
+    this.sql.exec(`DELETE FROM environments WHERE id = ?`, id)
+  }
+
+  // ---------- chats ----------
+
+  /** Every run without a chat gets one (id = the run's id). Tombstoned chats keep their run ids, so INSERT OR IGNORE
+   *  plus the "known" check keeps deleted chats from coming back. */
+  private backfillChats() {
+    const known = new Set<string>()
+    const rows = this.sql.exec(`SELECT id, run_ids FROM chats`).toArray()
+    const continued = new Set<string>() // runs that continue another chat (not its first run)
+    for (const r of rows) {
+      known.add(r.id as string)
+      for (const x of JSON.parse(r.run_ids as string) as string[]) { known.add(x); if (x !== r.id) continued.add(x) }
+    }
+    // An older build gave a continued run its own chat too; drop those duplicates (the run stays in its real chat).
+    for (const r of rows) if (continued.has(r.id as string)) this.sql.exec(`DELETE FROM chats WHERE id = ?`, r.id)
+    for (const r of this.sql.exec(`SELECT json, created FROM runs ORDER BY created`).toArray()) {
+      const s = JSON.parse(r.json as string) as RunSummary
+      if (known.has(s.id)) continue
+      this.sql.exec(
+        `INSERT OR IGNORE INTO chats (id, title, env_id, device_id, agent_id, agent_name, model, project_dir, status, last_activity, archived, run_ids, deleted)
+         VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0)`,
+        s.id, chatTitle(s.idea ?? ""), s.connectorId ?? "", s.agent, s.agentName, s.model ?? "", s.projectDir ?? "",
+        s.state ?? "done", r.created as number, JSON.stringify([s.id]),
+      )
+    }
+  }
+
+  private toChat(r: Record<string, any>): Chat {
+    return {
+      id: r.id, title: r.title, envId: r.env_id ?? null, deviceId: r.device_id, agentId: r.agent_id, agentName: r.agent_name,
+      model: r.model, projectDir: r.project_dir, status: r.status, lastActivity: Number(r.last_activity), archived: !!r.archived,
+      runIds: JSON.parse(r.run_ids as string),
+    }
+  }
+
+  listChats(o: { q?: string; env?: string; archived?: boolean; needs?: boolean; cursor?: string; limit: number }): { items: Chat[]; next: string | null } {
+    this.backfillChats()
+    const where = ["deleted = 0", o.archived ? "archived = 1" : "archived = 0"]
+    const args: unknown[] = []
+    if (o.needs) where.push(`status = 'waiting'`)
+    if (o.env) { where.push(`env_id = ?`); args.push(o.env) }
+    const q = o.q?.trim().toLowerCase()
+    if (q) {
+      const like = `%${q.replace(/[!%_]/g, (c) => "!" + c)}%`
+      where.push(`(lower(title) LIKE ? ESCAPE '!' OR env_id IN (SELECT id FROM environments WHERE lower(name) LIKE ? ESCAPE '!'))`)
+      args.push(like, like)
+    }
+    const cur = o.cursor ? /^(\d+(?:\.\d+)?):([a-f0-9]+)$/.exec(o.cursor) : null
+    if (cur) {
+      where.push(`(last_activity < ? OR (last_activity = ? AND id < ?))`)
+      args.push(Number(cur[1]), Number(cur[1]), cur[2])
+    }
+    const rows = this.sql.exec(
+      `SELECT * FROM chats WHERE ${where.join(" AND ")} ORDER BY last_activity DESC, id DESC LIMIT ?`, ...args, o.limit + 1,
+    ).toArray()
+    const items = rows.slice(0, o.limit).map((r) => this.toChat(r))
+    const last = items.at(-1)
+    return { items, next: rows.length > o.limit && last ? `${last.lastActivity}:${last.id}` : null }
+  }
+
+  getChat(id: string): Chat | null {
+    this.backfillChats()
+    const r = this.sql.exec(`SELECT * FROM chats WHERE id = ? AND deleted = 0`, id).toArray()[0]
+    return r ? this.toChat(r) : null
+  }
+
+  updateChat(id: string, patch: { title?: string; archived?: boolean; envId?: string | null }): Chat | null {
+    const c = this.getChat(id)
+    if (!c) return null
+    const title = patch.title?.trim().slice(0, 80) || c.title
+    const archived = patch.archived ?? c.archived
+    const envId = patch.envId !== undefined ? patch.envId : c.envId
+    this.sql.exec(`UPDATE chats SET title = ?, archived = ?, env_id = ? WHERE id = ?`, title, archived ? 1 : 0, envId, id)
+    return this.getChat(id)
+  }
+
+  addChat(s: RunSummary, envId: string | null) {
+    this.sql.exec(
+      `INSERT INTO chats (id, title, env_id, device_id, agent_id, agent_name, model, project_dir, status, last_activity, archived, run_ids, deleted)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0)`,
+      s.id, chatTitle(s.idea), envId, s.connectorId ?? "", s.agent, s.agentName, s.model ?? "", s.projectDir ?? "",
+      s.state, Date.now(), JSON.stringify([s.id]),
+    )
+  }
+
+  /** A new run continues the chat: it becomes the latest run, and the chat takes its agent and folder. */
+  appendRun(chatId: string, s: RunSummary) {
+    const c = this.getChat(chatId)
+    if (!c) return
+    this.sql.exec(
+      `UPDATE chats SET run_ids = ?, device_id = ?, agent_id = ?, agent_name = ?, model = ?, project_dir = ?, status = ?, last_activity = ? WHERE id = ?`,
+      JSON.stringify([...c.runIds, s.id]), s.connectorId ?? "", s.agent, s.agentName, s.model ?? "", s.projectDir ?? "", s.state, Date.now(), chatId,
+    )
+  }
+
+  /** Run state changes. Only the chat's latest run sets the chat's status. */
+  touchChat(runId: string, patch: { status?: string; lastActivity?: number }) {
+    const r = this.sql.exec(
+      `SELECT id, run_ids, status, last_activity FROM chats WHERE deleted = 0 AND EXISTS (SELECT 1 FROM json_each(chats.run_ids) WHERE value = ?)`, runId,
+    ).toArray()[0]
+    if (!r) return
+    const latest = (JSON.parse(r.run_ids as string) as string[]).at(-1) === runId
+    const status = latest && patch.status ? patch.status : (r.status as string)
+    const last = Math.max(Number(r.last_activity) || 0, patch.lastActivity ?? 0)
+    this.sql.exec(`UPDATE chats SET status = ?, last_activity = ? WHERE id = ?`, status, last, r.id)
+  }
+
+  /** Deletes the chat's run index rows; the row stays with deleted=1 as a tombstone. */
+  tombstoneChat(id: string) {
+    const r = this.sql.exec(`SELECT run_ids FROM chats WHERE id = ?`, id).toArray()[0]
+    if (!r) return
+    for (const rid of JSON.parse(r.run_ids as string) as string[]) this.sql.exec(`DELETE FROM runs WHERE id = ?`, rid)
+    this.sql.exec(`UPDATE chats SET deleted = 1 WHERE id = ?`, id)
+  }
+
+  runSummary(id: string): RunSummary | null {
+    const r = this.sql.exec(`SELECT json FROM runs WHERE id = ?`, id).toArray()[0]
+    return r ? JSON.parse(r.json as string) : null
+  }
+
+  // ---------- capabilities (agents and models per computer, from the last agent-info answer) ----------
+
+  saveCaps(deviceId: string, agentId: string, data: unknown) {
+    this.sql.exec(`INSERT OR REPLACE INTO caps (device_id, agent_id, json, at) VALUES (?, ?, ?, ?)`, deviceId, agentId, JSON.stringify(data ?? {}), Date.now())
+  }
+
+  capabilities(deviceId: string): { agents: Record<string, unknown>[]; at: number } {
+    const rows = this.sql.exec(`SELECT agent_id, json, at FROM caps WHERE device_id = ?`, deviceId).toArray()
+    const agents = rows.map((r) => {
+      const info = (JSON.parse((r.json as string) ?? "{}") ?? {}) as Record<string, any>
+      const models = Array.isArray(info.models)
+        ? info.models.map((m: any) => ({
+          id: String(m.id ?? m.value ?? ""),
+          label: String(m.label ?? m.name ?? m.id ?? m.value ?? ""),
+          ...(Array.isArray(m.efforts) ? { efforts: m.efforts } : {}),
+        }))
+        : []
+      return {
+        id: r.agent_id as string,
+        name: r.agent_id as string,
+        available: !info.error,
+        ...(info.signedIn !== undefined ? { signedIn: !!info.signedIn } : {}),
+        models,
+        ...(info.defaultModel ? { defaultModel: String(info.defaultModel) } : {}),
+      }
+    })
+    return { agents, at: rows.reduce((m, r) => Math.max(m, Number(r.at) || 0), 0) }
+  }
+
+  /** A computer said hello with the runs it still holds. Its live chats whose latest run isn't among them have ended. */
+  private reconcileLive(deviceId: string, live: string[]) {
+    const rows = this.sql.exec(
+      `SELECT run_ids FROM chats WHERE deleted = 0 AND device_id = ? AND status IN ('starting','running','waiting')`, deviceId,
+    ).toArray()
+    for (const r of rows) {
+      const latest = (JSON.parse(r.run_ids as string) as string[]).at(-1)
+      if (!latest || live.includes(latest)) continue
+      const stub = this.env.RUN.get(this.env.RUN.idFromName(latest)) as any
+      this.ctx.waitUntil(
+        Promise.resolve(stub.interrupt())
+          .then((state: string | undefined) => { if (state) this.touchChat(latest, { status: state }) })
+          .catch(() => { /* run gone; the chat keeps its last status */ }),
+      )
+    }
+  }
+
   // ---------- connector WebSocket ----------
 
   async fetch(req: Request) {
@@ -112,6 +335,9 @@ export class UserHub extends DurableObject<Env> {
     if (m.t === "hello") {
       this.sql.exec(`UPDATE connectors SET name = ?, platform = ?, version = ?, cwd = ?, last_seen = ? WHERE id = ?`,
         String(m.name ?? "").slice(0, 80), String(m.platform ?? ""), String(m.version ?? ""), String(m.cwd ?? ""), Date.now(), id)
+      ws.send(JSON.stringify({ t: "ready" }))
+      // Helpers from before this field existed don't send `runs`; then there is nothing to reconcile.
+      if (Array.isArray(m.runs)) this.reconcileLive(id, m.runs.map(String))
     } else if (m.t === "rpc-result") {
       const p = this.pending.get(m.id)
       if (!p) return

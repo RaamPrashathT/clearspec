@@ -4,10 +4,10 @@ import { Composer, addSkillNotes } from "@/components/app/composer"
 import { DocPane } from "@/components/app/preview-pane"
 import { Split } from "@/components/app/split"
 import { ApprovalDock, QuestionDock, StopButton } from "@/components/app/question-dock"
-import { PageHeader } from "@/components/app/run-header"
+import { MeContext, PageHeader } from "@/components/app/run-header"
 import { Timeline } from "@/components/app/timeline"
 import { RunSkills, SkillsPanel, SkillsSidebar, useSkillCommands } from "@/components/app/skills-panel"
-import { pendingItem, useRun } from "@/hooks/use-run"
+import { pendingItem, useRun, type RunState } from "@/hooks/use-run"
 import { api, baseName, loadForm, resetText, saveForm, uploadAttachments } from "@/lib/api"
 import type { Config, ModelOption, Pending, ProbeInfo, Slots } from "@/lib/types"
 
@@ -17,8 +17,20 @@ const EXAMPLES = [
   { label: "Safe git branch cleanup", idea: "A CLI that cleans up merged git branches safely" },
 ]
 
+/** Drafts are kept per signed-in user, so a different GitHub login never sees them. Files are not kept, only a flag. */
+const draftKey = (login: string) => `clearspec:draft:${login}`
+const draftFilesKey = (login: string) => `clearspec:draft-files:${login}`
+function readStorage(key: string): string {
+  try { return localStorage.getItem(key) ?? "" } catch { return "" }
+}
+function writeStorage(key: string, value: string | null) {
+  try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key) } catch { /* private mode */ }
+}
+
 /** Before a run exists: type the idea, pick model / effort / limit. The live probe lists this agent's real models. */
 export function DraftView({ config, pending, onStarted, onHome }: { config: Config; pending: Pending; onStarted: (id: string) => void; onHome: () => void }) {
+  const me = React.useContext(MeContext)
+  const login = me?.login ?? ""
   const isClaudeSdk = pending.agentId === "claude"
   const who = config.agents.find((a) => a.id === pending.agentId)?.name ?? "Agent"
   const key = pending.agentId
@@ -26,9 +38,20 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
   const [model, setModel] = React.useState("")
   const [effort, setEffort] = React.useState<string>(loadForm().effort ?? "")
   const [budget, setBudget] = React.useState<string>(loadForm().budget ?? "")
-  const [idea, setIdea] = React.useState("")
+  // The idea is restored from the last draft; the flag says files were attached before a reload (shown once).
+  const [idea, setIdea] = React.useState(() => (login ? readStorage(draftKey(login)) : ""))
+  const [lostFiles, setLostFiles] = React.useState(() => (login ? readStorage(draftFilesKey(login)) === "1" : false))
   const [error, setError] = React.useState("")
   const [starting, setStarting] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!login) return
+    const t = setTimeout(() => writeStorage(draftKey(login), idea.trim() ? idea : null), 300)
+    return () => clearTimeout(t)
+  }, [idea, login])
+  const onFilesChange = React.useCallback((n: number) => {
+    if (login) writeStorage(draftFilesKey(login), n ? "1" : null)
+  }, [login])
   // The skills for each step, remembered per project folder.
   const [slots, setSlotsState] = React.useState<Slots | null>(() => loadForm().slots?.[pending.projectDir] ?? null)
   const commands = useSkillCommands(pending.connectorId, pending.projectDir, pending.connectorName)
@@ -60,6 +83,8 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
     saveForm({ models: { ...(loadForm().models ?? {}), ...(model ? { [key]: model } : {}) }, effort: e, budget })
     try {
       const s = await api<{ id: string }>("/api/sessions", { ...pending, idea: text, model, effort: e, budgetUsd: Number(budget) || undefined, ...(slots ? { slots } : {}), ...(files.length ? { attachments: files.length } : {}) })
+      if (login) { writeStorage(draftKey(login), null); writeStorage(draftFilesKey(login), null) }
+      setLostFiles(false)
       // The run holds its kickoff briefly for these; a failed upload shouldn't lose the run.
       if (files.length) await uploadAttachments(s.id, files).catch(() => {})
       onStarted(s.id)
@@ -79,10 +104,11 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
           <h1 className="text-xl font-semibold tracking-tight">What do you want to spec?</h1>
           <div className="grid gap-2">
             {error && <p role="alert" className="text-destructive">{error}</p>}
+            {lostFiles && <p className="text-xs text-muted-foreground">Re-attach your files. Attachments aren't saved with the draft.</p>}
             <Composer
               placeholder="Describe the product or feature. A sentence is enough; the interview fills in the rest."
               sendLabel="Start" onSend={start} disabled={starting} rows={5}
-              value={idea} onValueChange={setIdea}
+              value={idea} onValueChange={setIdea} onFilesChange={onFilesChange}
               models={info?.models ?? null} modelsLoading={!info} model={model} onModelChange={setModel}
               efforts={efforts} effort={efforts?.includes(effort) ? effort : ""} onEffortChange={setEffort}
               budget={budget} onBudgetChange={setBudget} commands={commands}
@@ -116,21 +142,39 @@ export function DraftView({ config, pending, onStarted, onHome }: { config: Conf
   )
 }
 
-export function RunView({ runId, onHome }: { runId: string; onHome: () => void }) {
-  const { state } = useRun(runId)
-  const pending = pendingItem(state.items)
-  const busy = ["running", "starting"].includes(state.status) && !pending
-  const o = state.outputs
-  // The right panel holds the skills until a document exists, then switches between Spec, Mockups and Skills.
-  const showDocs = Boolean(o && (o.spec || o.mockups))
-  // Narrow screens have no room for the split, so one side shows at a time.
-  const [docsOnly, setDocsOnly] = React.useState(false)
+/** Busy: the agent is working and nothing is waiting on the developer. */
+export function isBusy(state: RunState) {
+  return ["running", "starting"].includes(state.status) && !pendingItem(state.items)
+}
 
-  // Tab title tells you when it's your move, even from another tab.
-  React.useEffect(() => {
-    document.title = state.status === "waiting" ? "● Needs you · clearspec" : state.status === "idle" ? "● Your turn · clearspec" : busy ? "Working… · clearspec" : "clearspec"
-    return () => { document.title = "clearspec" }
-  }, [state.status, busy])
+/**
+ * One run's conversation: timeline, the question and approval docks, and the composer. The legacy run page and the chat
+ * view both render it; the page header and right panel belong to the caller.
+ */
+export function RunBody({ runId, state, legacy = false, under, above, top, docsOnly = false, locked = false, onSetup }: {
+  runId: string
+  state: RunState
+  /** The legacy page: the model menu sits in the composer, and switching sends the model command. */
+  legacy?: boolean
+  /** Chat: the agent and model picker row, under the composer. */
+  under?: React.ReactNode
+  /** Chat: a notice above the composer (e.g. the run was interrupted). */
+  above?: React.ReactNode
+  /** Chat: text above the timeline, such as the earlier runs. */
+  top?: React.ReactNode
+  /** Narrow screens: the documents are showing, so the interview docks are not active. */
+  docsOnly?: boolean
+  /** The composer cannot send (e.g. the run was interrupted). */
+  locked?: boolean
+  onSetup: () => void
+}) {
+  const pending = pendingItem(state.items)
+  const busy = isBusy(state)
+  // Stop and Continue only make sense while the run is alive.
+  const live = !["done", "stopped", "error", "interrupted"].includes(state.status)
+  const u = state.usage
+  // Cost stays out of the way until the run is close to its limit.
+  const nearLimit = Boolean(u?.budgetUsd && u.costUsd >= 0.8 * u.budgetUsd)
 
   // A click that the server refuses (runner offline, run already ended...) must say so, not do nothing.
   const [problem, setProblem] = React.useState("")
@@ -164,11 +208,6 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
   }
   const switchModel = (value: string) => { call(`/api/sessions/${runId}/model`, { value }) }
 
-  // Stop and Continue only make sense while the run is alive.
-  const live = !["done", "stopped", "error"].includes(state.status)
-  const skills = state.session && (
-    <RunSkills runId={runId} connectorId={state.session.connectorId} projectDir={state.session.projectDir} slots={state.session.slots} disabled={!live} />
-  )
   const computerName = state.session?.where?.replace(/^Your computer: /, "")
   const commands = useSkillCommands(state.session?.connectorId, state.session?.projectDir ?? "", computerName)
   // Restore and Edit: the runner puts the files and the chat back to before that message. An edit is sent from there.
@@ -176,10 +215,61 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
     restore: (eid: string) => call(`/api/sessions/${runId}/rewind`, { id: eid }),
     edit: (eid: string, text: string) => call(`/api/sessions/${runId}/rewind`, { id: eid, text: addSkillNotes(text, commands) }),
   } : undefined
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <Timeline
+        items={state.items} busy={busy} rewind={rewind} top={top}
+        working={state.status === "starting" ? "Starting the agent…" : state.working}
+        onStop={stop} onSetup={onSetup}
+      />
+      <div className="mx-auto grid w-full max-w-3xl shrink-0 grid-cols-[minmax(0,1fr)] gap-1.5 px-3 pb-3">
+        {problem && <p role="alert" className="text-destructive">Couldn't send that: {problem}</p>}
+        {!pending && above}
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          {nearLimit && u && <span className="font-mono text-xs text-warn">${u.costUsd.toFixed(2)} of ${u.budgetUsd!.toFixed(2)}</span>}
+          {pending?.kind === "approval" && <span className="ms-auto"><StopButton onStop={interrupt} /></span>}
+        </div>
+        {pending?.kind === "question" && <QuestionDock key={pending.id} runId={runId} item={pending} active={!docsOnly} onStop={interrupt} />}
+        {pending?.kind === "approval" && <ApprovalDock key={pending.id} runId={runId} item={pending} active={!docsOnly} />}
+        {!pending && (
+          <>
+            <Composer
+              placeholder="Reply to the agent (Enter to send, Shift+Enter for a new line)"
+              sendLabel="Send" onSend={send} running={busy} onStop={live ? interrupt : undefined} disabled={locked}
+              onContinue={state.status === "idle" ? () => send("Continue.") : undefined} commands={commands}
+              models={legacy ? state.models?.options ?? null : null} model={state.models?.current ?? ""}
+              onModelChange={legacy && state.models && state.models.options.length > 1 ? switchModel : undefined}
+            />
+            {under}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function RunView({ runId, onHome }: { runId: string; onHome: () => void }) {
+  const { state } = useRun(runId)
+  const busy = isBusy(state)
+  const o = state.outputs
+  // The right panel holds the skills until a document exists, then switches between Spec, Mockups and Skills.
+  const showDocs = Boolean(o && (o.spec || o.mockups))
+  // Narrow screens have no room for the split, so one side shows at a time.
+  const [docsOnly, setDocsOnly] = React.useState(false)
+
+  // Tab title tells you when it's your move, even from another tab.
+  React.useEffect(() => {
+    document.title = state.status === "waiting" ? "● Needs you · clearspec" : state.status === "idle" ? "● Your turn · clearspec" : busy ? "Working… · clearspec" : "clearspec"
+    return () => { document.title = "clearspec" }
+  }, [state.status, busy])
+
+  // Stop and Continue only make sense while the run is alive.
+  const live = !["done", "stopped", "error"].includes(state.status)
+  const skills = state.session && (
+    <RunSkills runId={runId} connectorId={state.session.connectorId} projectDir={state.session.projectDir} slots={state.session.slots} disabled={!live} />
+  )
   const status = state.connected ? state.status : state.session ? "reconnecting" : "starting"
-  const u = state.usage
-  // Cost stays out of the way until the run is close to its limit.
-  const nearLimit = Boolean(u?.budgetUsd && u.costUsd >= 0.8 * u.budgetUsd)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -193,29 +283,7 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
         <Split
           showRight={docsOnly}
           right={showDocs && o ? <DocPane runId={runId} outputs={o} skills={skills} /> : null}
-          left={
-            <>
-              <Timeline items={state.items} busy={busy} rewind={rewind} working={state.status === "starting" ? "Starting the agent…" : state.working} onStop={stop} onSetup={onHome} />
-              <div className="mx-auto grid w-full max-w-3xl shrink-0 grid-cols-[minmax(0,1fr)] gap-1.5 px-3 pb-3">
-                {problem && <p role="alert" className="text-destructive">Couldn't send that: {problem}</p>}
-                <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                  {nearLimit && u && <span className="font-mono text-xs text-warn">${u.costUsd.toFixed(2)} of ${u.budgetUsd!.toFixed(2)}</span>}
-                  {pending?.kind === "approval" && <span className="ms-auto"><StopButton onStop={interrupt} /></span>}
-                </div>
-                {pending?.kind === "question" && <QuestionDock key={pending.id} runId={runId} item={pending} active={!docsOnly} onStop={interrupt} />}
-                {pending?.kind === "approval" && <ApprovalDock key={pending.id} runId={runId} item={pending} active={!docsOnly} />}
-                {!pending && (
-                  <Composer
-                    placeholder="Reply to the agent (Enter to send, Shift+Enter for a new line)"
-                    sendLabel="Send" onSend={send} running={busy} onStop={live ? interrupt : undefined}
-                    onContinue={state.status === "idle" ? () => send("Continue.") : undefined} commands={commands}
-                    models={state.models?.options ?? null} model={state.models?.current ?? ""}
-                    onModelChange={state.models && state.models.options.length > 1 ? switchModel : undefined}
-                  />
-                )}
-              </div>
-            </>
-          }
+          left={<RunBody runId={runId} state={state} legacy docsOnly={docsOnly} onSetup={onHome} />}
         />
         {!showDocs && <SkillsSidebar className="hidden lg:flex">{skills}</SkillsSidebar>}
       </div>
