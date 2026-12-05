@@ -1,0 +1,1 @@
+root = App("Kit", [Nav("Inputs", "SCR-inputs"), Nav("Display", "SCR-display"), Nav("Data", "SCR-data"), Nav("Patterns", "SCR-patterns"), Nav("Charts", "SCR-charts")], "Sam Lee", "Design")

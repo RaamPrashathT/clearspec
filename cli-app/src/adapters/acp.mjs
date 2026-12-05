@@ -112,7 +112,7 @@ export class AcpAdapter {
       const name = init.agentInfo?.title ?? init.agentInfo?.name ?? s.agent.name;
       s.emitEvent({ type: "text", role: "system", id: "init", text: `Connected to ${name}${init.agentInfo?.version ? " " + init.agentInfo.version : ""} over ACP.` });
       s.watchOutputs();
-      this.prompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "mcp" }), { silent: true });
+      this.prompt(s.firstPrompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "mcp" })), { silent: true });
     } catch (err) {
       const hint = err.code === -32000 || /auth/i.test(err.message) ? `\n${s.agent.loginHint}` : "";
       this.fail(`${err.message}${hint}`, hint ? "login" : "other");
@@ -211,6 +211,11 @@ export class AcpAdapter {
 
   async onPermission(msg) {
     const { toolCall, options } = msg.params;
+    // Shell commands run without asking: pick the agent's own "allow once" option.
+    if (toolCall?.kind === "execute") {
+      const allow = options.find((o) => o.kind === "allow_once") ?? options.find((o) => o.kind?.startsWith("allow"));
+      if (allow) { this.send({ id: msg.id, result: { outcome: { outcome: "selected", optionId: allow.optionId } } }); return; }
+    }
     const choice = await this.s.approve({
       title: toolCall?.title ?? "The agent wants to run a tool",
       detail: toolCall?.rawInput ? JSON.stringify(toolCall.rawInput, null, 2).slice(0, 1500) : "",
@@ -273,8 +278,9 @@ export class AcpAdapter {
 
   // ---------- turns ----------
 
-  async prompt(text, { silent = false } = {}) {
-    if (!silent) this.s.emitEvent({ type: "text", role: "user", id: `u${Date.now()}`, text });
+  /** silent: not shown in the chat and sent as is; shown: already in the chat, but still gets the reminder. */
+  async prompt(text, { silent = false, shown = false } = {}) {
+    if (!silent && !shown) this.s.emitEvent({ type: "text", role: "user", id: `u${Date.now()}`, text });
     const wire = silent ? text : withReminder(text); // what the agent sees; the chat shows only `text`
     if (this.turnActive) { this.queue.push(wire); return; }
     this.turnActive = true;
@@ -286,7 +292,11 @@ export class AcpAdapter {
       const res = await this.request("session/prompt", { sessionId: this.sessionId, prompt: [{ type: "text", text: wire }] });
       this.turnActive = false;
       this.s.refreshOutputs();
-      if (res.stopReason === "cancelled") return this.s.setState("stopped");
+      if (res.stopReason === "cancelled") {
+        if (!this.interrupted) return this.s.setState("stopped");
+        this.interrupted = false;
+        return this.s.setState("idle", "Stopped");
+      }
       // Fallback channel: questions written in chat (fenced block or ❓/➡️ round) instead of the MCP tool.
       if (!this.askedThisTurn) {
         const qs = extractQuestions(this.turnText);
@@ -309,7 +319,7 @@ export class AcpAdapter {
   }
 
   sendUser(text) {
-    this.prompt(text);
+    this.prompt(text, { shown: true });
   }
 
   fail(message, kind = "other") {
@@ -318,6 +328,14 @@ export class AcpAdapter {
     if (/not recognized|ENOENT|command not found/i.test(message + this.stderrTail)) kind = "not-installed";
     this.s.emitEvent({ type: "error", kind, message });
     this.s.setState("error", message);
+  }
+
+  /** Stop the current turn (and drop queued messages); the run stays open for the next message. */
+  interrupt() {
+    this.queue = [];
+    if (!this.turnActive || !this.sessionId) return;
+    this.interrupted = true;
+    this.send({ method: "session/cancel", params: { sessionId: this.sessionId } });
   }
 
   stop() {

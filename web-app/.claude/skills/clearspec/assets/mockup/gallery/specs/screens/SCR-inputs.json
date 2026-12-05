@@ -1,0 +1,382 @@
+{
+ "id": "SCR-inputs",
+ "title": "Inputs",
+ "serves": [
+  "KIT"
+ ],
+ "body": [
+  {
+   "type": "heading",
+   "text": "Inputs",
+   "level": 1,
+   "sub": "Buttons, fields and choice controls",
+   "actions": [
+    {
+     "type": "button",
+     "label": "Open dialog",
+     "variant": "secondary",
+     "size": "sm"
+    },
+    {
+     "type": "button",
+     "label": "New item",
+     "variant": "primary",
+     "icon": "plus"
+    }
+   ]
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Button · IconButton · Dropdown · Segmented",
+     "children": [
+      {
+       "type": "row",
+       "children": [
+        {
+         "type": "button",
+         "label": "Primary",
+         "variant": "primary"
+        },
+        {
+         "type": "button",
+         "label": "Secondary"
+        },
+        {
+         "type": "button",
+         "label": "Ghost",
+         "variant": "ghost"
+        },
+        {
+         "type": "button",
+         "label": "Delete",
+         "variant": "danger",
+         "icon": "trash"
+        }
+       ],
+       "gap": 2,
+       "align": "center",
+       "justify": "start",
+       "wrap": true
+      },
+      {
+       "type": "row",
+       "children": [
+        {
+         "type": "button",
+         "label": "Small",
+         "variant": "secondary",
+         "size": "sm"
+        },
+        {
+         "type": "button",
+         "label": "Large",
+         "variant": "primary",
+         "icon": "arrow-right",
+         "size": "lg"
+        },
+        {
+         "type": "button",
+         "label": "Disabled",
+         "variant": "secondary",
+         "disabled": true
+        }
+       ],
+       "gap": 2,
+       "align": "center",
+       "justify": "start",
+       "wrap": true
+      },
+      {
+       "type": "row",
+       "children": [
+        {
+         "type": "button",
+         "icon": "edit",
+         "variant": "secondary"
+        },
+        {
+         "type": "button",
+         "icon": "share",
+         "variant": "secondary"
+        },
+        {
+         "type": "button",
+         "icon": "more",
+         "variant": "ghost"
+        },
+        {
+         "type": "dropdown",
+         "label": "Options",
+         "items": [
+          {
+           "label": "Edit",
+           "icon": "edit",
+           "danger": false,
+           "hint": "E"
+          },
+          {
+           "label": "Duplicate",
+           "icon": "copy"
+          },
+          {
+           "divider": true
+          },
+          {
+           "label": "Delete",
+           "icon": "trash",
+           "danger": true
+          }
+         ]
+        },
+        {
+         "type": "segmented",
+         "items": [
+          "Day",
+          "Week",
+          "Month"
+         ],
+         "active": 1
+        }
+       ],
+       "gap": 2,
+       "align": "center",
+       "justify": "start",
+       "wrap": true
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "Input · Textarea · Select",
+     "children": [
+      {
+       "type": "grid",
+       "children": [
+        {
+         "type": "input",
+         "label": "Full name",
+         "placeholder": "Jane Doe",
+         "value": "Priya Raman",
+         "required": true
+        },
+        {
+         "type": "input",
+         "label": "Email",
+         "placeholder": "you@company.com",
+         "icon": "mail",
+         "help": "We never share it"
+        },
+        {
+         "type": "input",
+         "label": "Search",
+         "placeholder": "Search people",
+         "icon": "search"
+        },
+        {
+         "type": "input",
+         "label": "Amount",
+         "placeholder": "0.00",
+         "value": "1,250",
+         "error": "Must be under 1,000",
+         "required": false,
+         "suffix": "USD"
+        }
+       ],
+       "cols": 2,
+       "gap": 3
+      },
+      {
+       "type": "select",
+       "label": "Team",
+       "options": [
+        "Engineering",
+        "Design",
+        "Finance"
+       ]
+      },
+      {
+       "type": "textarea",
+       "label": "Notes",
+       "placeholder": "Anything we should know?",
+       "rows": 2
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Checkbox · Radio · Toggle · Chips",
+     "children": [
+      {
+       "type": "checkbox",
+       "label": "Email me a weekly summary",
+       "checked": true,
+       "help": "Sent every Monday at 9:00"
+      },
+      {
+       "type": "checkbox",
+       "label": "Include weekends"
+      },
+      {
+       "type": "radio",
+       "label": "Monthly billing",
+       "name": "bill",
+       "checked": true
+      },
+      {
+       "type": "radio",
+       "label": "Yearly billing (2 months free)",
+       "name": "bill"
+      },
+      {
+       "type": "toggle",
+       "label": "Two-factor authentication",
+       "on": true,
+       "help": "Required for admins"
+      },
+      {
+       "type": "chips",
+       "items": [
+        "Food",
+        "Culture",
+        "Beaches",
+        "Nightlife",
+        "Hiking"
+       ],
+       "selected": [
+        0,
+        1
+       ],
+       "label": "Interests",
+       "icons": [
+        null,
+        null,
+        "sun",
+        "zap",
+        "map-pin"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "TagInput · Stepper · Slider · Choices",
+     "children": [
+      {
+       "type": "tag-input",
+       "label": "Destinations",
+       "tags": [
+        "Lisbon",
+        "Porto"
+       ],
+       "placeholder": "Add a city…"
+      },
+      {
+       "type": "grid",
+       "children": [
+        {
+         "type": "stepper",
+         "label": "Adults",
+         "value": 2
+        },
+        {
+         "type": "stepper",
+         "label": "Rooms",
+         "value": 1
+        }
+       ],
+       "cols": 2,
+       "gap": 3
+      },
+      {
+       "type": "slider",
+       "label": "Budget per person",
+       "min": 0,
+       "max": 5000,
+       "from": 1000,
+       "to": 2500,
+       "prefix": "$"
+      },
+      {
+       "type": "slider",
+       "label": "Volume",
+       "min": 0,
+       "max": 100,
+       "from": 65,
+       "suffix": "%"
+      },
+      {
+       "type": "choices",
+       "items": [
+        "Boutique hotel",
+        "Apartment",
+        "Resort"
+       ],
+       "selected": [
+        0
+       ],
+       "label": "Stay",
+       "icons": [
+        "bed",
+        "home",
+        "sun"
+       ]
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "dialog": {
+   "label": "Dialog",
+   "overlay": {
+    "type": "dialog",
+    "title": "Delete 3 invoices?",
+    "children": [
+     {
+      "type": "text",
+      "text": "They move to trash for 30 days, then they are gone."
+     },
+     {
+      "type": "checkbox",
+      "label": "Also notify the vendor",
+      "checked": true
+     }
+    ],
+    "actions": [
+     {
+      "type": "button",
+      "label": "Cancel",
+      "variant": "ghost"
+     },
+     {
+      "type": "button",
+      "label": "Delete",
+      "variant": "danger"
+     }
+    ],
+    "description": "This can be undone from Trash"
+   }
+  },
+  "toast": {
+   "label": "Toast",
+   "overlay": {
+    "type": "toast",
+    "text": "Changes saved"
+   }
+  }
+ }
+}

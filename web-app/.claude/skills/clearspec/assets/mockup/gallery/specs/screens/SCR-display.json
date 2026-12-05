@@ -1,0 +1,370 @@
+{
+ "id": "SCR-display",
+ "title": "Display",
+ "serves": [
+  "KIT"
+ ],
+ "body": [
+  {
+   "type": "heading",
+   "text": "Display",
+   "level": 1,
+   "sub": "Text, status, people and feedback"
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Heading · Text · Link · Icon",
+     "children": [
+      {
+       "type": "heading",
+       "text": "Section heading",
+       "level": 2,
+       "sub": "With a one-line subtitle"
+      },
+      {
+       "type": "heading",
+       "text": "Small heading",
+       "level": 3
+      },
+      {
+       "type": "text",
+       "text": "Body text reads like this: calm, 14px, comfortable line height."
+      },
+      {
+       "type": "text",
+       "text": "Muted secondary text for context.",
+       "muted": true
+      },
+      {
+       "type": "text",
+       "text": "Small print",
+       "muted": true,
+       "size": "sm"
+      },
+      {
+       "type": "row",
+       "children": [
+        {
+         "type": "link",
+         "label": "Text link",
+         "to": "SCR-data"
+        },
+        {
+         "type": "link",
+         "label": "External",
+         "external": true
+        }
+       ],
+       "gap": 4
+      },
+      {
+       "type": "row",
+       "children": [
+        {
+         "type": "icon",
+         "name": "calendar"
+        },
+        {
+         "type": "icon",
+         "name": "users"
+        },
+        {
+         "type": "icon",
+         "name": "chart"
+        },
+        {
+         "type": "icon",
+         "name": "bell"
+        },
+        {
+         "type": "icon",
+         "name": "globe"
+        },
+        {
+         "type": "icon",
+         "name": "star"
+        },
+        {
+         "type": "icon",
+         "name": "heart"
+        },
+        {
+         "type": "icon",
+         "name": "map-pin"
+        },
+        {
+         "type": "icon",
+         "name": "wifi"
+        },
+        {
+         "type": "icon",
+         "name": "download"
+        },
+        {
+         "type": "icon",
+         "name": "refresh"
+        },
+        {
+         "type": "icon",
+         "name": "lock"
+        }
+       ],
+       "gap": 3
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "Badge · Tabs · Steps · Progress",
+     "children": [
+      {
+       "type": "row",
+       "children": [
+        {
+         "type": "badge",
+         "label": "Neutral"
+        },
+        {
+         "type": "badge",
+         "label": "Paid",
+         "tone": "success"
+        },
+        {
+         "type": "badge",
+         "label": "Overdue",
+         "tone": "danger"
+        },
+        {
+         "type": "badge",
+         "label": "Pending",
+         "tone": "warning"
+        },
+        {
+         "type": "badge",
+         "label": "Scheduled",
+         "tone": "info"
+        },
+        {
+         "type": "badge",
+         "label": "Solid",
+         "tone": "solid"
+        },
+        {
+         "type": "badge",
+         "label": "Outline",
+         "tone": "outline"
+        },
+        {
+         "type": "badge",
+         "label": "Draft",
+         "tone": "dashed"
+        }
+       ],
+       "gap": 2,
+       "align": "center",
+       "justify": "start",
+       "wrap": true
+      },
+      {
+       "type": "tabs",
+       "items": [
+        {
+         "type": "tab",
+         "label": "Overview",
+         "active": true
+        },
+        {
+         "type": "tab",
+         "label": "Invoices",
+         "active": false,
+         "badge": 12
+        },
+        {
+         "type": "tab",
+         "label": "Settings"
+        }
+       ]
+      },
+      {
+       "type": "steps",
+       "items": [
+        "Details",
+        "Payment",
+        "Review",
+        "Done"
+       ],
+       "current": 1
+      },
+      {
+       "type": "progress",
+       "value": 64,
+       "max": 100,
+       "label": "Profile complete"
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Avatar · AvatarGroup · Person · Message",
+     "children": [
+      {
+       "type": "row",
+       "children": [
+        {
+         "type": "avatar",
+         "name": "Ana Silva",
+         "size": "sm"
+        },
+        {
+         "type": "avatar",
+         "name": "Raj Patel"
+        },
+        {
+         "type": "avatar",
+         "name": "Mei Chen",
+         "size": "lg"
+        },
+        {
+         "type": "avatar-group",
+         "names": [
+          "Ana Silva",
+          "Raj Patel",
+          "Mei Chen",
+          "Tom Okafor",
+          "Lena Vogel",
+          "Sam Lee"
+         ],
+         "max": 4
+        }
+       ],
+       "gap": 3
+      },
+      {
+       "type": "person",
+       "name": "Priya Raman",
+       "sub": "Finance lead · Chennai"
+      },
+      {
+       "type": "divider"
+      },
+      {
+       "type": "message",
+       "author": "Ana Silva",
+       "text": "Can you approve my timesheet for last week?",
+       "time": "9:41"
+      },
+      {
+       "type": "message",
+       "author": "You",
+       "text": "Done, approved.",
+       "time": "9:43",
+       "mine": true
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "Alert",
+     "children": [
+      {
+       "type": "alert",
+       "text": "Your changes are saved automatically.",
+       "tone": "info",
+       "title": "Autosave is on"
+      },
+      {
+       "type": "alert",
+       "text": "Payment received for INV-24081.",
+       "tone": "success",
+       "title": "Paid"
+      },
+      {
+       "type": "alert",
+       "text": "Wed 2 Dec is missing a project code.",
+       "tone": "warning",
+       "title": "1 day needs attention"
+      },
+      {
+       "type": "alert",
+       "text": "We could not reach the bank. Try again in a minute.",
+       "tone": "danger",
+       "title": "Sync failed"
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Accordion",
+     "children": [
+      {
+       "type": "accordion",
+       "items": [
+        {
+         "type": "section",
+         "title": "What counts as overtime?",
+         "children": [
+          {
+           "type": "text",
+           "text": "Hours beyond 8 a day or 40 a week, approved by a manager.",
+           "muted": true
+          }
+         ],
+         "open": true
+        },
+        {
+         "type": "section",
+         "title": "Who approves leave?",
+         "children": [
+          {
+           "type": "text",
+           "text": "Your line manager.",
+           "muted": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "Empty · Skeleton",
+     "children": [
+      {
+       "type": "empty",
+       "title": "No invoices yet",
+       "text": "Invoices you upload show up here.",
+       "icon": "file",
+       "action": {
+        "type": "button",
+        "label": "Upload invoice",
+        "variant": "primary",
+        "icon": "upload"
+       }
+      },
+      {
+       "type": "skeleton",
+       "lines": 3
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  }
+ ]
+}

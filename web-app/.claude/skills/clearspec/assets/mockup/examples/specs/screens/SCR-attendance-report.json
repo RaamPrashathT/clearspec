@@ -1,0 +1,284 @@
+{
+ "id": "SCR-attendance-report",
+ "title": "Attendance report",
+ "serves": [
+  "FR-9",
+  "FR-10"
+ ],
+ "notes": [
+  "Cell = worked / expected; letters: H holiday, L leave, CO comp-off, TO time off",
+  "Red count = days with exceptions this month"
+ ],
+ "layout": "wide",
+ "body": [
+  {
+   "type": "heading",
+   "text": "Attendance report",
+   "level": 1,
+   "sub": "December 2026",
+   "actions": [
+    {
+     "type": "segmented",
+     "items": [
+      "Grid",
+      "Table"
+     ],
+     "active": 0
+    },
+    {
+     "type": "button",
+     "label": "Export",
+     "variant": "secondary",
+     "icon": "external-link"
+    }
+   ]
+  },
+  {
+   "type": "row",
+   "children": [
+    {
+     "type": "select",
+     "label": "Team",
+     "options": [
+      "All teams",
+      "Engineering",
+      "Design"
+     ]
+    },
+    {
+     "type": "select",
+     "label": "Location",
+     "options": [
+      "All locations",
+      "Chennai",
+      "Lisbon"
+     ]
+    },
+    {
+     "type": "input",
+     "label": "Search",
+     "placeholder": "Name or ID",
+     "icon": "search"
+    }
+   ],
+   "gap": 3,
+   "align": "end",
+   "justify": "start",
+   "wrap": true
+  },
+  {
+   "type": "matrix",
+   "cols": [
+    "1|Tue",
+    "2|Wed",
+    "3|Thu",
+    "4|Fri",
+    "5|Sat",
+    "6|Sun",
+    "7|Mon",
+    "8|Tue",
+    "9|Wed",
+    "10|Thu",
+    "11|Fri",
+    "12|Sat",
+    "13|Sun",
+    "14|Mon"
+   ],
+   "rows": [
+    {
+     "label": "Ana Silva",
+     "cells": [
+      "8h|8h",
+      "8h|8h",
+      "7h|8h",
+      "8h|8h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "~H|0h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h"
+     ],
+     "sub": "EMP-014 · Backend",
+     "aside": "*0"
+    },
+    {
+     "label": "Raj Patel",
+     "cells": [
+      "8h|8h",
+      "!L|TO",
+      "!L|TO",
+      "8h|8h",
+      "~–|0h",
+      "~–|0h",
+      "6h|8h",
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "~H|0h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h"
+     ],
+     "sub": "EMP-022 · Frontend",
+     "aside": "!3"
+    },
+    {
+     "label": "Mei Chen",
+     "cells": [
+      "CO|TO",
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "~–|0h",
+      "4h|0h",
+      "8h|8h",
+      "8h|8h",
+      "!3h|8h",
+      "8h|8h",
+      "~H|0h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h"
+     ],
+     "sub": "EMP-031 · Design",
+     "aside": "!1"
+    },
+    {
+     "label": "Tom Okafor",
+     "cells": [
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "8h|8h",
+      "~H|0h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h"
+     ],
+     "sub": "EMP-040 · QA",
+     "aside": "*0"
+    },
+    {
+     "label": "Lena Vogel",
+     "cells": [
+      "!0h|8h",
+      "!0h|8h",
+      "8h|8h",
+      "8h|8h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h",
+      "L|TO",
+      "L|TO",
+      "8h|8h",
+      "~H|0h",
+      "~–|0h",
+      "~–|0h",
+      "8h|8h"
+     ],
+     "sub": "EMP-052 · Support",
+     "aside": "!2"
+    }
+   ],
+   "corner": "Employee",
+   "shade": [
+    4,
+    5,
+    11,
+    12
+   ],
+   "today": 2,
+   "legend": [
+    "8h|8h = worked / expected",
+    "~H|0h = holiday",
+    "!L|TO = leave, not approved",
+    "CO|TO = comp-off"
+   ]
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "loading": {
+   "label": "Loading",
+   "body": [
+    {
+     "type": "heading",
+     "text": "Attendance report",
+     "level": 1,
+     "sub": "December 2026",
+     "actions": [
+      {
+       "type": "segmented",
+       "items": [
+        "Grid",
+        "Table"
+       ],
+       "active": 0
+      },
+      {
+       "type": "button",
+       "label": "Export",
+       "variant": "secondary",
+       "icon": "external-link"
+      }
+     ]
+    },
+    {
+     "type": "row",
+     "children": [
+      {
+       "type": "select",
+       "label": "Team",
+       "options": [
+        "All teams",
+        "Engineering",
+        "Design"
+       ]
+      },
+      {
+       "type": "select",
+       "label": "Location",
+       "options": [
+        "All locations",
+        "Chennai",
+        "Lisbon"
+       ]
+      },
+      {
+       "type": "input",
+       "label": "Search",
+       "placeholder": "Name or ID",
+       "icon": "search"
+      }
+     ],
+     "gap": 3,
+     "align": "end",
+     "justify": "start",
+     "wrap": true
+    },
+    {
+     "type": "card",
+     "children": [
+      {
+       "type": "skeleton",
+       "lines": 6
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -54,10 +54,10 @@ export function ModelPicker({ models, value, onChange }: { models: ModelOption[]
   const Row = ({ m }: { m: ModelOption }) => (
     <button
       type="button" role="option" aria-selected={m.value === value} title={m.description} onClick={() => pick(m)}
-      className={cn("flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-xs hover:bg-muted", m.value === value && "bg-muted")}
+      className={cn("flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted", m.value === value && "bg-primary-soft text-primary-ink")}
     >
       <span className="truncate">{m.name}</span>
-      {m.value === value && <CheckIcon className="size-3.5 shrink-0" />}
+      {m.value === value && <CheckIcon className="size-4 shrink-0" />}
     </button>
   )
 
@@ -65,32 +65,32 @@ export function ModelPicker({ models, value, onChange }: { models: ModelOption[]
     <div ref={root} className="relative">
       <button
         type="button" aria-label="Model" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-6 max-w-56 items-center gap-1.5 rounded-md border border-input bg-input/20 px-2 text-xs whitespace-nowrap transition-colors hover:bg-input/40 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30"
+        className="inline-flex h-8 max-w-56 items-center gap-2 rounded-lg px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <span className="truncate">{current?.name ?? "Model"}</span>
-        <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        <ChevronDownIcon className="size-4 shrink-0" />
       </button>
       {open && (
-        <div role="listbox" className="absolute bottom-full left-0 z-50 mb-2 flex max-h-80 w-64 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg">
+        <div role="listbox" className="absolute bottom-full left-0 z-50 mb-2 flex max-h-80 w-64 flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-float-lg">
           {long && (
-            <label className="flex shrink-0 items-center gap-2 border-b px-2.5 py-2">
-              <SearchIcon className="size-3.5 text-muted-foreground" />
+            <label className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
+              <SearchIcon className="size-4 text-muted-foreground" />
               <input
                 autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${models.length} models…`}
-                className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                className="h-6 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
             </label>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto p-1">
             {q ? (
-              matches.length ? matches.map((m) => <Row key={m.value} m={m} />) : <p className="px-2 py-3 text-xs text-muted-foreground">No model matches “{query}”.</p>
+              matches.length ? matches.map((m) => <Row key={m.value} m={m} />) : <p className="px-2 py-3 text-sm text-muted-foreground">No model matches “{query}”.</p>
             ) : (
               <>
-                {long && <p className="px-2 pt-1 pb-0.5 text-[11px] font-medium text-muted-foreground">Suggested</p>}
+                {long && <p className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">Suggested</p>}
                 {top.map((m) => <Row key={m.value} m={m} />)}
                 {long && rest.length > 0 && (
                   <>
-                    <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted">
+                    <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted">
                       <ChevronDownIcon className={cn("size-3.5 transition-transform", showAll && "rotate-180")} /> All models ({models.length})
                     </button>
                     {showAll && rest.map((m) => <Row key={m.value} m={m} />)}

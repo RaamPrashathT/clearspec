@@ -123,7 +123,57 @@ assert.ok(bad.error, "an .exe attachment was accepted");
 const qs = [{ question: "A?", header: "H" }, { question: "B?" }];
 const text = formatAnswers(qs, { "A?": "yes", "B?": null });
 assert.ok(text.includes("[H] A?\n  → yes") && text.includes("B?\n  → (not answered: ask it again next round)") && text.endsWith("Continue the clearspec skill from here."), "formatAnswers: " + text);
-assert.ok(formatAnswers(qs, { "A?": "Please explain this question first, with an example." }).includes("Explain first"));
+assert.ok(formatAnswers(qs, { "A?": "Please explain this question first, with an example." }).includes("Pause the interview"));
+{
+  // A free-text message with no explain: prefix must still be read as a message, and the next round must not ask.
+  const qo = [{ question: "Mode?", options: [{ label: "Auto" }, { label: "Approval" }] }];
+  const t = formatAnswers(qo, { "Mode?": "let's stop questions and discuss first" });
+  assert.ok(t.includes("typed in their own words") && t.includes("reply in chat first"), "free text flagged: " + t);
+  assert.ok(!formatAnswers(qo, { "Mode?": "Auto" }).includes("typed in their own words"), "picked option not flagged");
+}
+{
+  const t = formatAnswers(qs, { "A?": "yes", "B?": "explain: what does B change for billing?" });
+  assert.ok(t.includes('wants to discuss this before answering: "what does B change for billing?"') && t.includes("Pause the interview") && !t.endsWith("Continue the clearspec skill from here."), "explain: " + t);
+}
+
+// Restore: a message's file changes are undone, the chat is cut there, and a new agent starts with the conversation.
+{
+  const seen = [];
+  const until = (pred, what) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { ws.close(); reject(new Error(`timed out waiting for ${what}; last events: ${seen.slice(-8).map((e) => e.type).join(",")}`)); }, 30_000);
+    const ws = new WebSocket("ws://127.0.0.1:" + srv.port + "/ws?session=" + session.id, { headers: { origin: base, "x-clearspec-token": token } });
+    ws.on("message", (raw) => {
+      const m = JSON.parse(raw.toString());
+      const list = m.type === "hello" ? m.events : [m];
+      if (m.type !== "hello") seen.push(m);
+      for (const e of list) if (pred(e, m.type === "hello")) { clearTimeout(timer); ws.close(); resolve(e); return; }
+    });
+  });
+  const specFile = path.join(project, ".scratch", "tiny-reminder", "spec.md");
+  const before = fs.readFileSync(specFile, "utf8");
+  const n = events.filter((e) => e.type === "status" && e.state === "idle").length;
+  let idles = 0;
+  const idle = until((e, replay) => e.type === "status" && e.state === "idle" && (replay ? ++idles > n : true), "idle after the message");
+  await post("/api/sessions/" + session.id + "/message", { text: "add dark mode" });
+  await idle;
+  assert.match(fs.readFileSync(specFile, "utf8"), /add dark mode/, "the mock agent rewrote the spec");
+  const msg = (await until((e) => e.type === "text" && e.role === "user" && e.text === "add dark mode", "the message")).id;
+
+  const r = await post("/api/sessions/" + session.id + "/rewind", { id: msg });
+  assert.deepEqual(r, { ok: true }, "rewind accepted");
+  assert.equal(fs.readFileSync(specFile, "utf8"), before, "the spec is back to before the message");
+  const rw = await until((e) => e.type === "rewind", "the rewind event");
+  assert.equal(rw.to, msg);
+  assert.ok(rw.files.includes(".scratch/tiny-reminder/spec.md"), "restored files listed: " + JSON.stringify(rw.files));
+
+  const turned = until((e, replay) => !replay && e.type === "status" && e.state === "idle", "the restarted agent's turn");
+  await post("/api/sessions/" + session.id + "/message", { text: "use light mode" });
+  await turned;
+  // Replayed history has the streamed reply merged into one text event.
+  const reply = await until((e) => e.type === "text" && e.role === "agent" && /restored kickoff/.test(e.text), "the restarted agent's reply");
+  assert.match(reply.text,/cut message gone, has the new message/, "the new agent gets the conversation without the cut message");
+  assert.equal((await post("/api/sessions/" + session.id + "/rewind", { id: "nope" })).error, "That message isn't in this run any more.");
+}
 
 // the chat fallback
 const round = extractQuestions("Intro\n\n❓ **Q1** - **Scope**: Who is it for?\n➡️ Just me\n❓ **Q2** - **Copy**: What does it say?\n➡️ Take a break\n");
@@ -183,5 +233,52 @@ try { fs.rmSync(project, { recursive: true, force: true }); } catch { /* the age
   fs.rmSync(proj, { recursive: true, force: true });
 }
 
-console.log("smoke: ok (registry, engine, ACP adapter, ask_user bridge, open and partly answered rounds, chat fallback, setup, outputs, attachments, skill install)");
+// Restore points: files changed, deleted and added after a snapshot go back; installed skills and the real index stay.
+{
+  const { Snapshots } = await import("../src/snapshots.mjs");
+  const { execFileSync } = await import("node:child_process");
+  // The project is a plain folder that a parent repo ignores (like a test-apps/ folder in a monorepo).
+  const outer = fs.mkdtempSync(path.join(os.tmpdir(), "clearspec-restore-test-"));
+  const g = (...a) => execFileSync("git", a, { cwd: outer, encoding: "utf8" });
+  g("init", "-q");
+  fs.writeFileSync(path.join(outer, ".gitignore"), "proj/\n");
+  fs.writeFileSync(path.join(outer, "GLOSSARY.md"), "outer\n");
+  g("add", "-A");
+  const repo = path.join(outer, "proj");
+  fs.mkdirSync(repo);
+  fs.writeFileSync(path.join(repo, ".gitignore"), ".scratch/\n");
+  fs.writeFileSync(path.join(repo, "GLOSSARY.md"), "one\n");
+  fs.writeFileSync(path.join(repo, "keep.md"), "keep\n");
+  fs.mkdirSync(path.join(repo, "node_modules", "x"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "node_modules", "x", "i.js"), "1\n");
+  const scratch = path.join(repo, ".scratch", "feat");
+  fs.mkdirSync(scratch, { recursive: true });
+  fs.writeFileSync(path.join(scratch, "spec.md"), "v1\n");
+  const snaps = await Snapshots.open(repo, { force: [scratch] });
+  assert.ok(snaps, "restore points need only git installed");
+  // A git killed mid-snapshot leaves a lock; three messages at once must queue, not collide.
+  fs.writeFileSync(snaps.lock, "");
+  const [tree] = await Promise.all([snaps.take(), snaps.take(), snaps.take()]);
+  fs.writeFileSync(path.join(repo, "GLOSSARY.md"), "two\n");
+  fs.writeFileSync(path.join(scratch, "spec.md"), "v2\n");
+  fs.rmSync(path.join(repo, "keep.md"));
+  fs.mkdirSync(path.join(repo, "docs", "adr"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "adr", "0001-x.md"), "new\n");
+  fs.mkdirSync(path.join(repo, ".claude", "skills", "late"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".claude", "skills", "late", "SKILL.md"), "skill\n");
+  const r = await snaps.restore(tree);
+  assert.equal(fs.readFileSync(path.join(repo, "GLOSSARY.md"), "utf8"), "one\n");
+  assert.equal(fs.readFileSync(path.join(scratch, "spec.md"), "utf8"), "v1\n", "ignored run folder restored");
+  assert.ok(fs.existsSync(path.join(repo, "keep.md")), "deleted file back");
+  assert.ok(!fs.existsSync(path.join(repo, "docs")), "added file and its empty folders removed");
+  assert.ok(fs.existsSync(path.join(repo, ".claude", "skills", "late", "SKILL.md")), "skill install kept");
+  assert.ok(!r.files.some((f) => f.includes(".claude/skills")));
+  assert.ok(!r.files.some((f) => f.startsWith("node_modules/")), "installs are never saved");
+  assert.match(g("status", "--porcelain"), /^A  GLOSSARY\.md$/m, "the parent repo's staging area is untouched");
+  assert.ok(!fs.existsSync(path.join(repo, ".git")), "the project folder gets no .git");
+  snaps.dispose();
+  fs.rmSync(outer, { recursive: true, force: true });
+}
+
+console.log("smoke: ok (registry, engine, ACP adapter, ask_user bridge, open and partly answered rounds, chat fallback, setup, outputs, attachments, skill install, restore points)");
 process.exit(0);

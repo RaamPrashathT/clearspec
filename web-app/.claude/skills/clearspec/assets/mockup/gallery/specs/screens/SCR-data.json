@@ -1,0 +1,321 @@
+{
+ "id": "SCR-data",
+ "title": "Data",
+ "serves": [
+  "KIT"
+ ],
+ "layout": "wide",
+ "body": [
+  {
+   "type": "heading",
+   "text": "Data",
+   "level": 1,
+   "sub": "Tables, lists, KPIs and detail views"
+  },
+  {
+   "type": "kpis",
+   "items": [
+    {
+     "type": "stat",
+     "label": "Revenue",
+     "value": "$1.24M",
+     "hint": "Quarter to date",
+     "delta": "+8.1%",
+     "icon": "dollar"
+    },
+    {
+     "type": "stat",
+     "label": "Active users",
+     "value": "18,240",
+     "hint": "Last 30 days",
+     "delta": "+3.4%",
+     "icon": "users"
+    },
+    {
+     "type": "stat",
+     "label": "Churn",
+     "value": "1.8%",
+     "hint": "vs 2.3% last month",
+     "delta": "-0.5 pt",
+     "trend": "up",
+     "icon": "trend-down"
+    },
+    {
+     "type": "stat",
+     "label": "Runway",
+     "value": "22 mo",
+     "hint": "At current burn",
+     "delta": "No change",
+     "trend": "flat",
+     "icon": "clock"
+    }
+   ]
+  },
+  {
+   "type": "table",
+   "columns": [
+    {
+     "key": "c0",
+     "label": "Vendor"
+    },
+    {
+     "key": "c1",
+     "label": "Category"
+    },
+    {
+     "key": "c2",
+     "label": "Invoice"
+    },
+    {
+     "key": "c3",
+     "label": "Due"
+    },
+    {
+     "key": "c4",
+     "label": "Amount",
+     "align": "right"
+    },
+    {
+     "key": "c5",
+     "label": "Status"
+    }
+   ],
+   "rows": [
+    {
+     "c0": {
+      "type": "person",
+      "name": "Vercel",
+      "sub": "vercel.com",
+      "size": "sm"
+     },
+     "c1": "Infrastructure",
+     "c2": "INV-24081",
+     "c3": "Nov 14",
+     "c4": "$84.2K",
+     "c5": {
+      "type": "badge",
+      "label": "Paid",
+      "tone": "success"
+     }
+    },
+    {
+     "c0": {
+      "type": "person",
+      "name": "Snowflake",
+      "sub": "snowflake.com",
+      "size": "sm"
+     },
+     "c1": "Data",
+     "c2": "INV-24093",
+     "c3": "Nov 18",
+     "c4": "$36.8K",
+     "c5": {
+      "type": "badge",
+      "label": "Scheduled",
+      "tone": "info"
+     }
+    },
+    {
+     "c0": {
+      "type": "person",
+      "name": "Figma",
+      "sub": "figma.com",
+      "size": "sm"
+     },
+     "c1": "Design",
+     "c2": "INV-24102",
+     "c3": "Nov 21",
+     "c4": "$9.4K",
+     "c5": {
+      "type": "badge",
+      "label": "Overdue",
+      "tone": "danger"
+     }
+    }
+   ],
+   "toolbar": {
+    "title": "Table with toolbar, selection and row actions",
+    "search": true,
+    "actions": [
+     {
+      "type": "button",
+      "label": "Filter",
+      "variant": "secondary",
+      "icon": "filter"
+     },
+     {
+      "type": "button",
+      "label": "Add",
+      "variant": "primary",
+      "icon": "plus"
+     }
+    ]
+   },
+   "selectable": true,
+   "rowActions": true,
+   "footer": "3 of 48 invoices",
+   "pager": true
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "List · Item",
+     "children": [
+      {
+       "type": "list",
+       "items": [
+        {
+         "title": "Ana Silva",
+         "sub": "Requested 3 days leave",
+         "meta": "2m",
+         "avatar": "Ana Silva",
+         "badge": "New",
+         "tone": "info"
+        },
+        {
+         "title": "Quarterly report.pdf",
+         "sub": "2.4 MB · Finance",
+         "meta": "1h",
+         "icon": "file"
+        },
+        {
+         "title": "Raj Patel",
+         "sub": "Approved your timesheet",
+         "meta": "Yesterday",
+         "avatar": "Raj Patel"
+        },
+        {
+         "title": "Security review",
+         "sub": "Due Friday",
+         "icon": "lock",
+         "badge": "Overdue",
+         "tone": "danger"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "Details",
+     "children": [
+      {
+       "type": "details",
+       "pairs": [
+        [
+         "Employee",
+         "Priya Raman"
+        ],
+        [
+         "ID",
+         "EMP-014"
+        ],
+        [
+         "Team",
+         "Finance"
+        ],
+        [
+         "Manager",
+         "Raj Patel"
+        ],
+        [
+         "Status",
+         {
+          "type": "badge",
+          "label": "Active",
+          "tone": "success"
+         }
+        ],
+        [
+         "Joined",
+         "4 Mar 2024"
+        ]
+       ],
+       "cols": 2
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Timeline",
+     "children": [
+      {
+       "type": "timeline",
+       "items": [
+        {
+         "title": "Invoice paid",
+         "time": "Today 9:41",
+         "text": "$84.2K to Vercel",
+         "tone": "strong"
+        },
+        {
+         "title": "Approved by Raj",
+         "time": "Yesterday",
+         "text": "Budget owner"
+        },
+        {
+         "title": "Created",
+         "time": "Nov 2",
+         "tone": "muted"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "Meter · Pagination",
+     "children": [
+      {
+       "type": "meter",
+       "label": "Engineering",
+       "value": 316,
+       "max": 516,
+       "text": "$316K of $516K"
+      },
+      {
+       "type": "meter",
+       "label": "Marketing",
+       "value": 117,
+       "max": 251,
+       "text": "$117K of $251K"
+      },
+      {
+       "type": "meter",
+       "label": "Legal",
+       "value": 52,
+       "max": 45,
+       "text": "$52K of $45K"
+      },
+      {
+       "type": "pagination",
+       "page": 3,
+       "pages": 12
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  },
+  {
+   "type": "section-title",
+   "text": "SectionTitle groups a long page",
+   "actions": [
+    {
+     "type": "button",
+     "label": "See all",
+     "variant": "ghost",
+     "size": "sm"
+    }
+   ]
+  }
+ ]
+}

@@ -3,6 +3,8 @@ import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { Snapshots } from "./snapshots.mjs";
+import { restoredKickoff } from "./prompt.mjs";
 
 const ATTACH_EXT = /\.(png|jpe?g|pdf|md|txt|csv)$/i;
 const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
@@ -34,6 +36,83 @@ export class Session extends EventEmitter {
     try { fs.mkdirSync(this.featureDir, { recursive: true }); } catch {} // reserves the slug
     this.setupState = "needed";
     this.watcher = null;
+    // Restore: a git restore point per developer message (id -> tree), Claude's place in its own history per message
+    // (id -> { sessionId, at } or null), and, after a rewind, how the next agent starts ({ transcript, resume } or { fresh }).
+    this.snapper = null;
+    this.snaps = new Map();
+    this.marks = new Map();
+    this.restore = null;
+  }
+
+  /**
+   * The session as one agent sees it. After retire() (a rewind replaced that agent) its calls do nothing, so its late
+   * output and its "stopped" never reach the restored chat. Questions it asks get no answer.
+   */
+  agentView() {
+    let retired = false;
+    return new Proxy(this, {
+      get: (t, k) => {
+        if (k === "retire") return () => { retired = true; };
+        const v = Reflect.get(t, k);
+        if (typeof v !== "function") return v;
+        if (retired) return k === "ask" || k === "approve" ? async () => null : () => undefined;
+        return v.bind(t);
+      },
+    });
+  }
+
+  /** A private restore-point store for this run. Without git installed, Restore still rewinds the conversation. */
+  async openSnapshots() {
+    this.snapper = await Snapshots.open(this.projectDir, { force: [this.featureDir] });
+  }
+
+  /** Save the project as it is before message `id` reaches the agent. */
+  async snapshot(id) {
+    if (!this.snapper) return;
+    try { this.snaps.set(id, await this.snapper.take()); }
+    catch (err) {
+      if (this.snapWarned) return;
+      this.snapWarned = true;
+      this.emitEvent({ type: "notice", severity: "warning", title: "Couldn't save a restore point", description: `Restore can still rewind the conversation, but may not undo file changes.\n${err.message}` });
+    }
+  }
+
+  /** The events still in the conversation: each "rewind" cuts the log back to the message it names. */
+  liveEvents() {
+    const live = [];
+    for (const e of this.events) {
+      if (e.type !== "rewind") { live.push(e); continue; }
+      const i = live.findIndex((x) => x.type === "text" && x.role === "user" && x.id === e.to);
+      if (i >= 0) live.length = i;
+    }
+    return live;
+  }
+
+  /** The conversation before message `id`, as plain text, for an agent that restarts with it. */
+  transcriptBefore(id) {
+    const live = this.liveEvents();
+    const end = live.findIndex((e) => e.type === "text" && e.role === "user" && e.id === id);
+    const asked = new Map();
+    const lines = [];
+    const say = (v) => (Array.isArray(v) ? v.join(", ") : v == null || v === "" ? "(no answer)" : String(v));
+    for (const e of live.slice(0, end < 0 ? live.length : end)) {
+      if (e.type === "text" && e.role === "user") lines.push(`Developer: ${e.text}`);
+      else if (e.type === "text" && e.role === "agent" && e.text.trim()) lines.push(`You: ${e.text.trim()}`);
+      else if (e.type === "question") asked.set(e.id, e.questions);
+      else if (e.type === "question-answered" && e.value && asked.has(e.id)) {
+        const answers = asked.get(e.id).map((q) => `- ${q.question}\n  → ${say(e.value[q.question])}`);
+        lines.push(`You asked (ask_user), and the developer answered:\n${answers.join("\n")}`);
+      }
+    }
+    const text = lines.join("\n\n");
+    return text.length > 60_000 ? `[earlier conversation cut]\n…${text.slice(-60_000)}` : text;
+  }
+
+  /** The agent's first message: the kickoff, plus the conversation so far when the run restarts after a rewind. */
+  firstPrompt(kickoff) {
+    const r = this.restore;
+    this.restore = null;
+    return r?.text ? restoredKickoff(kickoff, r.transcript, r.text) : kickoff;
   }
 
   /** Append an event, broadcast it, keep it for replay. */
@@ -210,6 +289,7 @@ export class Session extends EventEmitter {
   }
 
   watchOutputs() {
+    if (this.poll) return; // an agent restarted after a rewind keeps the same watcher
     let timer = null;
     const kick = () => { clearTimeout(timer); timer = setTimeout(() => this.refreshOutputs(), 400); };
     try {
@@ -228,6 +308,7 @@ export class Session extends EventEmitter {
     clearInterval(this.poll);
     this.cancelPending();
     this.adapter?.stop?.();
+    this.snapper?.dispose();
   }
 
   summary() {

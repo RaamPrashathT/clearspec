@@ -134,7 +134,7 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
   m = /^\/api\/sessions\/([a-f0-9]+)\/attach$/.exec(p)
   if (m && validRunId(m[1]) && req.method === "POST") return attachFiles(req, env, user, m[1])
 
-  m = /^\/api\/sessions\/([a-f0-9]+)\/(stop|message|answer|model)$/.exec(p)
+  m = /^\/api\/sessions\/([a-f0-9]+)\/(stop|interrupt|message|answer|model|skill|rewind)$/.exec(p)
   if (m && req.method === "POST") {
     const r = await run(env, m[1]).command(user.uid, m[2], await readJson(req))
     return r.ok ? json({ ok: true }) : err(r.error ?? "failed", r.error === "not found" ? 404 : 409)
@@ -212,10 +212,13 @@ async function createRun(req: Request, env: Env, user: User) {
     agentId, customCommand: b.customCommand, projectDir: String(b.projectDir ?? ""),
     idea, model: String(b.model ?? ""), effort: String(b.effort ?? ""), budgetUsd: Number(b.budgetUsd) || undefined,
     attachments: Math.min(5, Math.max(0, Number(b.attachments) || 0)),
+    // The skills picked for each step. The runner checks they exist and falls back to the defaults.
+    slots: b.slots && typeof b.slots === "object" ? b.slots : undefined,
   }
   const summary: RunSummary = {
     id, agent: agentId, agentName: agent.name, projectDir: body.projectDir, idea, model: body.model,
     budgetUsd: Number(b.budgetUsd) || null, state: "starting", createdAt: new Date().toISOString(), where: `Your computer: ${comp.name}`,
+    connectorId: String(b.connectorId), slots: (body.slots as RunSummary["slots"]) ?? null,
   }
   await run(env, id).init({ owner: user.uid, token, summary, body })
   await h.addRun(summary)

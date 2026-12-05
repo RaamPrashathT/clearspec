@@ -38,6 +38,10 @@ It uses the logins you already have. Keep this window open while you use the web
 }
 
 const { connect } = await import("../src/remote.mjs");
+// One run's stray error (an agent SDK rejecting after Stop, a failed git call) must not take every run down with it.
+const survive = (what) => (err) => console.error(`\n  ${new Date().toLocaleTimeString()} ${what}: ${err?.stack ?? err}\n  clearspec is still connected.\n`);
+process.on("unhandledRejection", survive("Unhandled error"));
+process.on("uncaughtException", survive("Unexpected error"));
 try {
   const code = argv[1] && !argv[1].startsWith("--") ? argv[1] : undefined;
   await connect({ code, server: flag("server", process.env.CLEARSPEC_SERVER), project: flag("project") });

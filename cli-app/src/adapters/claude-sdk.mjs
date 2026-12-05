@@ -6,7 +6,9 @@ import { query, createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk"
 import { buildKickoff, formatAnswers, withReminder } from "../prompt.mjs";
 import { questionsShape, ASK_DESCRIPTION } from "../question-schema.mjs";
 import { normalizeLimits } from "../agent-info.mjs";
-import { isSkillScriptCommand } from "../script-approval.mjs";
+
+/** Claude Code's shell tools. Commands run without an approval card. */
+const SHELL_TOOLS = new Set(["Bash", "PowerShell", "BashOutput", "KillShell"]);
 
 const ASK_TOOL = "mcp__clearspec__ask_user";
 
@@ -58,8 +60,15 @@ export class ClaudeSdkAdapter {
     else delete env.ANTHROPIC_API_KEY; // CLI-login mode: never fall back to a stray key
 
     const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "claude" });
-    s.emitEvent({ type: "text", role: "system", id: "kickoff", text: "Started clearspec with Claude Code." });
-    this.inbox.push(userMsg(kickoff));
+    // After a rewind, Claude picks its own history up at the restored message; otherwise the kickoff starts the run.
+    const back = s.restore?.resume && s.restore.text ? s.restore : null;
+    s.emitEvent({ type: "text", role: "system", id: "kickoff", text: back ? "Restored. Claude Code carries on from that message." : "Started clearspec with Claude Code." });
+    if (back) {
+      s.restore = null;
+      this.sessionId = back.resume.sessionId;
+      this.lastUuid = back.resume.at;
+      this.inbox.push(userMsg(withReminder(back.text)));
+    } else this.inbox.push(userMsg(s.firstPrompt(kickoff)));
 
     // ask_user runs in-process and waits inside the tool call, so the answers come back as its result.
     const askTool = tool("ask_user", ASK_DESCRIPTION, questionsShape, async ({ questions }) => {
@@ -84,13 +93,12 @@ export class ClaudeSdkAdapter {
         additionalDirectories: [this.skillDir],
         mcpServers: { clearspec: createSdkMcpServer({ name: "clearspec", version: "0.1.0", tools: [askTool] }) },
         systemPrompt: { type: "preset", preset: "claude_code" },
+        ...(back ? { resume: back.resume.sessionId, resumeSessionAt: back.resume.at } : {}),
         canUseTool: async (toolName, input) => {
           if (toolName === ASK_TOOL) return { behavior: "allow", updatedInput: input };
           if (AUTO_ALLOW.has(toolName)) return { behavior: "allow", updatedInput: input };
-          if (toolName === "Bash" && isReadOnlyCommand(input.command)) return { behavior: "allow", updatedInput: input };
-          if (toolName === "Bash" && isSkillScriptCommand(input.command, this.skillDir)) {
-            return { behavior: "allow", updatedInput: input };
-          }
+          // Shell commands run without asking: the developer chose this for clearspec runs.
+          if (SHELL_TOOLS.has(toolName)) return { behavior: "allow", updatedInput: input };
           const choice = await s.approve({
             title: `Claude wants to use ${toolName}`,
             detail: toolName === "Bash" ? input.command : JSON.stringify(input, null, 2).slice(0, 1500),
@@ -118,6 +126,9 @@ export class ClaudeSdkAdapter {
 
   handle(m) {
     const s = this.s;
+    // Where the conversation is, so Restore can resume from here: the session, and the last entry of its main chain.
+    if (m.session_id) this.sessionId = m.session_id;
+    if ((m.type === "assistant" || m.type === "user") && m.uuid && !m.parent_tool_use_id) this.lastUuid = m.uuid;
     if (m.type === "stream_event" && !m.parent_tool_use_id) {
       const ev = m.event;
       if (ev.type === "message_start") this.curId = `c${++this.msgSeq}`;
@@ -153,7 +164,8 @@ export class ClaudeSdkAdapter {
     }
     if (m.type === "result") {
       s.updateUsage({ costUsd: m.total_cost_usd, inputTokens: m.usage?.input_tokens ?? 0, outputTokens: m.usage?.output_tokens ?? 0 });
-      s.setState("idle", m.subtype === "success" ? "Your turn" : m.subtype);
+      s.setState("idle", this.interrupted ? "Stopped" : m.subtype === "success" ? "Your turn" : m.subtype);
+      this.interrupted = false;
       s.refreshOutputs();
       this.refreshLimits();
     }
@@ -192,10 +204,19 @@ export class ClaudeSdkAdapter {
     this.s.emitEvent({ type: "text", role: "system", id: "m" + Date.now(), text: "Model set to " + (value || "your Claude Code default") + "." });
   }
 
-  sendUser(text) {
-    this.s.emitEvent({ type: "text", role: "user", id: `u${Date.now()}`, text });
+  /** The chat already shows the message (server.mjs); `id` is its event id. */
+  sendUser(text, id) {
+    // Restore point in Claude's own history: only between turns, when the last entry ends a whole turn.
+    this.s.marks.set(id, this.s.state === "idle" && this.sessionId && this.lastUuid ? { sessionId: this.sessionId, at: this.lastUuid } : null);
     this.s.setState("running");
     this.inbox.push(userMsg(withReminder(text)));
+  }
+
+  /** Stop the current turn; the run stays open for the next message. */
+  async interrupt() {
+    if (!this.query || this.s.state === "idle") return;
+    this.interrupted = true;
+    await this.query.interrupt().catch(() => {});
   }
 
   stop() {
