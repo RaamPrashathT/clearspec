@@ -1,0 +1,354 @@
+{
+ "id": "SCR-orders",
+ "title": "Orders",
+ "serves": [
+  "FR-30",
+  "FR-31"
+ ],
+ "edge": [
+  "EC-4"
+ ],
+ "notes": [
+  "Paid orders ship within 2 business days",
+  "Refunds above $500 need a store manager"
+ ],
+ "layout": "wide",
+ "body": [
+  {
+   "type": "heading",
+   "text": "Orders",
+   "level": 1,
+   "sub": "128 open",
+   "actions": [
+    {
+     "type": "segmented",
+     "items": [
+      "List",
+      "Board"
+     ],
+     "active": 0,
+     "icon": [
+      "list",
+      "kanban"
+     ]
+    },
+    {
+     "type": "button",
+     "label": "Export",
+     "variant": "secondary",
+     "icon": "download"
+    },
+    {
+     "type": "button",
+     "label": "New order",
+     "variant": "primary",
+     "icon": "plus"
+    }
+   ]
+  },
+  {
+   "type": "kpis",
+   "items": [
+    {
+     "type": "stat",
+     "label": "Orders today",
+     "value": "86",
+     "hint": "Across 3 stores",
+     "delta": "+12%",
+     "icon": "inbox"
+    },
+    {
+     "type": "stat",
+     "label": "Revenue today",
+     "value": "$7,940",
+     "hint": "Before refunds",
+     "delta": "+4.3%",
+     "icon": "dollar"
+    },
+    {
+     "type": "stat",
+     "label": "Awaiting shipment",
+     "value": "31",
+     "hint": "8 past 2 days",
+     "delta": "+5",
+     "trend": "down",
+     "icon": "clock"
+    },
+    {
+     "type": "stat",
+     "label": "Return rate",
+     "value": "2.1%",
+     "hint": "Last 30 days",
+     "delta": "-0.4 pt",
+     "trend": "up",
+     "icon": "repeat"
+    }
+   ]
+  },
+  {
+   "type": "table",
+   "columns": [
+    {
+     "key": "c0",
+     "label": "Order"
+    },
+    {
+     "key": "c1",
+     "label": "Customer"
+    },
+    {
+     "key": "c2",
+     "label": "Items"
+    },
+    {
+     "key": "c3",
+     "label": "Placed"
+    },
+    {
+     "key": "c4",
+     "label": "Total",
+     "align": "right"
+    },
+    {
+     "key": "c5",
+     "label": "Payment"
+    },
+    {
+     "key": "c6",
+     "label": "Fulfilment"
+    }
+   ],
+   "rows": [
+    {
+     "c0": "#10482",
+     "c1": {
+      "type": "person",
+      "name": "Dana Okafor",
+      "sub": "dana@example.com",
+      "size": "sm"
+     },
+     "c2": "3",
+     "c3": "Today 09:14",
+     "c4": "$142.00",
+     "c5": {
+      "type": "badge",
+      "label": "Paid",
+      "tone": "success"
+     },
+     "c6": {
+      "type": "badge",
+      "label": "Packing",
+      "tone": "info"
+     }
+    },
+    {
+     "c0": "#10481",
+     "c1": {
+      "type": "person",
+      "name": "Luis Ortega",
+      "sub": "Returning",
+      "size": "sm"
+     },
+     "c2": "1",
+     "c3": "Today 08:52",
+     "c4": "$39.90",
+     "c5": {
+      "type": "badge",
+      "label": "Paid",
+      "tone": "success"
+     },
+     "c6": {
+      "type": "badge",
+      "label": "Shipped",
+      "tone": "outline"
+     }
+    },
+    {
+     "c0": "#10479",
+     "c1": {
+      "type": "person",
+      "name": "Mei Chen",
+      "sub": "First order",
+      "size": "sm"
+     },
+     "c2": "5",
+     "c3": "Yesterday",
+     "c4": "$318.50",
+     "c5": {
+      "type": "badge",
+      "label": "Pending",
+      "tone": "warning"
+     },
+     "c6": {
+      "type": "badge",
+      "label": "On hold",
+      "tone": "neutral"
+     }
+    },
+    {
+     "c0": "#10471",
+     "c1": {
+      "type": "person",
+      "name": "Sam Patel",
+      "sub": "Returning",
+      "size": "sm"
+     },
+     "c2": "2",
+     "c3": "2 days ago",
+     "c4": "$86.00",
+     "c5": {
+      "type": "badge",
+      "label": "Paid",
+      "tone": "success"
+     },
+     "c6": {
+      "type": "badge",
+      "label": "Late",
+      "tone": "danger"
+     }
+    },
+    {
+     "c0": "#10466",
+     "c1": {
+      "type": "person",
+      "name": "Ana Silva",
+      "sub": "Returning",
+      "size": "sm"
+     },
+     "c2": "1",
+     "c3": "3 days ago",
+     "c4": "$24.00",
+     "c5": {
+      "type": "badge",
+      "label": "Refunded",
+      "tone": "outline"
+     },
+     "c6": {
+      "type": "badge",
+      "label": "Returned",
+      "tone": "neutral"
+     }
+    }
+   ],
+   "toolbar": {
+    "title": null,
+    "search": "Search orders, customers…",
+    "actions": [
+     {
+      "type": "dropdown",
+      "label": "Status",
+      "items": [
+       {
+        "label": "Paid",
+        "danger": false,
+        "checked": true
+       },
+       {
+        "label": "Pending"
+       },
+       {
+        "label": "Refunded"
+       }
+      ],
+      "icon": "filter",
+      "variant": "secondary"
+     }
+    ]
+   },
+   "selectable": true,
+   "rowActions": true,
+   "footer": "Showing 5 of 128",
+   "pager": true
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "empty": {
+   "label": "No orders",
+   "body": [
+    {
+     "type": "heading",
+     "text": "Orders",
+     "level": 1,
+     "sub": "128 open",
+     "actions": [
+      {
+       "type": "segmented",
+       "items": [
+        "List",
+        "Board"
+       ],
+       "active": 0,
+       "icon": [
+        "list",
+        "kanban"
+       ]
+      },
+      {
+       "type": "button",
+       "label": "Export",
+       "variant": "secondary",
+       "icon": "download"
+      },
+      {
+       "type": "button",
+       "label": "New order",
+       "variant": "primary",
+       "icon": "plus"
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "children": [
+      {
+       "type": "empty",
+       "title": "No orders yet",
+       "text": "Orders appear here as soon as a customer checks out.",
+       "icon": "inbox",
+       "action": {
+        "type": "button",
+        "label": "Share your store",
+        "variant": "primary",
+        "icon": "share"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "refund": {
+   "label": "Refund dialog",
+   "overlay": {
+    "type": "dialog",
+    "title": "Refund order #10479?",
+    "children": [
+     {
+      "type": "text",
+      "text": "Mei Chen is refunded $318.50 to the original card. Stock for 5 items goes back on sale."
+     },
+     {
+      "type": "textarea",
+      "label": "Reason",
+      "placeholder": "Visible to the customer",
+      "rows": 2
+     }
+    ],
+    "actions": [
+     {
+      "type": "button",
+      "label": "Cancel",
+      "variant": "secondary"
+     },
+     {
+      "type": "button",
+      "label": "Refund $318.50",
+      "variant": "danger"
+     }
+    ]
+   }
+  }
+ }
+}

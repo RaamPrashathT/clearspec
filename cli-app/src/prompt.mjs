@@ -55,6 +55,10 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
     "Talking to the developer in this app:",
     ...ask,
     "- Your normal messages appear as chat with markdown rendered. Keep them short.",
+    "- The developer can talk to you at any time, and the interview is a conversation, not a form. Ask with ask_user only when you need an answer to move the spec on.",
+    "- Free-text replies are often a message, not an answer. If the developer types something that is not a choice and asks, explains, disagrees, or says to talk or stop the questions (for example \"let's discuss first\", \"stop asking\", \"why does this matter?\", \"explain:\"), reply in chat and do not ask anything until they invite questions again (\"ask me\", \"continue\", \"go on\", \"ready\") or you have asked in chat whether they want to keep talking or go back to questions.",
+    "- If the idea itself says to discuss first, or to go slowly, start in chat with no questions and wait for them.",
+    "- Once they have asked to discuss, keep talking as long as they want. Never follow a discussion with a question on the same topic unless they ask for one.",
     "- Never start a long-running process.",
     "",
     "Stay on task:",
@@ -68,18 +72,35 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
   ].join("\n");
 }
 
+/** An answer that starts with "explain:" (or the old "Explain with an example" text) asks to stop and discuss. */
+export const isExplain = (a) => typeof a === "string" && (/^\s*explain\s*:/i.test(a) || /^Please explain this question first/.test(a));
+
 export function formatAnswers(questions, answers) {
   const lines = ["Answers from the developer:"];
+  const discuss = [];
   for (const q of questions) {
     const a = answers?.[q.question];
     const none = a == null || a === "" || (Array.isArray(a) && !a.length);
-    const text = none ? "(not answered: ask it again next round)" : Array.isArray(a) ? a.join(", ") : a;
+    let text;
+    if (isExplain(a)) {
+      const ask = String(a).replace(/^\s*explain\s*:\s*/i, "").trim();
+      text = ask && !/^Please explain this question first/.test(a)
+        ? `(wants to discuss this before answering: "${ask}")`
+        : "(wants this question explained before answering)";
+      discuss.push(q.question);
+    } else {
+      text = none ? (discuss.length ? "(not answered yet: ask it again after the discussion)" : "(not answered: ask it again next round)") : Array.isArray(a) ? a.join(", ") : a;
+      // Typed in their own words rather than picked: it may be a message to talk about, not an answer.
+      const picked = Array.isArray(a) ? a.every((x) => q.options?.some((o) => o.label === x)) : q.options?.some((o) => o.label === a);
+      if (!none && !picked && q.options?.length) text += " (typed in their own words: if this is a message rather than an answer, reply in chat first)";
+    }
     lines.push(`- ${q.header ? `[${q.header}] ` : ""}${q.question}\n  → ${text}`);
   }
-  // "Explain with an example" is sent as the answer. Telling the agent to carry on would contradict it.
-  const explaining = questions.some((q) => /^Please explain this question first/.test(String(answers?.[q.question] ?? "")));
-  lines.push("", explaining
-    ? "Explain first, as asked, then ask the same question again. Do not move on until it is answered."
+  lines.push("", discuss.length
+    ? "The developer wants to talk before answering. Pause the interview: do not ask any questions or call ask_user now. " +
+      "Reply in chat to what they said. If they asked about a question, explain what it decides, the trade-offs, and one short concrete example with real names and numbers. " +
+      "Then end your turn and keep the conversation in chat for as long as they want. " +
+      "Go back to questions only when they invite it (\"ask me\", \"continue\", \"go on\", \"ready\"), or ask in chat whether they want to keep talking or go back to questions first."
     : "Continue the clearspec skill from here.");
   return lines.join("\n");
 }
@@ -128,3 +149,23 @@ export const extractQuestions = (text) => extractQuestionBlock(text) ?? extractR
 export const REMINDER = "[clearspec reminder, not from the developer: you are running the clearspec skill in this app. Keep following the clearspec skill (its SKILL.md and the vendored skills it points to) for this run unless the message above asks for something different. Don't browse for unrelated material or look for earlier runs.]";
 
 export const withReminder = (text) => `${text}\n\n${REMINDER}`;
+
+/**
+ * First message for an agent restarted after the developer restored the run to an earlier message: the usual kickoff,
+ * the conversation up to that point, then the developer's new message.
+ */
+export function restoredKickoff(kickoff, transcript, text) {
+  return [
+    kickoff,
+    "",
+    "RESTORED RUN: the developer rewound this run to an earlier point, so you are a new agent picking it up there. " +
+      "The project's files are back to how they were at that point. Below is the conversation so far, oldest first " +
+      "(\"Developer\" is the developer, \"You\" is the agent before you). Carry on from the end of it: don't redo steps it already covers, and don't mention the restart.",
+    "<conversation>",
+    transcript || "(nothing after the idea yet)",
+    "</conversation>",
+    "",
+    "The developer's next message:",
+    withReminder(text),
+  ].join("\n");
+}

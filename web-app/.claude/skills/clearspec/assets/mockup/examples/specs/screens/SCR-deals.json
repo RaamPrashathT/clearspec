@@ -1,0 +1,151 @@
+{
+ "id": "SCR-deals",
+ "title": "Pipeline",
+ "serves": [
+  "FR-40",
+  "FR-41"
+ ],
+ "notes": [
+  "Deals idle for 14 days are flagged",
+  "Only the owner or a sales lead can move a deal to Won"
+ ],
+ "layout": "wide",
+ "body": [
+  {
+   "type": "heading",
+   "text": "Pipeline",
+   "level": 1,
+   "sub": "$482K open across 18 deals",
+   "actions": [
+    {
+     "type": "dropdown",
+     "label": "All owners",
+     "items": [
+      {
+       "label": "All owners",
+       "danger": false,
+       "checked": true
+      },
+      {
+       "label": "My deals"
+      }
+     ],
+     "icon": "users",
+     "variant": "secondary"
+    },
+    {
+     "type": "button",
+     "label": "New deal",
+     "variant": "primary",
+     "icon": "plus"
+    }
+   ]
+  },
+  {
+   "type": "board",
+   "columns": [
+    {
+     "title": "Lead",
+     "cards": [
+      {
+       "title": "Northwind Traders",
+       "meta": [
+        "$24K",
+        "Owner: Ravi K."
+       ],
+       "badge": "New",
+       "tone": "info",
+       "avatar": "Ravi Kumar"
+      },
+      {
+       "title": "Blue Harbor Cafe",
+       "meta": [
+        "$6K",
+        "Owner: Joy L."
+       ],
+       "avatar": "Joy Lin"
+      }
+     ],
+     "sub": "$30K",
+     "avatar": false,
+     "add": "Add deal",
+     "count": 2
+    },
+    {
+     "title": "Qualified",
+     "cards": [
+      {
+       "title": "Fabrikam Labs",
+       "meta": [
+        "$88K",
+        "Demo booked Thu"
+       ],
+       "avatar": "Ravi Kumar"
+      },
+      {
+       "title": "Contoso Retail",
+       "meta": [
+        "$41K",
+        "Idle 16 days"
+       ],
+       "badge": "Idle",
+       "tone": "warning",
+       "avatar": "Joy Lin"
+      }
+     ],
+     "sub": "$129K",
+     "avatar": false,
+     "add": "Add deal",
+     "count": 2
+    },
+    {
+     "title": "Proposal",
+     "cards": [
+      {
+       "title": "Tailspin Air",
+       "meta": [
+        "$120K",
+        "Sent Nov 28"
+       ],
+       "avatar": "Ravi Kumar"
+      }
+     ],
+     "sub": "$120K",
+     "avatar": false,
+     "count": 1
+    },
+    {
+     "title": "Negotiation",
+     "cards": [
+      {
+       "title": "Litware Inc.",
+       "meta": [
+        "$203K",
+        "Legal review"
+       ],
+       "badge": "Closes Dec 15",
+       "tone": "success",
+       "avatar": "Joy Lin"
+      }
+     ],
+     "sub": "$203K",
+     "avatar": false,
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "won": {
+   "label": "Moved to Won",
+   "overlay": {
+    "type": "toast",
+    "text": "Litware Inc. moved to Won: $203K",
+    "icon": "check-circle"
+   }
+  }
+ }
+}

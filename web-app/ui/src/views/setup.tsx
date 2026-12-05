@@ -1,28 +1,37 @@
 import * as React from "react"
 import {
-  AlertTriangleIcon, ArrowRightIcon, CheckIcon, ChevronDownIcon, CopyIcon, FolderOpenIcon, LogOutIcon, PlusIcon, RefreshCwIcon, Trash2Icon,
+  AlertTriangleIcon, ArrowRightIcon, CheckIcon, ChevronDownIcon, CopyIcon, FolderOpenIcon, PlusIcon, RefreshCwIcon, Trash2Icon,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet, FieldTitle,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Spinner } from "@/components/ui/spinner"
+import { PageHeader, StatusDot } from "@/components/app/run-header"
 import { api, loadForm, saveForm } from "@/lib/api"
-import type { AgentInfo, Config, Connector, Me, Pending, SessionSummary } from "@/lib/types"
+import type { AgentInfo, Config, Connector, Pending, SessionSummary } from "@/lib/types"
 
 /** The four agents this app is built around. Everything else sits under "More agents". */
 const FEATURED = ["claude", "codex", "copilot", "cursor"]
+
+/** A state word with a dot in front, instead of a badge. */
+function State({ tone, children }: { tone: "ok" | "warn" | "off"; children: React.ReactNode }) {
+  return (
+    <span className={tone === "ok" ? "inline-flex items-center gap-2 text-sm font-normal text-ok" : tone === "warn" ? "inline-flex items-center gap-2 text-sm font-normal text-warn" : "inline-flex items-center gap-2 text-sm font-normal text-muted-foreground"}>
+      <span className={tone === "ok" ? "size-2 rounded-full bg-ok" : tone === "warn" ? "size-2 rounded-full bg-warn" : "size-2 rounded-full bg-muted-foreground/48"} aria-hidden="true" />
+      {children}
+    </span>
+  )
+}
 
 function Choice({ value, title, description, badge, disabled }: { value: string; title: React.ReactNode; description: React.ReactNode; badge?: React.ReactNode; disabled?: boolean }) {
   return (
     <FieldLabel htmlFor={`opt-${value}`} className={disabled ? "opacity-60" : undefined}>
       <Field orientation="horizontal">
         <FieldContent>
-          <FieldTitle>{title} {badge}</FieldTitle>
+          <FieldTitle className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1">{title} {badge}</FieldTitle>
           <FieldDescription>{description}</FieldDescription>
         </FieldContent>
         <RadioGroupItem value={value} id={`opt-${value}`} disabled={disabled} />
@@ -31,13 +40,10 @@ function Choice({ value, title, description, badge, disabled }: { value: string;
   )
 }
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Step({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <FieldSet className="gap-3">
-      <FieldLegend className="flex items-center gap-2">
-        <span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{n}</span>
-        {title}
-      </FieldLegend>
+    <FieldSet className="min-w-0 gap-1.5">
+      <FieldLegend className="mb-1.5 font-semibold">{title}</FieldLegend>
       {children}
     </FieldSet>
   )
@@ -46,9 +52,9 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 function CopyLine({ text }: { text: string }) {
   const [done, setDone] = React.useState(false)
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-2 ps-3">
-      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs" title={text}>{text}</code>
-      <Button type="button" size="sm" variant="ghost" onClick={() => { navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500) }}>
+    <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted p-1 ps-3">
+      <code className="min-w-0 flex-1 font-mono text-xs break-all">{text}</code>
+      <Button type="button" size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500) }}>
         {done ? <CheckIcon /> : <CopyIcon />} {done ? "Copied" : "Copy"}
       </Button>
     </div>
@@ -71,38 +77,31 @@ function AddComputer({ known, onPaired, onCancel }: { known: Set<string>; onPair
   }, [pair, known, onPaired])
 
   return (
-    <Card size="sm" className="border-primary/40">
-      <CardHeader>
-        <CardTitle>Add a computer</CardTitle>
-        <CardDescription>Runs use the agent CLIs already installed and signed in on that computer. Nothing is stored here but the pairing.</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        {error && <FieldError>{error}</FieldError>}
-        {!pair && !error && <Spinner />}
-        {pair && (
-          <>
-            <ol className="grid list-decimal gap-3 ps-5">
-              <li className="grid gap-1.5">Open a terminal on that computer and run:<CopyLine text={pair.command} /></li>
-              <li>Keep that window open. This page continues as soon as it connects.</li>
-            </ol>
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Spinner className="size-3" /> Waiting for the computer… The code works once and expires in 15 minutes. Needs Node.js 20+.
-            </p>
-          </>
-        )}
-        <div><Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button></div>
-      </CardContent>
-    </Card>
+    <section aria-label="Add a computer" className="grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-input p-3">
+      <h2 className="font-semibold">Add a computer</h2>
+      {error && <FieldError>{error}</FieldError>}
+      {!pair && !error && <Spinner />}
+      {pair && (
+        <>
+          <p>Run this in a terminal on that computer, and keep the window open:</p>
+          <CopyLine text={pair.command} />
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Spinner className="size-3.5" /> Waiting for the computer… The code works once and expires in 15 minutes. Needs Node.js 20+.
+          </p>
+        </>
+      )}
+      <div><Button type="button" size="sm" variant="outline" onClick={onCancel}>Cancel</Button></div>
+    </section>
   )
 }
 
 function AgentChoice({ a }: { a: AgentInfo }) {
   const needed = a.installed && a.login === "needed"
   const badge = a.id === "custom" ? undefined
-    : !a.installed ? <Badge variant="outline">Not installed</Badge>
-    : needed ? <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400">Needs sign-in</Badge>
-    : a.login === "unknown" ? <Badge variant="secondary">Installed</Badge>
-    : <Badge variant="secondary">Ready</Badge>
+    : !a.installed ? <State tone="off">Not installed</State>
+    : needed ? <State tone="warn">Needs sign-in</State>
+    : a.login === "unknown" ? <State tone="off">Installed</State>
+    : <State tone="ok">Ready</State>
   return (
     <Choice
       value={a.id} title={a.name} disabled={!a.installed} badge={badge}
@@ -116,11 +115,11 @@ function LoginNotice({ agent, checking, onCheck }: { agent: AgentInfo; checking:
   if (!agent.installed || agent.id === "custom" || !agent.login || agent.login === "ok") return null
   const needed = agent.login === "needed"
   return (
-    <div className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm ${needed ? "border-amber-500/40 bg-amber-500/5" : "bg-muted/40"}`}>
-      <AlertTriangleIcon className={`size-4 shrink-0 ${needed ? "text-amber-500" : "text-muted-foreground"}`} />
+    <div className="flex flex-wrap items-center gap-4 rounded-xl bg-muted px-4 py-3 text-sm">
+      <AlertTriangleIcon className={`size-4 shrink-0 ${needed ? "text-warn" : "text-muted-foreground"}`} />
       <div className="min-w-0 flex-1">
         <p className="font-medium">{needed ? `You're not signed in to ${agent.name}` : `Couldn't check the ${agent.name} sign-in`}</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {agent.loginHint} {needed ? "Then come back and check again." : "If a run fails with a sign-in error, do this and start again."}
         </p>
       </div>
@@ -131,7 +130,7 @@ function LoginNotice({ agent, checking, onCheck }: { agent: AgentInfo; checking:
   )
 }
 
-export function Setup({ me, onContinue }: { config: Config; me: Me; onContinue: (p: Pending) => void }) {
+export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending) => void }) {
   const saved = React.useMemo(loadForm, [])
   const [computers, setComputers] = React.useState<Connector[] | null>(null)
   const [connectorId, setConnectorId] = React.useState<string>(saved.connectorId ?? "")
@@ -236,23 +235,11 @@ export function Setup({ me, onContinue }: { config: Config; me: Me; onContinue: 
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
-      <header className="flex h-12 items-center gap-3 border-b px-4">
-        <span className="font-heading text-sm font-semibold tracking-tight">clearspec</span>
-        <span className="flex-1" />
-        <img src={me.avatar} alt="" className="size-6 rounded-full" />
-        <span className="text-xs text-muted-foreground">{me.login}</span>
-        <Button size="sm" variant="ghost" render={<a href="/auth/logout" />}><LogOutIcon /> Sign out</Button>
-      </header>
-      <form onSubmit={submit} className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-10">
-        <div className="grid gap-1.5">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-balance">Turn an idea into a spec</h1>
-          <p className="text-sm text-muted-foreground">
-            clearspec asks only the questions that change what gets built, then writes
-            a spec and UI mockups, using the coding agent already on your computer.
-          </p>
-        </div>
+      <PageHeader />
+      <form onSubmit={submit} className="mx-auto flex max-w-2xl flex-col gap-4 px-3 pt-3 pb-8">
+        <h1 className="font-heading text-lg font-semibold tracking-tight">Turn an idea into a spec</h1>
 
-        <Step n={1} title="Which computer?">
+        <Step title="Which computer?">
           {computers === null && <Spinner />}
           {computers && computers.length > 0 && (
             <RadioGroup value={connectorId} onValueChange={(v) => setConnectorId(String(v))} className="grid gap-2">
@@ -260,10 +247,10 @@ export function Setup({ me, onContinue }: { config: Config; me: Me; onContinue: 
                 <div key={c.id} className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <Choice value={c.id} title={c.name}
-                      badge={c.online ? <Badge>Online</Badge> : <Badge variant="outline">Offline</Badge>}
+                      badge={c.online ? <State tone="ok">Online</State> : <State tone="off">Offline</State>}
                       description={c.online ? `${c.platform} · clearspec ${c.version}` : "Run `clearspec connect` on it to bring it online."} />
                   </div>
-                  <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${c.name}`} onClick={() => remove(c)}><Trash2Icon /></Button>
+                  <Button type="button" size="icon-sm" variant="outline" aria-label={`Remove ${c.name}`} onClick={() => remove(c)}><Trash2Icon /></Button>
                 </div>
               ))}
             </RadioGroup>
@@ -273,22 +260,22 @@ export function Setup({ me, onContinue }: { config: Config; me: Me; onContinue: 
             : (
               <div className="flex gap-2">
                 <Button type="button" variant={computers && computers.length ? "outline" : "default"} size="sm" onClick={() => setAdding(true)}><PlusIcon /> Add a computer</Button>
-                {computers && computers.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={loadComputers}><RefreshCwIcon /> Refresh</Button>}
+                {computers && computers.length > 0 && <Button type="button" variant="outline" size="sm" onClick={loadComputers}><RefreshCwIcon /> Refresh</Button>}
               </div>
             )}
         </Step>
 
         {computer?.online && (
-          <Step n={2} title={`Which agent on ${computer.name}?`}>
+          <Step title={`Which agent on ${computer.name}?`}>
             {agentsError && <FieldError>{agentsError}</FieldError>}
-            {!agents && !agentsError && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner className="size-3" /> Checking which agents are installed…</p>}
+            {!agents && !agentsError && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner className="size-4" /> Checking which agents are installed…</p>}
             {agents && (
               <RadioGroup value={agentId} onValueChange={(v) => setAgentId(String(v))} className="grid gap-2">
                 <div className="grid gap-2 sm:grid-cols-2">{featured.map((a) => <AgentChoice key={a.id} a={a} />)}</div>
                 {others.length > 0 && (
                   <>
-                    <button type="button" onClick={() => setShowMore((v) => !v)} className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                      <ChevronDownIcon className={`size-3.5 transition-transform ${moreOpen ? "rotate-180" : ""}`} /> More agents
+                    <button type="button" onClick={() => setShowMore((v) => !v)} className="flex h-8 w-fit items-center gap-2 rounded-lg text-sm text-muted-foreground hover:text-foreground">
+                      <ChevronDownIcon className={`size-4 transition-transform ${moreOpen ? "rotate-180" : ""}`} /> More agents
                     </button>
                     {moreOpen && <div className="grid gap-2 sm:grid-cols-2">{others.map((a) => <AgentChoice key={a.id} a={a} />)}</div>}
                   </>
@@ -306,9 +293,9 @@ export function Setup({ me, onContinue }: { config: Config; me: Me; onContinue: 
         )}
 
         {computer?.online && (
-          <Step n={3} title={`Project folder on ${computer.name}`}>
+          <Step title={`Project folder on ${computer.name}`}>
             <FieldGroup className="flex-row gap-2">
-              <Input value={projectDir} onChange={(e) => setProjectDir(e.target.value)} aria-label="Project folder path" placeholder="Choose a folder…" spellCheck={false} className="font-mono text-xs" />
+              <Input value={projectDir} onChange={(e) => setProjectDir(e.target.value)} aria-label="Project folder path" placeholder="Choose a folder…" spellCheck={false} className="font-mono text-sm" />
               <Button type="button" variant="outline" onClick={browse} disabled={browsing} title="Opens a folder dialog on that computer">
                 {browsing ? <Spinner /> : <FolderOpenIcon />} Browse…
               </Button>
@@ -318,18 +305,20 @@ export function Setup({ me, onContinue }: { config: Config; me: Me; onContinue: 
         )}
 
         {error && <FieldError>{error}</FieldError>}
-        <div><Button type="submit" size="lg" disabled={!computer?.online || agent?.login === "needed"}>Continue <ArrowRightIcon /></Button></div>
+        <div><Button type="submit" disabled={!computer?.online || agent?.login === "needed"}>Continue <ArrowRightIcon /></Button></div>
 
         {runs.length > 0 && (
           <section className="grid gap-2">
-            <h2 className="text-sm font-medium">Your runs</h2>
-            <ul className="grid gap-1">
+            <h2 className="text-sm font-semibold">Your runs</h2>
+            <ul className="-mx-2 grid">
               {runs.map((r) => (
                 <li key={r.id}>
-                  <a href={`#${r.id}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
-                    <span className="truncate">{r.agentName} · {r.idea.slice(0, 70)}</span>
-                    <span className="truncate text-xs text-muted-foreground">{r.where}</span>
-                    <Badge variant="outline" className="ms-auto">{r.state}</Badge>
+                  <a href={`#${r.id}`} className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted">
+                    <span className="grid min-w-0 flex-1">
+                      <span className="truncate">{r.idea.slice(0, 90)}</span>
+                      <span className="truncate text-xs text-muted-foreground">{r.agentName}{r.where ? ` · ${r.where}` : ""}</span>
+                    </span>
+                    <StatusDot status={r.state} />
                   </a>
                 </li>
               ))}

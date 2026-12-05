@@ -1,0 +1,8 @@
+root = Screen("Pipeline", [head, board], ["FR-40", "FR-41"], [won], ["Deals idle for 14 days are flagged", "Only the owner or a sales lead can move a deal to Won"], null, null, "wide")
+head = Heading("Pipeline", 1, "$482K open across 18 deals", [Dropdown("All owners", [MenuItem("All owners", null, false, null, true), MenuItem("My deals")], "users", "secondary"), Button("New deal", "primary", "plus")])
+board = Board([lead, qual, prop, nego])
+lead = Column("Lead", [BoardCard("Northwind Traders", ["$24K", "Owner: Ravi K."], "New", "info", "Ravi Kumar"), BoardCard("Blue Harbor Cafe", ["$6K", "Owner: Joy L."], null, null, "Joy Lin")], "$30K", false, "Add deal", 2)
+qual = Column("Qualified", [BoardCard("Fabrikam Labs", ["$88K", "Demo booked Thu"], null, null, "Ravi Kumar"), BoardCard("Contoso Retail", ["$41K", "Idle 16 days"], "Idle", "warning", "Joy Lin")], "$129K", false, "Add deal", 2)
+prop = Column("Proposal", [BoardCard("Tailspin Air", ["$120K", "Sent Nov 28"], null, null, "Ravi Kumar")], "$120K", false, null, 1)
+nego = Column("Negotiation", [BoardCard("Litware Inc.", ["$203K", "Legal review"], "Closes Dec 15", "success", "Joy Lin")], "$203K", false, null, 1)
+won = State("won", "Moved to Won", null, Toast("Litware Inc. moved to Won: $203K", "check-circle"))

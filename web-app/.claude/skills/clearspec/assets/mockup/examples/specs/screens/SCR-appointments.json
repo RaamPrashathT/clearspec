@@ -1,0 +1,198 @@
+{
+ "id": "SCR-appointments",
+ "title": "Appointments",
+ "serves": [
+  "FR-50",
+  "FR-51"
+ ],
+ "notes": [
+  "Slots are 30 minutes",
+  "New patients need a 60-minute first visit"
+ ],
+ "layout": "wide",
+ "body": [
+  {
+   "type": "heading",
+   "text": "Appointments",
+   "level": 1,
+   "sub": "Week of 7 Dec",
+   "actions": [
+    {
+     "type": "segmented",
+     "items": [
+      "Day",
+      "Week",
+      "Month"
+     ],
+     "active": 1
+    },
+    {
+     "type": "button",
+     "label": "Book visit",
+     "variant": "primary",
+     "icon": "plus"
+    }
+   ]
+  },
+  {
+   "type": "split",
+   "side": [
+    {
+     "type": "card",
+     "title": "Clinicians",
+     "children": [
+      {
+       "type": "list",
+       "items": [
+        {
+         "title": "Dr. Amara Bello",
+         "sub": "General practice",
+         "meta": "14",
+         "avatar": "Amara Bello",
+         "active": true
+        },
+        {
+         "title": "Dr. Tom Weiss",
+         "sub": "Physiotherapy",
+         "meta": "9",
+         "avatar": "Tom Weiss"
+        },
+        {
+         "title": "Nurse Ines Ruiz",
+         "sub": "Vaccinations",
+         "meta": "22",
+         "avatar": "Ines Ruiz"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "main": [
+    {
+     "type": "timegrid",
+     "days": [
+      "7|Mon",
+      "8|Tue",
+      "9|Wed",
+      "10|Thu",
+      "11|Fri"
+     ],
+     "events": [
+      {
+       "day": 0,
+       "start": "09:00",
+       "end": "09:30",
+       "title": "K. Ito",
+       "sub": "Follow-up"
+      },
+      {
+       "day": 0,
+       "start": "10:00",
+       "end": "11:00",
+       "title": "R. Diaz",
+       "sub": "First visit",
+       "tone": "strong"
+      },
+      {
+       "day": 1,
+       "start": "09:30",
+       "end": "10:00",
+       "title": "P. Ahmed",
+       "sub": "Results"
+      },
+      {
+       "day": 2,
+       "start": "13:00",
+       "end": "13:30",
+       "title": "Blocked",
+       "sub": "Team meeting",
+       "tone": "muted"
+      },
+      {
+       "day": 3,
+       "start": "11:00",
+       "end": "11:30",
+       "title": "L. Moreau",
+       "sub": "No-show",
+       "tone": "alert"
+      },
+      {
+       "day": 4,
+       "start": "15:00",
+       "end": "16:00",
+       "title": "J. Novak",
+       "sub": "First visit",
+       "tone": "strong"
+      }
+     ],
+     "start": 8,
+     "end": 17,
+     "today": 2,
+     "add": true
+    }
+   ]
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "book": {
+   "label": "Book a visit",
+   "overlay": {
+    "type": "dialog",
+    "title": "Book a visit",
+    "children": [
+     {
+      "type": "input",
+      "label": "Patient",
+      "placeholder": "Search by name or date of birth",
+      "icon": "search"
+     },
+     {
+      "type": "grid",
+      "children": [
+       {
+        "type": "select",
+        "label": "Clinician",
+        "options": [
+         "Dr. Amara Bello",
+         "Dr. Tom Weiss"
+        ],
+        "value": "Dr. Amara Bello"
+       },
+       {
+        "type": "select",
+        "label": "Visit type",
+        "options": [
+         "Follow-up (30 min)",
+         "First visit (60 min)"
+        ]
+       }
+      ],
+      "cols": 2
+     },
+     {
+      "type": "input",
+      "label": "Time",
+      "value": "Wed 9 Dec, 14:00",
+      "icon": "calendar"
+     }
+    ],
+    "actions": [
+     {
+      "type": "button",
+      "label": "Cancel",
+      "variant": "secondary"
+     },
+     {
+      "type": "button",
+      "label": "Book",
+      "variant": "primary"
+     }
+    ]
+   }
+  }
+ }
+}

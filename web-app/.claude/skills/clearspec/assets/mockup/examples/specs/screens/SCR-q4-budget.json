@@ -1,0 +1,305 @@
+{
+ "id": "SCR-q4-budget",
+ "title": "Q4 budget",
+ "serves": [
+  "FR-12"
+ ],
+ "notes": [
+  "Updated every 15 minutes from the ledger"
+ ],
+ "layout": "wide",
+ "body": [
+  {
+   "type": "heading",
+   "text": "Q4 budget",
+   "level": 1,
+   "sub": "Updated 1m ago",
+   "actions": [
+    {
+     "type": "button",
+     "label": "This quarter",
+     "variant": "secondary",
+     "icon": "calendar",
+     "iconRight": "chevron-down"
+    },
+    {
+     "type": "button",
+     "label": "Export",
+     "variant": "secondary",
+     "icon": "download"
+    }
+   ]
+  },
+  {
+   "type": "kpis",
+   "items": [
+    {
+     "type": "stat",
+     "label": "Revenue",
+     "value": "$1.24M",
+     "hint": "Quarter to date",
+     "delta": "+8.1%",
+     "icon": "building"
+    },
+    {
+     "type": "stat",
+     "label": "Operating spend",
+     "value": "$812K",
+     "hint": "Against budget",
+     "delta": "4.0% under",
+     "trend": "up",
+     "icon": "file"
+    },
+    {
+     "type": "stat",
+     "label": "Gross margin",
+     "value": "62.4%",
+     "hint": "Up from Q3",
+     "delta": "+1.2 pt",
+     "icon": "pie"
+    },
+    {
+     "type": "stat",
+     "label": "Runway",
+     "value": "22 mo",
+     "hint": "At current burn",
+     "delta": "+2 mo",
+     "icon": "clock"
+    }
+   ]
+  },
+  {
+   "type": "grid",
+   "children": [
+    {
+     "type": "card",
+     "title": "Cash flow",
+     "children": [
+      {
+       "type": "chart",
+       "kind": "bar",
+       "labels": [
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov"
+       ],
+       "series": [
+        {
+         "name": "Cash in",
+         "values": [
+          420,
+          510,
+          380,
+          560
+         ]
+        },
+        {
+         "name": "Cash out",
+         "values": [
+          300,
+          340,
+          360,
+          330
+         ]
+        }
+       ],
+       "height": 232
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "title": "Budget vs actual",
+     "children": [
+      {
+       "type": "meter",
+       "label": "Engineering",
+       "value": 316,
+       "max": 516,
+       "text": "$316K of $516K"
+      },
+      {
+       "type": "meter",
+       "label": "Sales",
+       "value": 184,
+       "max": 321,
+       "text": "$184K of $321K"
+      },
+      {
+       "type": "meter",
+       "label": "Marketing",
+       "value": 117,
+       "max": 251,
+       "text": "$117K of $251K"
+      },
+      {
+       "type": "meter",
+       "label": "Support",
+       "value": 69,
+       "max": 106,
+       "text": "$69K of $106K"
+      },
+      {
+       "type": "meter",
+       "label": "Operations",
+       "value": 49,
+       "max": 93,
+       "text": "$49K of $93K"
+      }
+     ],
+     "actions": [
+      {
+       "type": "badge",
+       "label": "4.0% under",
+       "tone": "success"
+      }
+     ]
+    }
+   ],
+   "cols": 2
+  },
+  {
+   "type": "table",
+   "columns": [
+    {
+     "key": "c0",
+     "label": "Vendor"
+    },
+    {
+     "key": "c1",
+     "label": "Category"
+    },
+    {
+     "key": "c2",
+     "label": "Invoice"
+    },
+    {
+     "key": "c3",
+     "label": "Due"
+    },
+    {
+     "key": "c4",
+     "label": "Amount",
+     "align": "right"
+    },
+    {
+     "key": "c5",
+     "label": "Status"
+    }
+   ],
+   "rows": [
+    {
+     "c0": "Vercel",
+     "c1": "Infrastructure",
+     "c2": "INV-24081",
+     "c3": "Nov 14",
+     "c4": "$84.2K",
+     "c5": {
+      "type": "badge",
+      "label": "Paid",
+      "tone": "success"
+     }
+    },
+    {
+     "c0": "Snowflake",
+     "c1": "Data",
+     "c2": "INV-24093",
+     "c3": "Nov 18",
+     "c4": "$36.8K",
+     "c5": {
+      "type": "badge",
+      "label": "Scheduled",
+      "tone": "info"
+     }
+    },
+    {
+     "c0": "Figma",
+     "c1": "Design",
+     "c2": "INV-24102",
+     "c3": "Nov 21",
+     "c4": "$9.4K",
+     "c5": {
+      "type": "badge",
+      "label": "Overdue",
+      "tone": "danger"
+     }
+    },
+    {
+     "c0": "Datadog",
+     "c1": "Monitoring",
+     "c2": "INV-24117",
+     "c3": "Nov 28",
+     "c4": "$21.6K",
+     "c5": {
+      "type": "badge",
+      "label": "Paid",
+      "tone": "success"
+     }
+    }
+   ],
+   "toolbar": {
+    "title": "Recent invoices",
+    "search": false,
+    "actions": [
+     {
+      "type": "button",
+      "label": "View all",
+      "variant": "ghost"
+     }
+    ]
+   },
+   "selectable": false,
+   "rowActions": true
+  }
+ ],
+ "states": {
+  "default": {
+   "label": "Default"
+  },
+  "loading": {
+   "label": "Loading",
+   "body": [
+    {
+     "type": "heading",
+     "text": "Q4 budget",
+     "level": 1,
+     "sub": "Updated 1m ago",
+     "actions": [
+      {
+       "type": "button",
+       "label": "This quarter",
+       "variant": "secondary",
+       "icon": "calendar",
+       "iconRight": "chevron-down"
+      },
+      {
+       "type": "button",
+       "label": "Export",
+       "variant": "secondary",
+       "icon": "download"
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "children": [
+      {
+       "type": "skeleton",
+       "lines": 3
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "children": [
+      {
+       "type": "skeleton",
+       "lines": 6
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

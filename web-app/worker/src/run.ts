@@ -15,7 +15,16 @@ export type RunSummary = {
   state: string
   createdAt: string
   where: string // "Your computer: <name>"
+  /** The computer the run is on, so the run screen can list and install that project's skills. */
+  connectorId?: string
+  /** The skills that run each step; add-ons can be added while the run goes. */
+  slots?: Slots | null
 }
+
+export type SlotPhase = "interview" | "spec" | "mockups"
+export type Slots = { interview: string; spec: string; addons: { skill: string; phase: SlotPhase }[] }
+const PHASES: SlotPhase[] = ["interview", "spec", "mockups"]
+const PHASE_WORD: Record<SlotPhase, string> = { interview: "the interview", spec: "writing the spec", mockups: "the mockups" }
 
 const MIME: Record<string, string> = {
   html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
@@ -77,6 +86,23 @@ export class Run extends DurableObject<Env> {
   /** answer / message / stop / model from the browser, forwarded to the runner. */
   command(uid: string, cmd: string, body: unknown): { ok: boolean; error?: string } {
     if (!this.owns(uid)) return { ok: false, error: "not found" }
+    // Adding a skill mid-run: record it on the run, then tell the agent in a message, which every agent understands.
+    if (cmd === "skill") {
+      const b = (body ?? {}) as { skill?: unknown; phase?: unknown }
+      const skill = String(b.skill ?? "").trim()
+      const phase = PHASES.includes(b.phase as SlotPhase) ? (b.phase as SlotPhase) : "mockups"
+      if (!/^[A-Za-z0-9._-]{1,80}$/.test(skill)) return { ok: false, error: "Pick a skill." }
+      const r = this.command(uid, "message", {
+        text: `Also use the \`${skill}\` skill from now on, for ${PHASE_WORD[phase]}: read .claude/skills/${skill}/SKILL.md (or .agents/skills/${skill}/SKILL.md) and follow it. Carry on from where you are.`,
+      })
+      if (!r.ok) return r
+      const s = this.summary()
+      const slots: Slots = s?.slots ?? { interview: "", spec: "", addons: [] }
+      if (!slots.addons.some((a) => a.skill === skill)) slots.addons = [...slots.addons, { skill, phase }]
+      if (s) this.set("summary", { ...s, slots })
+      this.emit({ type: "slots", ...slots })
+      return { ok: true }
+    }
     // Newest first: after a reconnect the replaced socket can linger, closing, until its dead peer times out.
     let delivered = false
     for (const runner of this.ctx.getWebSockets("runner").reverse()) {
@@ -204,6 +230,10 @@ export class Run extends DurableObject<Env> {
       if (e.type === "status") {
         const s = this.summary()
         if (s) this.set("summary", { ...s, state: e.state })
+      }
+      if (e.type === "slots") {
+        const s = this.summary()
+        if (s) this.set("summary", { ...s, slots: { interview: e.interview, spec: e.spec, addons: e.addons ?? [] } })
       }
       if (e.type === "models") {
         const s = this.summary()

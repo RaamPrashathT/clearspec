@@ -237,10 +237,15 @@ export async function connect({ code, server, project }) {
           process.exit(1);
         }
       });
-      ws.on("close", (codeNum) => { clearInterval(alive); resolve(codeNum !== 4401); });
+      ws.on("close", (codeNum) => { clearInterval(alive); resolve(codeNum === 4401 ? "rejected" : codeNum === 4000 ? "replaced" : "lost"); });
       ws.on("error", (err) => log("Connection problem:", err.message));
     });
-    if (!ok) throw new Error("The server rejected this computer's token. Pair it again from the web app.");
+    if (ok === "rejected") throw new Error("The server rejected this computer's token. Pair it again from the web app.");
+    // A newer `clearspec connect` for this computer took over. Reconnecting would just push it off again, every second.
+    if (ok === "replaced") {
+      log("Another clearspec connect window took over this computer, so this one stopped taking new runs. Runs it already started keep going here; close this window when they're done.");
+      return;
+    }
     const wait = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
     log(`Disconnected. Reconnecting in ${Math.round(wait / 1000)} s…`);
     await sleep(wait);

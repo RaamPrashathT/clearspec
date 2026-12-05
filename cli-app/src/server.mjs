@@ -120,29 +120,96 @@ Using the copy bundled with clearspec.` });
     catch (err) { s.dispose?.(); throw err; }
     s.emitEvent({ type: "slots", ...s.slots });
     s.startSetup();
-    const appUrl = `http://127.0.0.1:${server.address().port}`;
-    if (agent.kind === "claude-sdk") {
-      s.adapter = new ClaudeSdkAdapter(s, { skillDir: runDir });
-    } else if (agent.kind === "copilot-sdk") {
-      s.adapter = new CopilotSdkAdapter(s, { skillDir: runDir });
-    } else {
-      s.adapter = new AcpAdapter(s, { skillDir: runDir, command, args, appUrl, token });
-    }
+    s.launch = { agent, command, args, runDir };
+    s.started = new Promise((resolve) => { s.onLaunch = resolve; }); // messages sent before the agent exists wait for it
     sessions.set(s.id, s);
-    const failed = (err) => { s.emitEvent({ type: "error", message: err.message }); s.setState("error", err.message); };
     // With attachments coming (§6), hold the kickoff until the first one is saved or 30 s pass (a 10 MB upload goes browser → cloud → this computer).
     const hold = Number(body.attachments) > 0
       ? new Promise((resolve) => { const t = setTimeout(resolve, 30_000); s.attachedOnce = () => { clearTimeout(t); resolve(); }; })
       : Promise.resolve();
-    hold.then(() => (s.closed ? undefined : s.adapter.start())).catch((err) => {
+    // The first restore point is the project before the agent touches anything.
+    hold.then(() => s.openSnapshots()).then(() => s.snapshot("idea"))
+      .catch(() => {}) // no restore points is no reason not to start
+      .then(() => { if (!s.closed) launch(s); })
+      .catch((err) => { s.emitEvent({ type: "error", message: err.message }); s.setState("error", err.message); });
+    return s;
+  }
+
+  /** Make the run's agent and start it. Each agent gets its own view of the session, so one retired by a rewind goes quiet. */
+  function launch(s) {
+    const { agent, command, args, runDir } = s.launch;
+    const appUrl = `http://127.0.0.1:${server.address().port}`;
+    const make = (kind) => {
+      const view = s.agentView();
+      if (kind === "claude-sdk") return new ClaudeSdkAdapter(view, { skillDir: runDir });
+      if (kind === "copilot-sdk") return new CopilotSdkAdapter(view, { skillDir: runDir });
+      return new AcpAdapter(view, { skillDir: runDir, command, args, appUrl, token });
+    };
+    const failed = (err) => { s.emitEvent({ type: "error", message: err.message }); s.setState("error", err.message); };
+    s.adapter = make(agent.kind);
+    s.onLaunch?.();
+    const restore = s.restore; // read by start(); kept for the ACP fallback below
+    s.adapter.start().catch((err) => {
       // Copilot without its SDK: fall back to the Copilot CLI over ACP, if that is installed.
       if (err.sdkUnavailable && agent.kind === "copilot-sdk" && which(command)) {
         s.emitEvent({ type: "text", role: "system", id: "fallback", text: "The Copilot SDK isn't available here; using the Copilot CLI over ACP instead." });
-        s.adapter = new AcpAdapter(s, { skillDir: runDir, command, args, appUrl, token });
+        s.restore = restore;
+        s.adapter = make("acp");
         s.adapter.start().catch(failed);
       } else failed(err);
     });
-    return s;
+  }
+
+  /** A message the developer typed: show it, save a restore point, then hand it to the agent. */
+  async function userMessage(s, text) {
+    const id = `u${Date.now()}`;
+    s.emitEvent({ type: "text", role: "user", id, text });
+    await s.snapshot(id);
+    if (!s.adapter && !s.restore) await s.started;
+    const r = s.restore;
+    if (!r) return s.adapter.sendUser(text, id);
+    // First message after a rewind: it starts the new agent.
+    if (r.fresh) { s.idea = text; s.restore = null; s.marks.set(id, "fresh"); }
+    else { r.text = text; s.marks.set(id, r.resume ?? null); }
+    s.setState("starting");
+    launch(s);
+  }
+
+  /**
+   * Restore the run to just before message `id`: files back to that point (installed skills stay), the chat cut there,
+   * and a new agent that starts from there with the next message. `text`, if given, is sent as that message (Edit).
+   */
+  async function rewind(s, id, text) {
+    const live = s.liveEvents();
+    if (!live.some((e) => e.type === "text" && e.role === "user" && e.id === id)) throw new Error("That message isn't in this run any more.");
+    if (!s.launch) throw new Error("This run can't be restored.");
+    const mark = s.marks.get(id);
+    const fresh = id === "idea" || mark === "fresh";
+    const transcript = fresh ? "" : s.transcriptBefore(id);
+    // Retire the agent first, so nothing it still says lands in the restored chat.
+    const old = s.adapter;
+    old?.s?.retire?.();
+    s.cancelPending();
+    try { old?.stop?.(); } catch {}
+    let files = null, problem = "";
+    const tree = s.snaps.get(id);
+    if (s.snapper && tree) {
+      try { files = (await s.snapper.restore(tree)).files; }
+      catch (err) { problem = err.message; }
+    }
+    s.emitEvent({ type: "rewind", to: id, files });
+    const n = files?.length ?? 0;
+    s.emitEvent({
+      type: "text", role: "system", id: `r${Date.now()}`,
+      text: problem ? `Restored the conversation, but couldn't undo the file changes: ${problem}`
+        : files ? `Restored to before that message. ${n ? `Undid changes to ${n} file${n === 1 ? "" : "s"}` : "No files had changed"}; installed skills were kept.`
+        : !s.snapper ? "Restored the conversation. Files weren't changed: restore points need git installed on this computer."
+        : "Restored the conversation. There was no restore point for that message, so files weren't changed.",
+    });
+    s.restore = fresh ? { fresh: true } : { transcript, resume: mark && mark !== "fresh" ? mark : null };
+    s.refreshOutputs();
+    s.setState("idle", "Restored");
+    if (text) await userMessage(s, text);
   }
 
   const server = http.createServer(async (req, res) => {
@@ -214,14 +281,26 @@ Using the copy bundled with clearspec.` });
         catch (err) { return send(res, 400, { error: err.message }); }
       }
 
-      const sm = /^\/api\/sessions\/([^/]+)\/(stop|message|answer|model)$/.exec(p);
+      const sm = /^\/api\/sessions\/([^/]+)\/(stop|interrupt|message|answer|model|rewind)$/.exec(p);
       if (sm && req.method === "POST") {
         const s = sessions.get(sm[1]);
         if (!s) return send(res, 404, { error: "session" });
         const body = await readJson(req);
         if (sm[2] === "stop") { s.dispose(); s.setState("stopped"); }
+        if (sm[2] === "interrupt") {
+          // Like stopping a reply in a chat: the agent's turn ends, open questions are dismissed, the run stays open.
+          const turn = s.adapter?.interrupt?.();
+          s.cancelPending();
+          await turn;
+          if (["waiting", "starting"].includes(s.state) || (s.state === "running" && !s.adapter?.interrupt)) s.setState("idle", "Stopped");
+        }
         if (sm[2] === "model") { try { await s.adapter.setModel(String(body.value ?? "")); } catch (err) { return send(res, 400, { error: err.message }); } }
-        if (sm[2] === "message") s.adapter.sendUser(String(body.text ?? ""));
+        if (sm[2] === "message") await userMessage(s, String(body.text ?? ""));
+        if (sm[2] === "rewind") {
+          if (s.closed) return send(res, 409, { error: "This run has ended, so it can't be restored." });
+          try { await rewind(s, String(body.id ?? ""), String(body.text ?? "").trim()); }
+          catch (err) { return send(res, 400, { error: err.message }); }
+        }
         if (sm[2] === "answer" && !s.resolvePending(body.id, body.value)) return send(res, 409, { error: "already answered" });
         return send(res, 200, { ok: true });
       }
