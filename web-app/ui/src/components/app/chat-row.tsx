@@ -11,7 +11,22 @@ import { ICONS } from "@/lib/icons"
 import { requestRefresh } from "@/lib/refresh"
 import { useWorkspace, type Chat } from "@/lib/workspace"
 
-/** A chat in the list: opens it, shows "Needs you" as text, and has the same actions on right-click and on its "…" button. */
+const RUNNING = { dot: "animate-pulse bg-primary motion-reduce:animate-none", label: "Working" }
+const WAITING = { dot: "bg-attention", label: "Waiting for your input" }
+const YOUR_TURN = { dot: "bg-transparent ring-[1.5px] ring-inset ring-primary", label: "Your turn" }
+const FINISHED = { dot: "bg-primary", label: "Done, not opened yet" }
+
+/** The marker at the end of a row: a pulsing blue dot while the agent works, orange when it waits for you, a hollow
+ *  blue ring when it's your turn on a chat you've read, and a solid blue dot when it has finished and you haven't looked. */
+function dotFor(chat: Chat, active: boolean) {
+  if (chat.status === "starting" || chat.status === "running") return RUNNING
+  if (chat.status === "waiting") return WAITING
+  if (chat.status === "idle" && !chat.unread) return YOUR_TURN
+  return chat.unread && !active ? FINISHED : null
+}
+
+/** A chat in the list: opens it, shows its state as a dot, and has the same actions on right-click and on its "…"
+ *  button, which takes the dot's place on hover. */
 export function ChatRow({ chat, activeChatId, onNavigate }: { chat: Chat; activeChatId: string | null; onNavigate?: () => void }) {
   const ws = useWorkspace()
   const [editing, setEditing] = React.useState(false)
@@ -23,6 +38,13 @@ export function ChatRow({ chat, activeChatId, onNavigate }: { chat: Chat; active
   const active = chat.id === activeChatId
   const label = chat.title.trim() || "Untitled chat"
   const Icon = ICONS[chat.icon]
+  const dot = dotFor(chat, active)
+
+  // The open chat counts as seen, also when it finishes while you watch (but not while the tab is in the background).
+  React.useEffect(() => {
+    if (!active || !chat.unread || document.visibilityState !== "visible") return
+    updateChat(chat.id, { read: true }).then(requestRefresh).catch(() => {})
+  }, [active, chat])
 
   function startRename() {
     finished.current = false
@@ -75,7 +97,7 @@ export function ChatRow({ chat, activeChatId, onNavigate }: { chat: Chat; active
   )
 
   return (
-    <div className={cn("group flex h-8 min-w-0 items-center gap-1 rounded-md", active ? "bg-muted" : "hover:bg-muted")}>
+    <div data-active={active || undefined} className={cn("chat-row group flex h-8 min-w-0 items-center gap-1 rounded-md", active ? "bg-muted" : "hover:bg-muted")}>
       {editing ? (
         <div className="flex min-w-0 flex-1 items-center gap-2 ps-2 pe-1">
           {iconSlot}
@@ -100,29 +122,39 @@ export function ChatRow({ chat, activeChatId, onNavigate }: { chat: Chat; active
             render={
               <button
                 type="button"
-                onClick={() => { ws.openChat(chat.id); onNavigate?.() }}
+                data-chat-id={chat.id} onClick={() => { ws.openChat(chat.id); onNavigate?.() }}
                 aria-current={active ? "page" : undefined}
                 className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md ps-2 text-left"
               />
             }
           >
             {iconSlot}
-            <span className={cn("min-w-0 flex-1 truncate text-sm", active && "font-medium")} title={label}>{label}</span>
-            {chat.status === "waiting" && <span className="shrink-0 text-xs font-medium text-primary">Needs you</span>}
+            <span className={cn("chat-title min-w-0 flex-1 truncate text-sm", active && "font-medium")} title={`${label} · ${new Date(chat.lastActivity).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}>{label}</span>
+            {dot && <span className="sr-only">{dot.label}</span>}
           </ContextMenuTrigger>
           <MenuContent align="start" finalFocus={focusAfterMenu}>{actions}</MenuContent>
         </ContextMenu>
       )}
 
+      {/* One slot at the end of the row: the state dot, replaced by "…" on hover, keyboard focus or an open menu. */}
       {!editing && (
-        <Menu>
-          <MenuTrigger
-            render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${label}`} className="me-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100" />}
-          >
-            <EllipsisIcon />
-          </MenuTrigger>
-          <MenuContent finalFocus={focusAfterMenu}>{actions}</MenuContent>
-        </Menu>
+        <span className="relative me-0.5 grid size-7 shrink-0 place-items-center">
+          <Menu>
+            <MenuTrigger
+              render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${label}`} className="peer absolute inset-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100" />}
+            >
+              <EllipsisIcon />
+            </MenuTrigger>
+            <MenuContent finalFocus={focusAfterMenu}>{actions}</MenuContent>
+          </Menu>
+          {dot && (
+            <span
+              data-slot="chat-dot"
+              aria-hidden="true"
+              className={cn("pointer-events-none size-2 rounded-full group-hover:opacity-0 peer-focus-visible:opacity-0 peer-aria-expanded:opacity-0", dot.dot)}
+            />
+          )}
+        </span>
       )}
 
       <DeleteChatDialog chat={confirmDelete ? chat : null} activeChatId={activeChatId} onClose={() => setConfirmDelete(false)} />

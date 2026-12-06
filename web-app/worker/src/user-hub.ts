@@ -46,12 +46,31 @@ export type Chat = {
   pinned: boolean
   /** Icon name picked for the sidebar row; "" = none. */
   icon: string
+  /** The agent finished and the chat hasn't been opened since. */
+  unread: boolean
   runIds: string[]
 }
+
+/** A run that has said nothing for this long is treated as lost. Agents go quiet while a long command runs,
+ *  so this is generous. */
+const STALE_AFTER_MS = 30 * 60_000
 
 /** First line of the idea, max 80 characters. */
 export function chatTitle(idea: string) {
   return idea.split("\n")[0].trim().slice(0, 80) || "Untitled chat"
+}
+
+const FILLER = /^(i have got|i have|i've got|i'd like to|i want to|we need to|we need|we want to|please|can you|could you|help me( to)?|let's|lets)\s+/i
+
+/** A short name for a chat the agent never named: the idea's first line without filler, at most 40 characters on a word. */
+export function fallbackTitle(idea: string) {
+  const first = chatTitle(idea)
+  let s = first
+  for (let i = 0; i < 2; i++) s = s.replace(FILLER, "")
+  if (s.length < 8) return first.slice(0, 40)
+  let out = s.length <= 40 ? s : s.slice(0, 41).replace(/\s+\S*$/, "")
+  out = out.replace(/[\s,;:.-]+$/, "")
+  return out.charAt(0).toUpperCase() + out.slice(1)
 }
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
@@ -69,6 +88,7 @@ export class UserHub extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT, env_id TEXT, device_id TEXT, agent_id TEXT, agent_name TEXT, model TEXT, project_dir TEXT, status TEXT, last_activity REAL, archived INTEGER DEFAULT 0, run_ids TEXT, deleted INTEGER DEFAULT 0)`)
     this.addColumn("chats", "pinned", "INTEGER DEFAULT 0")
     this.addColumn("chats", "icon", "TEXT DEFAULT ''")
+    this.addColumn("chats", "unread", "INTEGER DEFAULT 0")
     this.sql.exec(`CREATE TABLE IF NOT EXISTS caps (device_id TEXT, agent_id TEXT, json TEXT, at REAL, PRIMARY KEY (device_id, agent_id))`)
   }
 
@@ -188,13 +208,33 @@ export class UserHub extends DurableObject<Env> {
     return {
       id: r.id, title: r.title, envId: r.env_id ?? null, deviceId: r.device_id, agentId: r.agent_id, agentName: r.agent_name,
       model: r.model, projectDir: r.project_dir, status: r.status, lastActivity: Number(r.last_activity), archived: !!r.archived,
-      pinned: !!r.pinned, icon: r.icon ?? "",
+      pinned: !!r.pinned, icon: r.icon ?? "", unread: !!r.unread,
       runIds: JSON.parse(r.run_ids as string),
+    }
+  }
+
+  /** A chat still marked running but silent for a long time has lost its helper: end it rather than show "Working" forever.
+   *  The run is asked in the background, so the list stays fast and the next read shows the result. */
+  private reapStale() {
+    const cutoff = Date.now() - STALE_AFTER_MS
+    const rows = this.sql.exec(
+      `SELECT id, run_ids FROM chats WHERE deleted = 0 AND status IN ('starting','running') AND last_activity < ?`, cutoff,
+    ).toArray()
+    for (const r of rows) {
+      const latest = (JSON.parse(r.run_ids as string) as string[]).at(-1)
+      if (!latest) continue
+      const stub = this.env.RUN.get(this.env.RUN.idFromName(latest)) as any
+      this.ctx.waitUntil(
+        Promise.resolve(stub.interrupt())
+          .then((state: string | undefined) => { if (state) this.touchChat(latest, { status: state }) })
+          .catch(() => { this.sql.exec(`UPDATE chats SET status = 'interrupted' WHERE id = ?`, r.id) }),
+      )
     }
   }
 
   listChats(o: { q?: string; env?: string; archived?: boolean; pinned?: boolean; needs?: boolean; cursor?: string; limit: number }): { items: Chat[]; next: string | null } {
     this.backfillChats()
+    this.reapStale()
     const where = ["deleted = 0", o.archived ? "archived = 1" : "archived = 0"]
     const args: unknown[] = []
     if (o.needs) where.push(`status = 'waiting'`)
@@ -237,6 +277,21 @@ export class UserHub extends DurableObject<Env> {
     return this.getChat(id)
   }
 
+  /** The agent's name for a new chat. Only replaces the automatic title, never one the developer typed. */
+  nameChat(firstRunId: string, idea: string, title: string) {
+    const next = title.trim().slice(0, 80)
+    if (next) this.sql.exec(`UPDATE chats SET title = ? WHERE id = ? AND title IN (?, ?)`, next, firstRunId, chatTitle(idea), fallbackTitle(idea))
+  }
+
+  /** The first turn has ended and the agent hasn't named the chat: use the short fallback name. Never replaces a developer's title. */
+  nameFallback(firstRunId: string, idea: string) {
+    this.sql.exec(`UPDATE chats SET title = ? WHERE id = ? AND title = ?`, fallbackTitle(idea), firstRunId, chatTitle(idea))
+  }
+
+  markChatRead(id: string) {
+    this.sql.exec(`UPDATE chats SET unread = 0 WHERE id = ?`, id)
+  }
+
   addChat(s: RunSummary, envId: string | null) {
     this.sql.exec(
       `INSERT INTO chats (id, title, env_id, device_id, agent_id, agent_name, model, project_dir, status, last_activity, archived, run_ids, deleted)
@@ -256,7 +311,7 @@ export class UserHub extends DurableObject<Env> {
     )
   }
 
-  /** Run state changes. Only the chat's latest run sets the chat's status. */
+  /** Run state changes. Only the chat's latest run sets the chat's status. Finishing marks the chat unread. */
   touchChat(runId: string, patch: { status?: string; lastActivity?: number }) {
     const r = this.sql.exec(
       `SELECT id, run_ids, status, last_activity FROM chats WHERE deleted = 0 AND EXISTS (SELECT 1 FROM json_each(chats.run_ids) WHERE value = ?)`, runId,
@@ -265,7 +320,9 @@ export class UserHub extends DurableObject<Env> {
     const latest = (JSON.parse(r.run_ids as string) as string[]).at(-1) === runId
     const status = latest && patch.status ? patch.status : (r.status as string)
     const last = Math.max(Number(r.last_activity) || 0, patch.lastActivity ?? 0)
-    this.sql.exec(`UPDATE chats SET status = ?, last_activity = ? WHERE id = ?`, status, last, r.id)
+    const finished = (s: string) => s === "idle" || s === "done"
+    const justFinished = finished(status) && !finished(r.status as string)
+    this.sql.exec(`UPDATE chats SET status = ?, last_activity = ?, unread = CASE WHEN ? THEN 1 ELSE unread END WHERE id = ?`, status, last, justFinished ? 1 : 0, r.id)
   }
 
   /** Deletes the chat's run index rows; the row stays with deleted=1 as a tombstone. */

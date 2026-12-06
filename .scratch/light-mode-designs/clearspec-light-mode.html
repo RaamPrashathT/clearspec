@@ -1,0 +1,463 @@
+<div id="clearspec-light-mode">
+  <div class="viz-carousel" aria-label="ClearSpec light-mode designs">
+    <section class="design reading" data-variant="Reading Desk" aria-label="Reading Desk"></section>
+    <section class="design inset" data-variant="Inset Inspector" aria-label="Inset Inspector" hidden></section>
+    <section class="design toolbar" data-variant="Unified Toolbar" aria-label="Unified Toolbar" hidden></section>
+    <section class="design float" data-variant="Floating Inspector" aria-label="Floating Inspector" hidden></section>
+    <section class="design workbench" data-variant="Skills Workbench" aria-label="Skills Workbench" hidden></section>
+    <section class="design dock" data-variant="Bottom Dock" aria-label="Bottom Dock" hidden></section>
+    <section class="design document" data-variant="Document Canvas" aria-label="Document Canvas" hidden></section>
+    <section class="design vertical" data-variant="Vertical Tabs" aria-label="Vertical Tabs" hidden></section>
+    <section class="design shelf" data-variant="Skills Shelf" aria-label="Skills Shelf" hidden></section>
+    <section class="design left" data-variant="Left Inspector" aria-label="Left Inspector" hidden></section>
+  </div>
+
+  <template id="clearspec-screen-template">
+    <div class="workspace">
+      <div class="device">
+        <button type="button" class="identity">
+          <i data-lucide="laptop" aria-hidden="true"></i><strong>Raam</strong>
+          <span class="online"><span></span>Online</span>
+          <i data-lucide="chevron-down" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="icon side-toggle" aria-label="Collapse sidebar"><i data-lucide="panel-left-close" aria-hidden="true"></i></button>
+      </div>
+      <aside class="nav" aria-label="Chats">
+        <div class="chat-actions">
+          <button type="button" class="new"><i data-lucide="plus" aria-hidden="true"></i>New chat</button>
+          <label class="chat-search field"><i data-lucide="search" aria-hidden="true"></i><input type="search" aria-label="Search chats" placeholder="Search chats" readonly></label>
+        </div>
+        <div class="chat-groups">
+          <div class="chat-group">
+            <button type="button" class="group-label"><i data-lucide="pin" aria-hidden="true"></i>Pinned<i data-lucide="chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="chat-row"><span>a tiny reminder app</span></button>
+          </div>
+          <div class="chat-group">
+            <button type="button" class="group-label"><i data-lucide="folder" aria-hidden="true"></i>dummy<i data-lucide="chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="chat-row active" aria-current="page" aria-label="Unified build and deploy dashboard"><span>Unified build and deploy ...</span></button>
+            <button type="button" class="chat-row"><span>I have 10 react applicatio...</span></button>
+          </div>
+          <div class="chat-group recent">
+            <button type="button" class="group-label"><i data-lucide="clock-3" aria-hidden="true"></i>Recent<i data-lucide="chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="chat-row"><span>I have 10 react applicatio...</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row"><span>conitnu ewhere we left off</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row"><span>I have 10 react applicatio...</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row"><span>I have 10 react applicatio...</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row"><span>I have 10 react applicatio...</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row"><span>I have 10 react applicatio...</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row"><span>I have 10 react applicatio...</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row"><span>UI check: a tiny reminder ...</span><b aria-hidden="true"></b></button>
+            <button type="button" class="chat-row more"><span>Show more</span></button>
+          </div>
+        </div>
+      </aside>
+      <button type="button" class="environment">
+        <span class="avatar" aria-hidden="true">L</span>
+        <span class="env-text"><strong>Local dev</strong><small>dev@localhost</small></span>
+        <i data-lucide="chevrons-up-down" aria-hidden="true"></i>
+      </button>
+
+      <header class="chat-head"><h1>Unified build and deploy dashboard</h1><span>Raam</span></header>
+      <main class="conversation" aria-label="Conversation">
+        <div class="transcript">
+          <article class="message">
+            <p>cheaper setups, such as dev and QA sharing one cluster. The real question is whether the platform should <strong>enforce</strong> one cluster per Environment or just <strong>allow</strong> it.</p>
+            <h2>2. The Helm question, made concrete</h2>
+            <p>The real question is: <strong>who writes the Kubernetes setup for an App?</strong></p>
+            <ul>
+              <li><strong>Platform chart:</strong> we write one Helm template. The UI form (copies, URL, CPU/memory, environment variables) fills it in. Developers never touch Kubernetes. This is easy for plain React apps.</li>
+              <li><strong>Repo chart:</strong> each App repo has its own Helm chart. This is more flexible, which backends often need for things like database secrets, scheduled jobs or extra storage. The catch is that every team has to know Kubernetes.</li>
+              <li><strong>Both:</strong> the platform chart by default, and a repo <em>may</em> bring its own chart if the defaults aren't enough.</li>
+            </ul>
+            <p>Since backends and Next.js are in scope, <strong>"both"</strong> is probably the realistic answer, with the platform chart as the default.</p>
+            <h2>3. What I meant by "pipeline"</h2>
+            <p>A pipeline is the <strong>fixed sequence of stages</strong> that takes code to running pods: assemble → <code>rush install</code> → Rush Build → Image Build → push to ECR → approval → Helm deploy → pods ready. One execution of that sequence is a <strong>Run.</strong> Each Run is what your step-by-step screen shows. I'll stop saying "pipeline" and use <strong>Run.</strong></p>
+            <h2>4. Grouping and parallel work: you're right</h2>
+            <p>Here's how a single Run can cover every changed App safely:</p>
+            <ol>
+              <li><strong>One Rush Build for all of them.</strong> Rush picks only the changed Apps (the rest come from the build cache) and runs them in parallel in a safe order, because it knows the dependencies. Since your</li>
+            </ol>
+          </article>
+        </div>
+        <button type="button" class="icon jump" aria-label="Scroll to end of conversation"><i data-lucide="arrow-down" aria-hidden="true"></i></button>
+      </main>
+      <div class="composer-zone">
+        <div class="composer" aria-label="Message composer">
+          <div class="draft" aria-label="Unsent draft">
+            <div>1. How about we allow both? Like wouldnt it be really good if we allow cluster with namespace manipulation? Like we can set a prod to a cluster and have and other mostly testing stuff in other cluster but as namespace?</div>
+            <div>2. Sure both</div>
+            <div>3. <span class="caret" aria-hidden="true"></span></div>
+          </div>
+          <div class="compose-controls">
+            <button type="button" class="icon attach" aria-label="Add attachment"><i data-lucide="plus" aria-hidden="true"></i></button>
+            <button type="button" class="model"><strong>Claude Code</strong><span>Opus 5.5</span><i data-lucide="chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="icon send" aria-label="Send message"><i data-lucide="arrow-up" aria-hidden="true"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="inspector-surface" aria-hidden="true"></div>
+      <header class="skill-head" aria-label="Preview tabs">
+        <div class="tabs">
+          <button type="button"><i data-lucide="file-text" aria-hidden="true"></i>Spec</button>
+          <button type="button"><i data-lucide="panels-top-left" aria-hidden="true"></i>Mockups</button>
+          <button type="button" class="selected" aria-current="page"><i data-lucide="blocks" aria-hidden="true"></i>Skills</button>
+        </div>
+        <button type="button" class="icon close" aria-label="Close preview"><i data-lucide="x" aria-hidden="true"></i></button>
+      </header>
+      <aside class="skill-content" aria-label="Skills">
+        <dl class="stages">
+          <div class="stage"><dt>1 · Interview</dt><dd><code>grill-with-docs</code></dd></div>
+          <div class="stage"><dt>2 · Spec</dt><dd><code>to-spec</code></dd></div>
+          <div class="stage addons"><dt>Add-ons</dt><dd>None</dd></div>
+        </dl>
+        <section class="add-skill" aria-label="Add a skill to this run">
+          <h2>Add a skill to this run</h2>
+          <button type="button" class="field pick"><i data-lucide="plus" aria-hidden="true"></i>Pick a skill<i data-lucide="chevron-down" aria-hidden="true"></i></button>
+          <div class="add-row">
+            <button type="button" class="field scope">For mockups<i data-lucide="chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="add" disabled><i data-lucide="plus" aria-hidden="true"></i>Add</button>
+          </div>
+        </section>
+        <section class="find" aria-label="Find more skills">
+          <h2>Find more skills</h2>
+          <label class="field find-field"><input type="search" aria-label="Search skills, or owner/repo" placeholder="Search skills, or owner/repo" readonly><i data-lucide="search" aria-hidden="true"></i></label>
+          <p class="hint">Searches skills.sh as you type. Paste owner/repo or a GitHub link for a skill that isn't listed there.</p>
+          <p class="empty">No skills found. Try other words, or paste the repo.</p>
+        </section>
+      </aside>
+      <small class="version">v1.5 · de6ea78+ · 5 Dec, 21:02</small>
+    </div>
+  </template>
+</div>
+
+<style>
+  #clearspec-light-mode { container: clearspec / inline-size; }
+  #clearspec-light-mode .design {
+    --paper: #fff; --canvas: #f7f8fa; --navigation: #edf0f4; --utility: #f4f6f8; --soft: #f2f4f7;
+    --ink: #1e2633; --muted: #526175; --faint: #697588; --line: #dce2ea; --field-line: #ccd4df;
+    --accent: #2955a3; --selection: #dce7f8; --selection-ink: #173d82; --online: #187852;
+    --radius: 8px; --s: clamp(12px, 1.01cqw, 16.5px); --meta: clamp(11px, .88cqw, 14px);
+    --tiny: clamp(10px, .77cqw, 12.5px); --head: clamp(46px, 3.85cqw, 62px);
+    --row: clamp(27px, 2.22cqw, 35px); --field: clamp(30px, 2.4cqw, 39px);
+    --pad: clamp(14px, 1.65cqw, 27px); --gap: clamp(10px, 1.05cqw, 17px);
+    --reading: min(100%, 785px); --nav-width: clamp(157px, 17.2cqw, 277px);
+    --side-width: clamp(245px, 24cqw, 390px);
+    --shadow: 0 1px 2px #2331420a, 0 8px 24px #2331420b;
+    color-scheme: light;
+    color: var(--ink);
+    font: 400 var(--s)/1.4 "Segoe UI", system-ui, sans-serif;
+    text-align: left;
+  }
+  #clearspec-light-mode .workspace {
+    box-sizing: border-box; inline-size: 100%; block-size: clamp(680px, 50.5cqw, 968px);
+    display: grid; isolation: isolate;
+    grid-template-columns: var(--nav-width) minmax(0, 1fr) var(--side-width);
+    grid-template-rows: var(--head) minmax(0, 1fr) auto clamp(34px, 2.85cqw, 46px);
+    grid-template-areas: "device head tabs" "nav conversation skills" "nav composer skills" "env composer version";
+    background: var(--canvas); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  }
+  #clearspec-light-mode .workspace *, #clearspec-light-mode .workspace *::before, #clearspec-light-mode .workspace *::after { box-sizing: border-box; }
+  #clearspec-light-mode .workspace :is(h1, h2, p, ul, ol, dl, dd) { margin: 0; }
+  #clearspec-light-mode .workspace button, #clearspec-light-mode .workspace input { font: inherit; color: inherit; }
+  #clearspec-light-mode .workspace button { border: 0; padding: 0; background: none; min-inline-size: 0; text-align: left; }
+  #clearspec-light-mode .workspace input { border: 0; padding: 0; background: none; min-inline-size: 0; inline-size: 100%; }
+  #clearspec-light-mode .workspace input::placeholder { color: var(--muted); opacity: 1; }
+  #clearspec-light-mode .workspace :is(svg.lucide, i[data-lucide], .mock-glyph) {
+    display: inline-block; flex: 0 0 auto; inline-size: 1.12em; block-size: 1.12em; stroke-width: 1.65; vertical-align: middle;
+  }
+  #clearspec-light-mode .workspace .icon { display: inline-grid; place-items: center; inline-size: var(--field); block-size: var(--field); color: var(--muted); border-radius: var(--radius); }
+  #clearspec-light-mode .workspace .device { grid-area: device; display: flex; align-items: center; gap: 3px; padding-inline: 10px 6px; background: var(--navigation); min-width: 0; }
+  #clearspec-light-mode .workspace .identity { display: flex; align-items: center; gap: clamp(5px, .65cqw, 10px); padding: 0 6px; flex: 1; height: var(--field); }
+  #clearspec-light-mode .workspace strong { font-weight: 650; }
+  #clearspec-light-mode .workspace .online { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: auto; color: var(--muted); font-size: var(--tiny); }
+  #clearspec-light-mode .workspace .online span { width: 7px; height: 7px; border-radius: 50%; background: var(--online); }
+  #clearspec-light-mode .workspace .side-toggle { inline-size: clamp(23px, 2.05cqw, 33px); }
+  #clearspec-light-mode .workspace .nav { grid-area: nav; background: var(--navigation); overflow: auto; min-width: 0; padding: 4px 10px 12px; scrollbar-width: thin; }
+  #clearspec-light-mode .workspace .chat-actions { display: grid; gap: 7px; margin-block: 3px var(--gap); }
+  #clearspec-light-mode .workspace .new, #clearspec-light-mode .workspace .field {
+    height: var(--field); padding: 0 10px; display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--paper); min-width: 0;
+  }
+  #clearspec-light-mode .workspace .new { font-weight: 650; background: var(--selection); border-color: transparent; color: var(--selection-ink); }
+  #clearspec-light-mode .workspace .chat-search { color: var(--muted); background: color-mix(in srgb, var(--navigation), var(--paper) 57%); border-color: transparent; }
+  #clearspec-light-mode .workspace .chat-group + .chat-group { margin-block-start: var(--gap); }
+  #clearspec-light-mode .workspace .group-label { display: flex; gap: 7px; align-items: center; width: 100%; min-height: var(--row); padding-inline: 7px; color: var(--muted); font-size: var(--meta); font-weight: 650; }
+  #clearspec-light-mode .workspace .group-label > :last-child { width: .85em; }
+  #clearspec-light-mode .workspace .chat-row { display: flex; align-items: center; gap: 5px; width: 100%; height: var(--row); padding-inline: clamp(17px, 1.72cqw, 27px) 8px; border-radius: calc(var(--radius) - 2px); font-size: var(--meta); }
+  #clearspec-light-mode .workspace .chat-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #clearspec-light-mode .workspace .chat-row.active { background: var(--selection); color: var(--selection-ink); font-weight: 650; }
+  #clearspec-light-mode .workspace .recent .chat-row b { margin-inline-start: auto; width: 6px; height: 6px; background: var(--faint); opacity: .65; border-radius: 50%; flex: 0 0 auto; }
+  #clearspec-light-mode .workspace .chat-row.more { color: var(--muted); }
+  #clearspec-light-mode .workspace .environment { grid-area: env; display: flex; align-items: center; gap: 8px; min-width: 0; padding-inline: 12px; background: var(--navigation); border-top: 1px solid var(--line); }
+  #clearspec-light-mode .workspace .avatar { display: grid; place-items: center; inline-size: clamp(23px, 1.9cqw, 32px); aspect-ratio: 1; background: var(--selection); color: var(--selection-ink); border-radius: 50%; font-weight: 650; flex: 0 0 auto; }
+  #clearspec-light-mode .workspace .env-text { min-width: 0; display: grid; line-height: 1.2; font-size: var(--meta); }
+  #clearspec-light-mode .workspace .env-text small { color: var(--muted); font-size: var(--tiny); white-space: nowrap; }
+  #clearspec-light-mode .workspace .environment > :last-child { margin-inline-start: auto; color: var(--muted); }
+  #clearspec-light-mode .workspace .chat-head { grid-area: head; display: flex; align-items: center; gap: 11px; padding-inline: var(--pad); min-width: 0; background: var(--paper); }
+  #clearspec-light-mode .workspace .chat-head h1 { font-family: inherit; font-size: clamp(13px, 1.24cqw, 21px); line-height: 1.18; font-weight: 660; letter-spacing: -.025em; }
+  #clearspec-light-mode .workspace .chat-head span { color: var(--muted); font-size: var(--meta); }
+  #clearspec-light-mode .workspace .conversation { grid-area: conversation; position: relative; min-height: 0; min-width: 0; display: grid; background: var(--paper); }
+  #clearspec-light-mode .workspace .transcript { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--field-line) transparent; padding: 5px var(--pad) 32px; }
+  #clearspec-light-mode .workspace .message { width: var(--reading); margin-inline: auto; line-height: 1.53; overflow-wrap: anywhere; }
+  #clearspec-light-mode .workspace .message h2 { font: inherit; font-weight: 690; margin-block: .93em .42em; }
+  #clearspec-light-mode .workspace .message :is(ul, ol) { padding-inline-start: 1.5em; margin-block: .5em; }
+  #clearspec-light-mode .workspace .message li + li { margin-block-start: .22em; }
+  #clearspec-light-mode .workspace .message li::marker { color: var(--muted); }
+  #clearspec-light-mode .workspace code { font: .92em/1.35 "Cascadia Code", "Consolas", monospace; }
+  #clearspec-light-mode .workspace .message code { padding: .08em .28em; background: var(--soft); border-radius: 3px; box-decoration-break: clone; }
+  #clearspec-light-mode .workspace .jump { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); background: var(--paper); border: 1px solid var(--line); box-shadow: 0 2px 5px #23314215; inline-size: 29px; block-size: 29px; }
+  #clearspec-light-mode .workspace .composer-zone { grid-area: composer; min-width: 0; background: var(--paper); padding: 8px var(--pad) clamp(11px, 1.15cqw, 18px); }
+  #clearspec-light-mode .workspace .composer { width: var(--reading); margin-inline: auto; border: 1px solid var(--field-line); border-radius: calc(var(--radius) + 2px); background: var(--paper); overflow: hidden; }
+  #clearspec-light-mode .workspace .draft { padding: clamp(8px, .83cqw, 14px) clamp(10px, 1.05cqw, 17px) 3px; line-height: 1.43; overflow-wrap: anywhere; }
+  #clearspec-light-mode .workspace .caret { display: inline-block; height: .95em; width: 1px; vertical-align: -.13em; background: var(--ink); }
+  #clearspec-light-mode .workspace .compose-controls { display: flex; align-items: center; gap: 7px; padding: 4px 6px; }
+  #clearspec-light-mode .workspace .compose-controls .icon { inline-size: clamp(26px, 2.12cqw, 34px); block-size: clamp(26px, 2.12cqw, 34px); }
+  #clearspec-light-mode .workspace .model { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; color: var(--muted); font-size: var(--meta); white-space: nowrap; padding-inline: 4px; }
+  #clearspec-light-mode .workspace .model strong { color: var(--ink); font-weight: 600; }
+  #clearspec-light-mode .workspace .send { background: var(--accent); color: #fff; }
+  #clearspec-light-mode .workspace .inspector-surface { grid-area: 1 / 3 / -1 / 4; z-index: -1; background: var(--utility); }
+  #clearspec-light-mode .workspace .skill-head { grid-area: tabs; display: flex; align-items: center; gap: 4px; padding-inline: calc(var(--pad) - 5px) 7px; min-width: 0; }
+  #clearspec-light-mode .workspace .skill-head .close { margin-inline-start: auto; inline-size: 27px; flex: 0 0 auto; }
+  #clearspec-light-mode .workspace .tabs { min-width: 0; display: flex; align-items: center; gap: 2px; color: var(--muted); font-size: var(--meta); }
+  #clearspec-light-mode .workspace .tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; height: var(--field); padding-inline: clamp(6px, .78cqw, 12px); white-space: nowrap; font-weight: 620; }
+  #clearspec-light-mode .workspace .tabs button > :first-child { display: none; }
+  #clearspec-light-mode .workspace .tabs .selected { color: var(--selection-ink); border-bottom: 2px solid var(--accent); padding-block-start: 2px; }
+  #clearspec-light-mode .workspace .skill-content { grid-area: skills; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 6px var(--pad) var(--pad); }
+  #clearspec-light-mode .workspace .stages { display: grid; gap: 4px; }
+  #clearspec-light-mode .workspace .stage { min-width: 0; padding: 8px 0; }
+  #clearspec-light-mode .workspace .stage dt { color: var(--muted); font-size: var(--meta); line-height: 1.23; margin-block-end: 4px; }
+  #clearspec-light-mode .workspace .stage dd { overflow-wrap: anywhere; }
+  #clearspec-light-mode .workspace .stage dd code { font-weight: 550; }
+  #clearspec-light-mode .workspace .addons dd { color: var(--muted); font-size: var(--meta); }
+  #clearspec-light-mode .workspace .skill-content h2 { margin-block-end: 7px; color: var(--ink); font: 650 var(--meta)/1.25 "Segoe UI", system-ui, sans-serif; }
+  #clearspec-light-mode .workspace .add-skill { margin-block-start: clamp(14px, 1.5cqw, 24px); }
+  #clearspec-light-mode .workspace .pick, #clearspec-light-mode .workspace .scope { width: 100%; justify-content: flex-start; }
+  #clearspec-light-mode .workspace .pick { color: var(--muted); }
+  #clearspec-light-mode .workspace :is(.pick,.scope) > :last-child { margin-inline-start: auto; inline-size: .88em; color: var(--muted); }
+  #clearspec-light-mode .workspace .add-row { margin-block-start: 7px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  #clearspec-light-mode .workspace .add { border-radius: var(--radius); padding: 0 clamp(7px, .72cqw, 11px); display: flex; gap: 4px; align-items: center; font-weight: 650; color: #3e526e; background: #dfe6f0; }
+  #clearspec-light-mode .workspace .find { margin-block-start: clamp(17px, 1.8cqw, 29px); }
+  #clearspec-light-mode .workspace .find-field { color: var(--muted); }
+  #clearspec-light-mode .workspace .hint, #clearspec-light-mode .workspace .empty { color: var(--muted); font-size: var(--meta); margin-block-start: 7px; line-height: 1.45; }
+  #clearspec-light-mode .workspace .empty { margin-block-start: 10px; }
+  #clearspec-light-mode .workspace .version { grid-area: version; align-self: end; justify-self: end; color: var(--faint); padding: 0 9px 6px; font: 400 var(--tiny)/1.2 "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+
+  #clearspec-light-mode .reading .workspace .stage { display: grid; grid-template-columns: minmax(70px, .82fr) minmax(0, 1fr); align-items: baseline; gap: 7px; padding: 9px 0; }
+  #clearspec-light-mode .reading .workspace .stage dt { margin: 0; }
+  #clearspec-light-mode .reading .workspace .stages { gap: 0; }
+  #clearspec-light-mode .reading .workspace .stage + .stage { border-top: 1px solid var(--line); }
+  #clearspec-light-mode .reading .workspace .chat-head { border-bottom: 1px solid var(--soft); padding-inline: max(var(--pad), calc((100% - 785px)/2)); }
+  #clearspec-light-mode .reading .workspace .transcript { padding-block-start: var(--gap); }
+
+  #clearspec-light-mode .inset { --canvas: #e8edf3; --navigation: #e8edf3; --utility: #fff; --soft: #edf1f7; --ink: #222d3b; --accent: #356191; --selection: #d6e2ef; --selection-ink: #214f79; --side-width: clamp(253px, 26cqw, 420px); --reading: min(100%, 790px); --radius: 10px; }
+  #clearspec-light-mode .inset .workspace { grid-template-rows: var(--head) minmax(0,1fr) auto clamp(43px, 3.2cqw, 52px); }
+  #clearspec-light-mode .inset .workspace :is(.chat-head,.conversation,.composer-zone) { margin-inline-end: 10px; }
+  #clearspec-light-mode .inset .workspace .chat-head { margin-block-start: 10px; border-radius: 11px 11px 0 0; }
+  #clearspec-light-mode .inset .workspace .composer-zone { margin-block-end: 10px; border-radius: 0 0 11px 11px; }
+  #clearspec-light-mode .inset .workspace .inspector-surface { margin: 10px 10px 10px 0; border-radius: 11px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+  #clearspec-light-mode .inset .workspace :is(.skill-head,.skill-content,.version) { margin-inline-end: 10px; }
+  #clearspec-light-mode .inset .workspace .skill-head { padding-block-start: 10px; }
+  #clearspec-light-mode .inset .workspace .version { padding-block-end: 17px; }
+  #clearspec-light-mode .inset .workspace .tabs { background: var(--soft); border-radius: 7px; padding: 3px; }
+  #clearspec-light-mode .inset .workspace .tabs button { height: calc(var(--field) - 6px); padding-inline: 9px; }
+  #clearspec-light-mode .inset .workspace .tabs .selected { border: 0; padding-block: 0; background: var(--paper); box-shadow: 0 1px 2px #23314225; border-radius: 5px; }
+  #clearspec-light-mode .inset .workspace .stages { background: var(--soft); padding: 4px 10px; border-radius: var(--radius); }
+  #clearspec-light-mode .inset .workspace .stage { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; }
+  #clearspec-light-mode .inset .workspace .stage dt { margin: 0; }
+  #clearspec-light-mode .inset .workspace .find { border-top: 1px solid var(--line); padding-block-start: var(--gap); }
+
+  #clearspec-light-mode .toolbar { --canvas: #eff3f0; --navigation: #e7ede8; --utility: #f0f4f1; --soft: #eaf0eb; --line: #d7e1da; --field-line: #cbd8ce; --select-line: #bdd0c4; --accent: #276450; --selection: #d7e7de; --selection-ink: #1c5540; --muted: #4a6055; --faint: #64796c; --side-width: clamp(248px, 25cqw, 405px); }
+  #clearspec-light-mode .toolbar .workspace :is(.device,.chat-head,.skill-head) { background: #e0e9e2; border-bottom: 1px solid #cad8cf; }
+  #clearspec-light-mode .toolbar .workspace .chat-head { justify-content: space-between; }
+  #clearspec-light-mode .toolbar .workspace .chat-head span { padding-inline-start: 12px; border-inline-start: 1px solid var(--select-line); }
+  #clearspec-light-mode .toolbar .workspace .nav { padding-block-start: 11px; }
+  #clearspec-light-mode .toolbar .workspace .new { background: var(--paper); border: 1px solid var(--field-line); }
+  #clearspec-light-mode .toolbar .workspace .transcript { padding-block-start: var(--pad); }
+  #clearspec-light-mode .toolbar .workspace .skill-content { padding-block-start: var(--pad); }
+  #clearspec-light-mode .toolbar .workspace .stage dd code { background: #e2ece5; border-radius: 4px; padding: 3px 5px; }
+  #clearspec-light-mode .toolbar .workspace .empty { padding: 9px 10px; border-radius: 6px; background: #e6eee8; }
+  #clearspec-light-mode .toolbar .workspace .composer { border-radius: var(--radius); }
+  #clearspec-light-mode .toolbar .workspace .compose-controls { background: var(--soft); border-top: 1px solid var(--line); }
+
+  #clearspec-light-mode .float { --canvas: #fff; --navigation: #f0edf3; --utility: #faf8fb; --soft: #f4eff7; --line: #e3dae9; --field-line: #d8cce0; --accent: #65458f; --selection: #e9ddf4; --selection-ink: #56367b; --muted: #625375; --faint: #746583; --side-width: clamp(255px, 25.5cqw, 420px); --reading: min(100%, 900px); --radius: 10px; --inspector-height: clamp(477px, 34cqw, 555px); }
+  #clearspec-light-mode .float .workspace { grid-template-rows: var(--head) minmax(0,1fr) auto 35px; grid-template-areas: "device head head" "nav conversation skills" "nav composer composer" "env composer composer"; }
+  #clearspec-light-mode .float .workspace .inspector-surface { grid-area: 2 / 3 / 3 / 4; margin: 5px 12px auto 0; height: calc(100% - 17px); max-height: var(--inspector-height); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px #48355b17; }
+  #clearspec-light-mode .float .workspace .chat-head { margin-inline-end: var(--pad); border-bottom: 1px solid var(--line); }
+  #clearspec-light-mode .float .workspace .skill-head { grid-area: 2 / 3 / 3 / 4; align-self: start; z-index: 1; min-height: var(--head); margin: 5px 12px 0 0; }
+  #clearspec-light-mode .float .workspace .skill-content { grid-area: 2 / 3 / 3 / 4; align-self: start; margin: calc(var(--head) + 4px) 12px 0 0; padding-block-start: 2px; max-height: min(calc(var(--inspector-height) - var(--head) - 21px), calc(100% - var(--head) - 32px)); }
+  #clearspec-light-mode .float .workspace .version { grid-area: 2 / 3 / 3 / 4; align-self: start; margin: min(calc(var(--inspector-height) - 12px), calc(100% - 29px)) 12px 0 0; }
+  #clearspec-light-mode .float .workspace .transcript { padding-block-start: var(--gap); }
+  #clearspec-light-mode .float .workspace .stage { padding-block: 6px; }
+  #clearspec-light-mode .float .workspace .stages { gap: 0; }
+  #clearspec-light-mode .float .workspace .add-skill, #clearspec-light-mode .float .workspace .find { margin-block-start: 12px; }
+  #clearspec-light-mode .float .workspace .composer { border-color: #cbbbd8; box-shadow: 0 3px 10px #48355b10; }
+
+  #clearspec-light-mode .workbench { --navigation: #edf1f5; --utility: #e7eef7; --canvas: #e7eef7; --soft: #eef3f9; --line: #d5deeb; --field-line: #c4d1e0; --accent: #164e92; --selection: #dbe6f7; --selection-ink: #184984; --side-width: clamp(338px, 35.5cqw, 590px); --nav-width: clamp(155px, 16.1cqw, 250px); --radius: 6px; }
+  #clearspec-light-mode .workbench .workspace .skill-head { border-bottom: 1px solid #cbd8e8; }
+  #clearspec-light-mode .workbench .workspace .tabs .selected { background: #cfdef0; border: 0; border-radius: 5px; padding-block-start: 0; }
+  #clearspec-light-mode .workbench .workspace .skill-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.03fr); grid-template-rows: auto auto 1fr; align-content: start; align-items: start; gap: var(--gap); padding-inline: calc(var(--pad) * .72); padding-block-start: var(--gap); }
+  #clearspec-light-mode .workbench .workspace .stages { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+  #clearspec-light-mode .workbench .workspace .stage { padding: 10px 9px; }
+  #clearspec-light-mode .workbench .workspace .stage + .stage { border-inline-start: 1px solid var(--line); }
+  #clearspec-light-mode .workbench .workspace :is(.add-skill,.find) { margin: 0; }
+  #clearspec-light-mode .workbench .workspace .add-row { grid-template-columns: 1fr; }
+  #clearspec-light-mode .workbench .workspace .add { block-size: var(--field); justify-self: end; }
+  #clearspec-light-mode .workbench .workspace .find { border-inline-start: 1px solid #cbd8e8; padding-inline-start: var(--gap); }
+  #clearspec-light-mode .workbench .workspace .transcript { padding-inline: calc(var(--pad) * .75); }
+
+  #clearspec-light-mode .dock { --navigation: #e9edf3; --utility: #eef2f7; --soft: #eef2f7; --line: #d7e0eb; --field-line: #c7d3e1; --accent: #304e83; --selection: #dce5f4; --selection-ink: #294777; --reading: min(100%, 985px); }
+  #clearspec-light-mode .dock .workspace { grid-template-columns: var(--nav-width) minmax(0, 1fr); grid-template-rows: var(--head) minmax(0, 1fr) auto calc(var(--head) * .75) auto 35px; grid-template-areas: "device head" "nav conversation" "nav composer" "nav tabs" "nav skills" "env version"; }
+  #clearspec-light-mode .dock .workspace .inspector-surface { grid-area: 4 / 2 / -1 / 3; border-top: 1px solid var(--field-line); }
+  #clearspec-light-mode .dock .workspace .skill-head { border-bottom: 1px solid var(--line); padding-inline: var(--pad); }
+  #clearspec-light-mode .dock .workspace .skill-content { display: grid; grid-template-columns: .85fr 1fr 1.3fr; gap: var(--gap); align-items: start; padding: var(--gap) var(--pad) 5px; }
+  #clearspec-light-mode .dock .workspace :is(.add-skill,.find) { margin: 0; }
+  #clearspec-light-mode .dock .workspace .stages { padding-inline-end: var(--gap); border-inline-end: 1px solid var(--line); gap: 4px; }
+  #clearspec-light-mode .dock .workspace .stage { display: flex; flex-wrap: wrap; gap: 2px 7px; justify-content: space-between; align-items: baseline; padding: 3px 0; }
+  #clearspec-light-mode .dock .workspace .stage dt { margin: 0; }
+  #clearspec-light-mode .dock .workspace .find { padding-inline-start: var(--gap); border-inline-start: 1px solid var(--line); }
+  #clearspec-light-mode .dock .workspace .message { line-height: 1.36; }
+  #clearspec-light-mode .dock .workspace .message h2 { margin-block-start: .69em; }
+  #clearspec-light-mode .dock .workspace .composer-zone { padding-block-end: 9px; }
+  #clearspec-light-mode .dock .workspace .environment { padding-block: 0; }
+  #clearspec-light-mode .dock .workspace .env-text { font-size: var(--tiny); }
+  #clearspec-light-mode .dock .workspace .env-text small { font-size: clamp(9px, .67cqw, 10.5px); }
+
+  #clearspec-light-mode .document { --navigation: #eae7e0; --canvas: #f2efe9; --utility: #f5f3ef; --soft: #f1eee8; --line: #e3ddd3; --field-line: #d6ccc0; --accent: #4e624c; --selection: #dce5d8; --selection-ink: #3b503b; --ink: #2b2926; --muted: #655d52; --faint: #7c7368; --side-width: clamp(239px, 23cqw, 370px); --reading: min(100%, 745px); --radius: 6px; }
+  #clearspec-light-mode .document .workspace { grid-template-rows: calc(var(--head) + 16px) minmax(0,1fr) auto 44px; }
+  #clearspec-light-mode .document .workspace :is(.chat-head,.conversation,.composer-zone) { margin-inline: var(--gap); }
+  #clearspec-light-mode .document .workspace .chat-head { align-items: baseline; align-content: center; flex-wrap: wrap; column-gap: 11px; row-gap: 4px; margin-block-start: 10px; border-radius: 6px 6px 0 0; padding-inline: max(var(--pad), calc((100% - 745px)/2)); }
+  #clearspec-light-mode .document .workspace .chat-head h1 { font: 600 clamp(16px, 1.58cqw, 28px)/1.15 Georgia, serif; letter-spacing: -.028em; }
+  #clearspec-light-mode .document .workspace .transcript { padding-block-start: 15px; }
+  #clearspec-light-mode .document .workspace .message { line-height: 1.42; }
+  #clearspec-light-mode .document .workspace .message h2 { font-family: Georgia, serif; font-size: 1.09em; }
+  #clearspec-light-mode .document .workspace .composer-zone { margin-block-end: 10px; border-radius: 0 0 6px 6px; }
+  #clearspec-light-mode .document .workspace .composer { background: #fbfaf8; }
+  #clearspec-light-mode .document .workspace .new { background: #f7f4ef; border: 1px solid var(--field-line); }
+  #clearspec-light-mode .document .workspace .stage { padding-block: 10px; border-bottom: 1px solid var(--line); }
+  #clearspec-light-mode .document .workspace .skill-content { padding-inline: calc(var(--pad) * .76); }
+
+  #clearspec-light-mode .vertical { --navigation: #edf0f5; --utility: #f5f7fb; --soft: #eff2f8; --line: #dce1ee; --field-line: #ccd4e4; --accent: #485999; --selection: #e1e7f8; --selection-ink: #354882; --side-width: clamp(225px, 22.5cqw, 375px); --rail: clamp(60px, 5.6cqw, 90px); --nav-width: clamp(155px, 16.4cqw, 261px); }
+  #clearspec-light-mode .vertical .workspace { grid-template-columns: var(--nav-width) minmax(0, 1fr) var(--side-width) var(--rail); grid-template-areas: "device head skills tabs" "nav conversation skills tabs" "nav composer skills tabs" "env composer version tabs"; }
+  #clearspec-light-mode .vertical .workspace .inspector-surface { grid-area: 1 / 3 / -1 / 4; }
+  #clearspec-light-mode .vertical .workspace .skill-head { flex-direction: column-reverse; justify-content: flex-end; gap: 8px; background: #e7ebf5; border-inline-start: 1px solid var(--line); padding: 6px 4px; }
+  #clearspec-light-mode .vertical .workspace .skill-head .close { margin: 0; }
+  #clearspec-light-mode .vertical .workspace .tabs { flex-direction: column; width: 100%; gap: 6px; }
+  #clearspec-light-mode .vertical .workspace .tabs button { flex-direction: column; width: 100%; height: clamp(44px, 4.1cqw, 65px); gap: 4px; border-radius: 6px; font-size: var(--tiny); padding: 2px; }
+  #clearspec-light-mode .vertical .workspace .tabs button.selected { border: 0; padding: 2px; background: #d5dff4; }
+  #clearspec-light-mode .vertical .workspace .tabs button > :first-child { display: inline-block; font-size: 1.28em; }
+  #clearspec-light-mode .vertical .workspace .skill-content { padding-block-start: var(--gap); }
+  #clearspec-light-mode .vertical .workspace .stage:not(.addons) { border-inline-start: 2px solid #a5b7dc; padding-inline-start: 9px; margin-inline-start: 2px; }
+  #clearspec-light-mode .vertical .workspace .addons { padding-inline-start: 13px; }
+  #clearspec-light-mode .vertical .workspace .find { padding-block-start: var(--gap); border-top: 1px solid var(--line); }
+
+  #clearspec-light-mode .shelf { --navigation: #edf2f0; --utility: #e9f1ee; --soft: #edf4f0; --line: #d7e4de; --field-line: #c6d7ce; --accent: #256754; --selection: #d9e9e1; --selection-ink: #245643; --muted: #4b6158; --faint: #687c73; --reading: min(100%, 965px); --radius: 7px; }
+  #clearspec-light-mode .shelf .workspace { grid-template-columns: var(--nav-width) minmax(0, 1fr); grid-template-rows: var(--head) calc(var(--head) * .7) auto minmax(0,1fr) auto 32px; grid-template-areas: "device head" "nav tabs" "nav skills" "nav conversation" "nav composer" "env version"; }
+  #clearspec-light-mode .shelf .workspace .inspector-surface { grid-area: 2 / 2 / 4 / 3; border-block: 1px solid var(--line); }
+  #clearspec-light-mode .shelf .workspace .skill-head { padding-inline: var(--pad); }
+  #clearspec-light-mode .shelf .workspace .skill-content { display: grid; grid-template-columns: .82fr 1fr 1.35fr; gap: var(--gap); align-items: start; padding: 6px var(--pad) var(--gap); }
+  #clearspec-light-mode .shelf .workspace .stage { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 5px; padding: 4px 0; }
+  #clearspec-light-mode .shelf .workspace .stage dt { margin: 0; }
+  #clearspec-light-mode .shelf .workspace :is(.add-skill,.find) { margin: 0; }
+  #clearspec-light-mode .shelf .workspace .stages { gap: 0; padding: 5px 8px; border-radius: var(--radius); background: #f8fbf9; }
+  #clearspec-light-mode .shelf .workspace .find { padding-inline-start: var(--gap); border-inline-start: 1px solid #cbdbd3; }
+  #clearspec-light-mode .shelf .workspace .transcript { padding-block-start: var(--gap); }
+  #clearspec-light-mode .shelf .workspace .message { line-height: 1.36; }
+  #clearspec-light-mode .shelf .workspace .message h2 { margin-block-start: .7em; }
+  #clearspec-light-mode .shelf .workspace .composer-zone { padding-block-end: 6px; }
+  #clearspec-light-mode .shelf .workspace .env-text { font-size: var(--tiny); }
+  #clearspec-light-mode .shelf .workspace .version { align-self: stretch; justify-self: stretch; display: flex; justify-content: flex-end; align-items: center; padding-block: 0; background: var(--paper); }
+
+  #clearspec-light-mode .left { --navigation: #e7ebef; --canvas: #eef1f4; --utility: #f2f5f7; --soft: #edf1f4; --line: #d9e1e8; --field-line: #cbd4dd; --accent: #34587a; --selection: #d9e5ef; --selection-ink: #294d6d; --side-width: clamp(242px, 23cqw, 370px); --nav-width: clamp(153px, 16.4cqw, 261px); }
+  #clearspec-light-mode .left .workspace { grid-template-columns: var(--nav-width) var(--side-width) minmax(0, 1fr); grid-template-areas: "device tabs head" "nav skills conversation" "nav skills composer" "env version composer"; }
+  #clearspec-light-mode .left .workspace .inspector-surface { grid-area: 1 / 2 / -1 / 3; border-inline-end: 1px solid var(--line); }
+  #clearspec-light-mode .left .workspace .skill-head { background: #e9eff4; }
+  #clearspec-light-mode .left .workspace .skill-content { padding-block-start: var(--gap); }
+  #clearspec-light-mode .left .workspace .stage { background: var(--paper); padding: 7px 9px; border-radius: 5px; }
+  #clearspec-light-mode .left .workspace .addons { background: transparent; }
+  #clearspec-light-mode .left .workspace .version { justify-self: start; padding-inline-start: var(--pad); }
+  #clearspec-light-mode .left .workspace .chat-head { border-bottom: 1px solid var(--line); }
+  #clearspec-light-mode .left .workspace .transcript { padding-block-start: var(--gap); }
+
+  #clearspec-light-mode :is(.dock,.shelf,.document) .workspace .jump { left: auto; right: 9px; transform: none; }
+  #clearspec-light-mode :is(.dock,.shelf,.document) .workspace .transcript { padding-block-end: 12px; }
+
+  @container clearspec (max-width: 1150px) {
+    #clearspec-light-mode .float .workspace .stage { padding-block: 4px; }
+    #clearspec-light-mode .workspace .chat-row { letter-spacing: -.012em; padding-inline-start: 14px; }
+    #clearspec-light-mode .workspace .device { padding-inline-start: 6px; }
+  }
+  @container clearspec (max-width: 790px) {
+    #clearspec-light-mode .design { --pad: 14px; --side-width: 235px; --nav-width: 151px; }
+    #clearspec-light-mode .design:not(.dock):not(.shelf) .workspace {
+      block-size: auto; min-block-size: 840px;
+      grid-template-columns: var(--nav-width) minmax(0, 1fr);
+      grid-template-rows: var(--head) minmax(330px, 1fr) auto var(--head) auto 36px;
+      grid-template-areas: "device head" "nav conversation" "nav composer" "nav tabs" "nav skills" "env version";
+    }
+    #clearspec-light-mode .design:not(.dock):not(.shelf) .workspace .inspector-surface { grid-area: 4 / 2 / -1 / 3; margin: 0; height: auto; max-height: none; border-radius: 0; }
+    #clearspec-light-mode .design:not(.dock):not(.shelf) .workspace .version { grid-area: version; align-self: end; justify-self: end; margin: 0; padding: 0 9px 6px; }
+    #clearspec-light-mode .design:not(.dock):not(.shelf) .workspace .skill-head { grid-area: tabs; align-self: stretch; margin: 0; min-height: initial; padding: 0 var(--pad); }
+    #clearspec-light-mode .design:not(.dock):not(.shelf) .workspace .skill-content { grid-area: skills; align-self: stretch; margin: 0; max-height: none; }
+    #clearspec-light-mode .design .workspace .transcript { max-block-size: 510px; }
+    #clearspec-light-mode .design :is(.chat-head,.conversation,.composer-zone) { margin-inline: 0; }
+    #clearspec-light-mode .vertical .workspace .skill-head { flex-direction: row; justify-content: space-between; }
+    #clearspec-light-mode .vertical .workspace .tabs { flex-direction: row; width: auto; gap: 3px; }
+    #clearspec-light-mode .vertical .workspace .tabs button { flex-direction: row; width: auto; height: 31px; padding-inline: 7px; }
+  }
+  @container clearspec (max-width: 560px) {
+    #clearspec-light-mode .design .workspace { --nav-width: minmax(0, 1fr); }
+    #clearspec-light-mode .design .workspace .chat-head { gap: 5px; }
+    #clearspec-light-mode .design .workspace .device { padding-inline: 8px; }
+    #clearspec-light-mode .design .workspace .chat-actions { grid-template-columns: .8fr 1fr; }
+    #clearspec-light-mode .design .workspace .chat-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); gap: 0 7px; }
+    #clearspec-light-mode .design .workspace .chat-group { margin: 0; }
+    #clearspec-light-mode .design .workspace .recent { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #clearspec-light-mode .design .workspace .recent .group-label { grid-column: 1 / -1; }
+    #clearspec-light-mode .design .workspace .transcript { max-block-size: 530px; }
+    #clearspec-light-mode .design .workspace .skill-content { display: block; }
+    #clearspec-light-mode .design .workspace :is(.add-skill,.find) { margin-block-start: 13px; }
+    #clearspec-light-mode .design .workspace .find { padding-inline-start: 0; border-inline-start: 0; }
+    #clearspec-light-mode .design .workspace .stages { border-inline-end: 0; }
+    #clearspec-light-mode .design .workspace .version { align-self: center; }
+    #clearspec-light-mode .design:not(.dock):not(.shelf) .workspace, #clearspec-light-mode .dock .workspace {
+      block-size: auto; grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: var(--head) auto var(--head) auto auto auto auto 35px 24px;
+      grid-template-areas: "device" "nav" "head" "conversation" "composer" "tabs" "skills" "env" "version";
+    }
+    #clearspec-light-mode .design:not(.dock):not(.shelf) .workspace .inspector-surface, #clearspec-light-mode .dock .workspace .inspector-surface { grid-area: 6 / 1 / 8 / 2; }
+    #clearspec-light-mode .shelf .workspace {
+      block-size: auto; grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: var(--head) auto var(--head) auto auto auto auto 35px 24px;
+      grid-template-areas: "device" "nav" "head" "tabs" "skills" "conversation" "composer" "env" "version";
+    }
+    #clearspec-light-mode .shelf .workspace .inspector-surface { grid-area: 4 / 1 / 6 / 2; }
+  }
+</style>
+
+<script>
+  (() => {
+    const root = document.getElementById("clearspec-light-mode");
+    const template = root.querySelector("template");
+    for (const design of root.querySelectorAll("[data-variant]")) {
+      design.append(template.content.cloneNode(true));
+      const transcript = design.querySelector(".transcript");
+      design.querySelector(".jump").addEventListener("click", () => {
+        transcript.scrollTop = transcript.scrollHeight;
+      });
+      if (globalThis.Tweak) {
+        const accent = getComputedStyle(design).getPropertyValue("--accent").trim();
+        const state = { accent, radius: Number.parseInt(getComputedStyle(design).getPropertyValue("--radius"), 10) };
+        const tweak = new Tweak({
+          container: design,
+          onChange() {
+            design.style.setProperty("--accent", state.accent);
+            design.style.setProperty("--radius", state.radius + "px");
+          }
+        });
+        tweak.addColorPicker(state, "accent", { label: "Action color", reference: "--accent" });
+        tweak.addSlider(state, "radius", { label: "Control corner radius", min: 2, max: 14, unit: "px" });
+      }
+    }
+  })();
+</script>

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpIcon, ChevronDownIcon, PaperclipIcon, SlidersHorizontalIcon, SquareIcon, XIcon } from "lucide-react"
+import { ArrowUpIcon, ChevronDownIcon, PlusIcon, SlidersHorizontalIcon, SquareIcon, XIcon } from "lucide-react"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
@@ -14,7 +14,7 @@ import { matchesSkill, skillRank } from "@/lib/skill-match"
 export type ComposerProps = {
   placeholder: string
   sendLabel: string
-  onSend: (text: string, files: File[]) => void | Promise<void>
+  onSend: (text: string, files: File[]) => unknown
   disabled?: boolean
   value?: string
   onValueChange?: (v: string) => void
@@ -30,7 +30,7 @@ export type ComposerProps = {
   /** The agent is working: like a chat, nothing can be sent until it finishes or is stopped; Send becomes Stop. */
   running?: boolean
   onStop?: () => void
-  /** Height of the text box in lines. The idea box is taller than a reply. */
+  /** Lines the text box starts with. Replies start at one; the idea box on the setup flow is taller. */
   rows?: number
   /** The agent finished its turn: a Continue button asks it to keep going without typing anything. */
   onContinue?: () => void
@@ -115,14 +115,15 @@ export function Composer(p: ComposerProps) {
     setFiles([])
     setFileError("")
     setMenu(null)
-    await p.onSend(sendText, sent)
+    // A send that answers false didn't go through: the text and files go back in the box.
+    if ((await p.onSend(sendText, sent)) === false) {
+      setValue(text)
+      setFiles(sent)
+    }
   }
 
   return (
-    <form
-      className="relative w-full min-w-0 rounded-lg border border-input bg-card p-1.5 shadow-float transition-colors focus-within:border-ring focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ring)_16%,transparent)]"
-      onSubmit={(e) => { e.preventDefault(); submit() }}
-    >
+    <form className="relative grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5" onSubmit={(e) => { e.preventDefault(); submit() }}>
       {open && (
         <ul role="listbox" aria-label="Skills" className="absolute inset-x-0 bottom-full z-20 mb-2 grid max-h-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-float-lg">
           {matches.map((c) => (
@@ -138,67 +139,78 @@ export function Composer(p: ComposerProps) {
           ))}
         </ul>
       )}
-      <Textarea
-        ref={ref}
-        value={value}
-        onChange={(e) => {
-          setValue(e.target.value)
-          setMenu(slashAt(e.target.value, e.target.selectionStart))
-          setActive(0)
-        }}
-        onKeyDown={(e) => {
-          if (open && cur) {
-            if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => (i + 1) % matches.length); return }
-            if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => (i - 1 + matches.length) % matches.length); return }
-            if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pick(cur.name); return }
-            if (e.key === "Escape") { e.preventDefault(); setMenu(null); return }
-          }
-          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!p.running) submit() }
-        }}
-        onBlur={() => setMenu(null)}
-        placeholder={p.placeholder}
-        rows={p.rows ?? 1}
-        className={cn("max-h-40 min-h-8 min-w-0 [overflow-wrap:anywhere] resize-none border-0 bg-transparent px-1.5 py-1.5 text-[13px] leading-5 focus-visible:border-0 focus-visible:shadow-none", (p.rows ?? 1) > 1 && "max-h-80 min-h-34 px-2 py-2 text-[15px] leading-6")}
-      />
-      {(files.length > 0 || fileError) && (
-        <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
-          {files.map((f, i) => (
-            <span key={`${f.name}-${i}`} className="inline-flex h-8 items-center gap-2 rounded-lg bg-muted ps-3 pe-1 text-sm">
-              <span className="max-w-40 truncate">{f.name}</span>
-              <span className="font-mono text-xs text-muted-foreground">{fmtSize(f.size)}</span>
-              <button type="button" aria-label={`Remove ${f.name}`} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={() => setFiles(files.filter((_, k) => k !== i))}><XIcon className="size-3" /></button>
-            </span>
-          ))}
-          {fileError && <span role="alert" className="text-sm text-destructive">{fileError}</span>}
+      <div className="composer-box rounded-2xl border border-input bg-card p-1.5 transition-colors focus-within:border-muted-foreground/48 dark:bg-secondary">
+        {(files.length > 0 || fileError) && (
+          <div className="flex flex-wrap items-center gap-2 px-1 pb-1.5">
+            {files.map((f, i) => (
+              <span key={`${f.name}-${i}`} className="inline-flex h-7 items-center gap-2 rounded-lg bg-muted ps-2 pe-0.5 text-[13px]">
+                <span className="max-w-40 truncate">{f.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">{fmtSize(f.size)}</span>
+                <button type="button" aria-label={`Remove ${f.name}`} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={() => setFiles(files.filter((_, k) => k !== i))}><XIcon className="size-3" /></button>
+              </span>
+            ))}
+            {fileError && <span role="alert" className="text-[13px] text-destructive">{fileError}</span>}
+          </div>
+        )}
+        {!p.running && p.onContinue && !value.trim() && files.length === 0 && (
+          <div className="flex items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
+            <span>The agent paused.</span>
+            <Button type="button" size="sm" variant="outline" disabled={p.disabled} onClick={p.onContinue}>Continue</Button>
+          </div>
+        )}
+        {/* One line high until the text needs more; the buttons stay on the last line. */}
+        <div className="composer-row flex items-end gap-1">
+          <input ref={picker} type="file" multiple hidden accept={ATTACH_TYPES.join(",")} onChange={(e) => addFiles(e.target.files)} />
+          <Button type="button" size="icon" variant="ghost" aria-label="Attach files" title="Attach files (png, jpg, pdf, md, txt, csv; up to 5, 6 MB each)" disabled={p.disabled} onClick={() => picker.current?.click()}>
+            <PlusIcon className="size-5" />
+          </Button>
+          <Textarea
+            ref={ref}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value)
+              setMenu(slashAt(e.target.value, e.target.selectionStart))
+              setActive(0)
+            }}
+            onKeyDown={(e) => {
+              if (open && cur) {
+                if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => (i + 1) % matches.length); return }
+                if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => (i - 1 + matches.length) % matches.length); return }
+                if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pick(cur.name); return }
+                if (e.key === "Escape") { e.preventDefault(); setMenu(null); return }
+              }
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!p.running) submit() }
+            }}
+            onBlur={() => setMenu(null)}
+            placeholder={p.placeholder}
+            aria-label={p.placeholder}
+            rows={p.rows ?? 1}
+            className={cn("max-h-60 min-h-8 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-sm leading-5 [overflow-wrap:anywhere] focus-visible:border-0 focus-visible:shadow-none", (p.rows ?? 1) > 1 && "max-h-80 min-h-28")}
+          />
+          {/* Send stays in one place. Continue is its own labelled choice above, so it never sends by accident. */}
+          {!p.running && (
+            <Button type="submit" size="icon" variant={value.trim() ? "default" : "ghost"} aria-label={p.sendLabel} title={`${p.sendLabel} (Enter). Shift+Enter for a new line.`} disabled={p.disabled || !value.trim()}>
+              <ArrowUpIcon />
+            </Button>
+          )}
+          {p.onStop && p.running && (
+            <Button type="button" variant="outline" size="icon" onClick={p.onStop} aria-label="Stop the agent" title="Stop the agent (you can send once it stops)">
+              <SquareIcon className="fill-current" />
+            </Button>
+          )}
         </div>
-      )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <input ref={picker} type="file" multiple hidden accept={ATTACH_TYPES.join(",")} onChange={(e) => addFiles(e.target.files)} />
-        <Button type="button" size="icon" variant="outline" aria-label="Attach files" title="Attach files (png, jpg, pdf, md, txt, csv; up to 5, 6 MB each)" disabled={p.disabled} onClick={() => picker.current?.click()}>
-          <PaperclipIcon />
-        </Button>
-        {p.modelsLoading && (
-          <span className="inline-flex items-center gap-2 px-2 text-sm text-muted-foreground"><Spinner className="size-4" /> Loading models…</span>
-        )}
-        {!p.modelsLoading && (p.models ?? []).length > 0 && p.onModelChange && (
-          <ModelPicker models={p.models ?? []} value={p.model ?? ""} onChange={p.onModelChange} />
-        )}
-        {((p.efforts && p.efforts.length > 0 && p.onEffortChange) || p.onBudgetChange) && <RunSettings {...p} />}
-        <span className="flex-1" />
-        {!p.running && p.onContinue && !value.trim() && (
-          <Button type="button" variant="outline" disabled={p.disabled} onClick={p.onContinue}>Continue</Button>
-        )}
-        {!p.running && (
-          <Button type="submit" disabled={p.disabled || !value.trim()}>
-            {p.sendLabel} <ArrowUpIcon />
-          </Button>
-        )}
-        {p.onStop && p.running && (
-          <Button type="button" variant="outline" size="icon" onClick={p.onStop} aria-label="Stop the agent" title="Stop the agent (you can send once it stops)">
-            <SquareIcon className="fill-current" />
-          </Button>
-        )}
       </div>
+      {(p.modelsLoading || (p.onModelChange && (p.models ?? []).length > 0) || (p.efforts?.length && p.onEffortChange) || p.onBudgetChange) ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {p.modelsLoading && (
+            <span className="inline-flex h-8 items-center gap-2 px-2 text-sm text-muted-foreground"><Spinner className="size-4" /> Loading models…</span>
+          )}
+          {!p.modelsLoading && (p.models ?? []).length > 0 && p.onModelChange && (
+            <ModelPicker models={p.models ?? []} value={p.model ?? ""} onChange={p.onModelChange} />
+          )}
+          {((p.efforts && p.efforts.length > 0 && p.onEffortChange) || p.onBudgetChange) && <RunSettings {...p} />}
+        </div>
+      ) : null}
     </form>
   )
 }

@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { api, listChats } from "@/lib/api"
 import type { ChatPage, Config, Me, Pending } from "@/lib/types"
+import { LogoMark } from "@/components/app/logo"
 import { MeContext } from "@/components/app/run-header"
 import { Setup } from "@/views/setup"
 import { DraftView, RunView } from "@/views/run"
@@ -46,7 +47,8 @@ const GithubIcon = () => (
 function SignIn() {
   return (
     <main className="m-auto flex max-w-md flex-col items-center gap-8 px-4 py-16 text-center">
-      <div className="grid gap-2">
+      <div className="grid justify-items-center gap-2">
+        <LogoMark className="size-14" />
         <h1 className="font-heading text-3xl font-semibold tracking-tight">clearspec</h1>
         <p className="text-base text-muted-foreground text-balance">
           Turn an idea into a spec a coding agent can build from, plus UI mockups. It asks only the questions that change what gets built.
@@ -65,11 +67,13 @@ function SignIn() {
 
 /** Small build stamp, bottom right, so you can tell which deploy you are looking at. */
 function VersionLabel() {
+  // The build stamp is for developers; production shows nothing over the workspace.
+  if (!import.meta.env.DEV) return null
   const { release, commit, built } = __APP_VERSION__
   const when = new Date(built).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
   return (
     <span
-      className="pointer-events-none fixed right-2 bottom-1 z-50 text-[10px] leading-none text-muted-foreground/70 tabular-nums select-none"
+      className="pointer-events-none fixed right-2 bottom-1 z-50 text-[10px] leading-none text-muted-foreground tabular-nums select-none"
       title={`Built ${new Date(built).toLocaleString()}`}
     >
       v{release} · {commit} · {when}

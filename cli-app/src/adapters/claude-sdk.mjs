@@ -44,6 +44,7 @@ export class ClaudeSdkAdapter {
     this.s = session;
     this.skillDir = skillDir;
     this.apiKey = apiKey;
+    this.limitBand = null;
     this.inbox = new Inbox();
     this.abort = new AbortController();
     this.msgSeq = 0;
@@ -62,7 +63,8 @@ export class ClaudeSdkAdapter {
     const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, seed: s.seed, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "claude" });
     // After a rewind, Claude picks its own history up at the restored message; otherwise the kickoff starts the run.
     const back = s.restore?.resume && s.restore.text ? s.restore : null;
-    s.emitEvent({ type: "text", role: "system", id: "kickoff", text: back ? "Restored. Claude Code carries on from that message." : "Started clearspec with Claude Code." });
+    // A fresh run's start line comes from the init message below, so it reads as one line with the model.
+    if (back) s.emitEvent({ type: "text", role: "system", id: "kickoff", notice: "info", text: "Restored. Claude Code carries on from that message." });
     if (back) {
       s.restore = null;
       this.sessionId = back.resume.sessionId;
@@ -173,12 +175,22 @@ export class ClaudeSdkAdapter {
       const i = m.rate_limit_info ?? {};
       if (i.status === "allowed_warning" || i.status === "rejected") {
         const when = i.resetsAt ? new Date(i.resetsAt * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "later";
-        s.emitEvent({ type: "text", role: "system", id: `rl${Date.now()}`, text: i.status === "rejected" ? `Plan limit reached. It resets at ${when}.` : `Close to your plan limit (${Math.round((i.utilization ?? 0) * (i.utilization <= 1 ? 100 : 1))}%). Resets at ${when}.` });
+        const pct = Math.round((i.utilization ?? 0) * (i.utilization <= 1 ? 100 : 1));
+        // One notice that updates in place: only emit when the status or the 5% band changes.
+        const band = `${i.status}:${Math.floor(pct / 5)}:${when}`;
+        if (band !== this.limitBand) {
+          this.limitBand = band;
+          s.emitEvent({ type: "text", role: "system", id: "limit", notice: "limit", text: i.status === "rejected" ? `Plan limit reached. It resets at ${when}.` : `Close to your plan limit (${pct}%). Resets at ${when}.` });
+        }
       }
       this.refreshLimits();
     }
     if (m.type === "system" && m.subtype === "init") {
-      s.emitEvent({ type: "text", role: "system", id: "init", text: `Model: ${m.model}${s.effort ? ` · effort: ${s.effort}` : ""} · sign-in: ${m.apiKeySource === "none" ? "Claude Code login" : m.apiKeySource}` });
+      // "Started with Claude Code · Opus 5.5 · medium effort". The sign-in source only shows when it isn't the normal login.
+      const friendly = /^claude-([a-z]+)-(\d+)-(\d+)$/.exec(m.model ?? "");
+      const modelName = friendly ? `${friendly[1][0].toUpperCase()}${friendly[1].slice(1)} ${friendly[2]}.${friendly[3]}` : (m.model ?? "Claude");
+      const signIn = m.apiKeySource && m.apiKeySource !== "none" ? ` · signed in with ${m.apiKeySource}` : "";
+      s.emitEvent({ type: "text", role: "system", id: "init", notice: "start", text: `Started with Claude Code · ${modelName}${s.effort ? ` · ${s.effort} effort` : ""}${signIn}` });
     }
   }
 

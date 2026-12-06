@@ -101,7 +101,7 @@ export function listChats(query: ChatQuery = {}): Promise<ChatPageT> {
 }
 
 export const getChat = (id: string) => api<ChatDetailT>(`/api/chats/${id}`)
-export const updateChat = (id: string, patch: { title?: string; archived?: boolean; pinned?: boolean; icon?: string; envId?: string | null }) =>
+export const updateChat = (id: string, patch: { title?: string; archived?: boolean; pinned?: boolean; icon?: string; read?: true; envId?: string | null }) =>
   api<ChatT>(`/api/chats/${id}`, patch)
 export const deleteChat = (id: string) => api<{ ok: boolean }>(`/api/chats/${id}/delete`, {})
 

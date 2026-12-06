@@ -1,4 +1,5 @@
 import * as React from "react"
+import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Composer, addSkillNotes } from "@/components/app/composer"
 import { DocPane } from "@/components/app/preview-pane"
@@ -151,7 +152,7 @@ export function isBusy(state: RunState) {
  * One run's conversation: timeline, the question and approval docks, and the composer. The legacy run page and the chat
  * view both render it; the page header and right panel belong to the caller.
  */
-export function RunBody({ runId, state, legacy = false, under, above, top, docsOnly = false, locked = false, onSetup }: {
+export function RunBody({ runId, state, legacy = false, under, above, top, docsOnly = false, carryOn, onSetup }: {
   runId: string
   state: RunState
   /** The legacy page: the model menu sits in the composer, and switching sends the model command. */
@@ -164,12 +165,13 @@ export function RunBody({ runId, state, legacy = false, under, above, top, docsO
   top?: React.ReactNode
   /** Narrow screens: the documents are showing, so the interview docks are not active. */
   docsOnly?: boolean
-  /** The composer cannot send (e.g. the run was interrupted). */
-  locked?: boolean
+  /** The run is over: sending or continuing starts its successor. `send` answers false when that didn't work. */
+  carryOn?: { busy: boolean; send: (text: string, files: File[]) => Promise<boolean>; resume: () => void }
   onSetup: () => void
 }) {
-  const pending = pendingItem(state.items)
-  const busy = isBusy(state)
+  // A run that is over has nothing left to answer.
+  const pending = carryOn ? null : pendingItem(state.items)
+  const busy = !carryOn && isBusy(state)
   // Stop and Continue only make sense while the run is alive.
   const live = !["done", "stopped", "error", "interrupted"].includes(state.status)
   const u = state.usage
@@ -223,7 +225,7 @@ export function RunBody({ runId, state, legacy = false, under, above, top, docsO
         working={state.status === "starting" ? "Starting the agent…" : state.working}
         onStop={stop} onSetup={onSetup}
       />
-      <div className="mx-auto grid w-full max-w-3xl shrink-0 grid-cols-[minmax(0,1fr)] gap-1.5 px-3 pb-3">
+      <div className={cn("mx-auto grid w-full max-w-3xl shrink-0 grid-cols-[minmax(0,1fr)] gap-1.5 px-3 pb-3", under && "composer-inside")}>
         {problem && <p role="alert" className="text-destructive">Couldn't send that: {problem}</p>}
         {!pending && above}
         <div className="flex flex-wrap items-center gap-2 empty:hidden">
@@ -235,9 +237,9 @@ export function RunBody({ runId, state, legacy = false, under, above, top, docsO
         {!pending && (
           <>
             <Composer
-              placeholder="Reply to the agent (Enter to send, Shift+Enter for a new line)"
-              sendLabel="Send" onSend={send} running={busy} onStop={live ? interrupt : undefined} disabled={locked}
-              onContinue={state.status === "idle" ? () => send("Continue.") : undefined} commands={commands}
+              placeholder="Reply to the agent"
+              sendLabel="Send" onSend={carryOn ? carryOn.send : send} running={busy} onStop={live && !carryOn ? interrupt : undefined} disabled={carryOn?.busy}
+              onContinue={carryOn ? carryOn.resume : state.status === "idle" ? () => send("Continue.") : undefined} commands={commands}
               models={legacy ? state.models?.options ?? null : null} model={state.models?.current ?? ""}
               onModelChange={legacy && state.models && state.models.options.length > 1 ? switchModel : undefined}
             />

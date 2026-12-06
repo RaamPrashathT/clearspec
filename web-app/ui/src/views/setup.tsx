@@ -62,7 +62,7 @@ export function CopyLine({ text }: { text: string }) {
 }
 
 /** Pair a computer: show the one-time command, wait until the computer checks in. */
-export function AddComputer({ known, onPaired, onCancel }: { known: Set<string>; onPaired: (c: Connector) => void; onCancel: () => void }) {
+export function AddComputer({ known, onPaired, onCancel, bare }: { known: Set<string>; onPaired: (c: Connector) => void; onCancel: () => void; bare?: boolean }) {
   const [pair, setPair] = React.useState<{ code: string; command: string; expires: number } | null>(null)
   const [error, setError] = React.useState("")
   React.useEffect(() => { api("/api/connectors/pair", {}).then(setPair).catch((e) => setError(e.message)) }, [])
@@ -77,8 +77,8 @@ export function AddComputer({ known, onPaired, onCancel }: { known: Set<string>;
   }, [pair, known, onPaired])
 
   return (
-    <section aria-label="Add a computer" className="grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-input p-3">
-      <h2 className="font-semibold">Add a computer</h2>
+    <section aria-label="Add a computer" className={bare ? "grid min-w-0 grid-cols-1 gap-2 text-[13px]" : "grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-input p-3"}>
+      {!bare && <h2 className="font-semibold">Add a computer</h2>}
       {error && <FieldError>{error}</FieldError>}
       {!pair && !error && <Spinner />}
       {pair && (

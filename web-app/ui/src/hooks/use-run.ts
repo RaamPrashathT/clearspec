@@ -5,12 +5,12 @@ import type { Answers, Limit, ModelOption, Outputs, Question, ServerEvent, Sessi
 export type ToolRow = { id: string; title: string; status: string; sub?: boolean }
 
 export type Item =
-  | { kind: "sys"; id: string; text: string }
+  | { kind: "sys"; id: string; text: string; notice?: "limit" | "start" | "info" }
   /** eid: the runner's id for the message, which Restore and Edit name. */
   | { kind: "user"; id: string; text: string; eid?: string }
   | { kind: "agent"; id: string; text: string }
-  | { kind: "thought"; id: string; text: string }
-  | { kind: "tools"; id: string; tools: ToolRow[] }
+  /** One agent turn's thoughts and tool steps, in order, as one collapsible group. */
+  | { kind: "work"; id: string; entries: WorkEntry[] }
   | { kind: "question"; id: string; questions: Question[]; nums: number[]; answers?: Answers | null; cancelled?: boolean }
   | { kind: "approval"; id: string; title: string; detail: string; options: { id: string; name: string; kind?: string }[]; resolved?: string | null; cancelled?: boolean }
   | { kind: "notice"; id: string; severity: string; title: string; description: string; tag?: string }
@@ -34,6 +34,8 @@ export type RunState = {
   qCount: number
   qNums: Record<string, number>
   outputs: Outputs | null
+  /** The name the agent gave the chat, "" until it has. */
+  title: string
   /** Paths from the latest `attachments` event, and how many such events have arrived. */
   attached: { files: string[]; n: number }
   models: { current: string; options: ModelOption[] } | null
@@ -49,7 +51,7 @@ export const isReady = (qs: Question[]) => qs.length === 1 && qs[0].header === "
 
 const initial: RunState = {
   session: null, status: "starting", detail: "", items: [], phase: 0, setup: "unknown", rounds: 0, answered: 0, qCount: 0, qNums: {},
-  outputs: null, attached: { files: [], n: 0 }, models: null, limits: [], usage: null, working: "Starting the agent…", connected: false,
+  outputs: null, title: "", attached: { files: [], n: 0 }, models: null, limits: [], usage: null, working: "Starting the agent…", connected: false,
 }
 
 /** Older runs sent this as the answer to "Explain with an example". Kept so their history still reads right. */
@@ -71,12 +73,39 @@ function replaceItem(items: Item[], id: string, kind: Item["kind"], fn: (it: any
   return copy
 }
 
+export type WorkEntry = { kind: "thought"; id: string; text: string } | { kind: "tool"; row: ToolRow }
+
+/** Adds an entry to the open work group, or starts one. A notice never splits a group: see pushNotice. */
+function addWork(items: Item[], entry: WorkEntry): Item[] {
+  const last = items[items.length - 1]
+  if (last?.kind === "work") return [...items.slice(0, -1), { ...last, entries: [...last.entries, entry] }]
+  const key = entry.kind === "tool" ? entry.row.id : entry.id
+  return [...items, { kind: "work", id: `w${key}`, entries: [entry] }]
+}
+
+/** A notice goes in front of an open work group, so the group stays whole. */
+function pushNotice(items: Item[], notice: Item): Item[] {
+  const last = items[items.length - 1]
+  if (last?.kind === "work") return [...items.slice(0, -1), notice, last]
+  return [...items, notice]
+}
+
 function apply(s: RunState, e: ServerEvent): RunState {
   switch (e.type) {
     case "status":
       return { ...s, status: e.state, detail: e.detail ?? "" }
     case "text": {
-      if (e.role === "system") return { ...s, items: [...s.items, { kind: "sys", id: `s${e.seq}`, text: e.text }] }
+      if (e.role === "system") {
+        // The plan-limit notice is one item that updates in place. Old helpers send fresh ids, so match the text too.
+        const isLimit = e.notice === "limit" || /^(Close to your plan limit|Plan limit reached)/.test(e.text ?? "")
+        if (isLimit) {
+          const i = s.items.findIndex((it) => it.kind === "sys" && it.notice === "limit")
+          const item: Item = { kind: "sys", id: "limit", text: e.text, notice: "limit" }
+          if (i >= 0) { const copy = s.items.slice(); copy[i] = item; return { ...s, items: copy } }
+          return { ...s, items: pushNotice(s.items, item) }
+        }
+        return { ...s, items: pushNotice(s.items, { kind: "sys", id: `s${e.seq}`, text: e.text, notice: e.notice === "start" || e.notice === "info" ? e.notice : undefined }) }
+      }
       if (e.role === "user") return { ...s, items: [...s.items, { kind: "user", id: `u${e.seq}`, text: e.text, eid: e.id }] }
       return { ...s, working: "Writing…", items: [...s.items, { kind: "agent", id: e.id, text: e.text }] }
     }
@@ -89,23 +118,22 @@ function apply(s: RunState, e: ServerEvent): RunState {
     }
     case "thought":
     case "thought-delta": {
+      // Thoughts and tool steps of one agent turn share one work item, in order.
       const last = s.items[s.items.length - 1]
-      if (last?.kind === "thought" && last.id === e.id) {
-        return { ...s, working: "Thinking…", items: [...s.items.slice(0, -1), { ...last, text: last.text + e.text }] }
+      const lastEntry = last?.kind === "work" ? last.entries[last.entries.length - 1] : undefined
+      if (last?.kind === "work" && lastEntry?.kind === "thought" && lastEntry.id === e.id) {
+        const entries = [...last.entries.slice(0, -1), { ...lastEntry, text: lastEntry.text + e.text }]
+        return { ...s, working: "Thinking…", items: [...s.items.slice(0, -1), { ...last, entries }] }
       }
-      return { ...s, working: "Thinking…", items: [...s.items, { kind: "thought", id: e.id, text: e.text }] }
+      return { ...s, working: "Thinking…", items: addWork(s.items, { kind: "thought", id: e.id, text: e.text }) }
     }
     case "tool": {
       const row: ToolRow = { id: e.id, title: e.title, status: e.status, sub: e.sub }
-      const last = s.items[s.items.length - 1]
-      const items: Item[] = last?.kind === "tools"
-        ? [...s.items.slice(0, -1), { ...last, tools: [...last.tools, row] }]
-        : [...s.items, { kind: "tools", id: `g${e.seq}`, tools: [row] }]
-      return { ...s, working: e.title, items }
+      return { ...s, working: e.title, items: addWork(s.items, { kind: "tool", row }) }
     }
     case "tool-update": {
-      const items = s.items.map((it) => it.kind === "tools" && it.tools.some((t) => t.id === e.id)
-        ? { ...it, tools: it.tools.map((t) => (t.id === e.id ? { ...t, status: e.status, title: e.title ?? t.title } : t)) }
+      const items = s.items.map((it) => it.kind === "work" && it.entries.some((x) => x.kind === "tool" && x.row.id === e.id)
+        ? { ...it, entries: it.entries.map((x) => (x.kind === "tool" && x.row.id === e.id ? { kind: "tool" as const, row: { ...x.row, status: e.status, title: e.title ?? x.row.title } } : x)) }
         : it)
       return { ...s, items }
     }
@@ -148,6 +176,8 @@ function apply(s: RunState, e: ServerEvent): RunState {
       return { ...s, items: [...s.items, { kind: "notice", id: `n${e.seq}`, severity: e.severity, title: e.title, description: e.description ?? "", tag: e.kind }] }
     case "error":
       return { ...s, items: [...s.items, { kind: "error", id: `e${e.seq}`, message: e.message, tag: e.kind }] }
+    case "title":
+      return { ...s, title: String(e.title ?? "") }
     case "outputs": {
       const o = (e.outputs ?? e) as Outputs
       const next = { ...s, outputs: { ...o, adrs: o.adrs ?? [], attachments: o.attachments ?? [], mockups: o.mockups ?? null } }

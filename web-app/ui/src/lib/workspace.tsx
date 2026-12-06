@@ -28,6 +28,7 @@ export type Chat = {
   archived: boolean
   pinned: boolean
   icon: string // "" = none
+  unread: boolean // finished since it was last opened
   runIds: string[]
 }
 
@@ -48,6 +49,7 @@ export type Workspace = {
   deviceId: string // selected device for new work
   setDeviceId: (id: string) => void
   environments: Environment[]
+  envsLoaded: boolean // false until the environments have been asked for once
   envId: string | null // selected environment for new work
   setEnvId: (id: string | null) => void
   saveEnvironment: (e: Partial<Environment> & { name: string }) => Promise<Environment>

@@ -32,6 +32,7 @@ export class Session extends EventEmitter {
     this.adapter = null;
     this.usage = { costUsd: 0, inputTokens: 0, outputTokens: 0 };
     this.outputsKey = "";
+    this.title = ""; // the chat name the agent wrote to title.txt
     this.startedAt = Date.now();
     this.slug = this.pickSlug();
     try { fs.mkdirSync(this.featureDir, { recursive: true }); } catch {} // reserves the slug
@@ -279,8 +280,23 @@ export class Session extends EventEmitter {
     };
   }
 
+  /** The chat name the agent wrote in its first turn (see the kickoff), sent on once and again if it changes. */
+  checkTitle() {
+    const file = path.join(this.featureDir, "title.txt");
+    let text = "";
+    try {
+      if (fs.statSync(file).mtimeMs < this.startedAt - 1000) return;
+      text = fs.readFileSync(file, "utf8");
+    } catch { return; }
+    const title = (text.trim().split(/\r?\n/)[0] ?? "").replace(/^[#\s"'*`]+|[\s"'*`.]+$/g, "").slice(0, 80);
+    if (!title || title === this.title) return;
+    this.title = title;
+    this.emitEvent({ type: "title", title });
+  }
+
   refreshOutputs() {
     this.checkSetup();
+    this.checkTitle();
     const outputs = this.scanOutputs();
     const key = JSON.stringify(outputs);
     if (key !== this.outputsKey) {
