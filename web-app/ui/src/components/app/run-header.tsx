@@ -13,6 +13,7 @@ const STATUS: Record<string, { label: string; tone: "work" | "you" | "quiet" | "
   idle: { label: "Your turn", tone: "you" },
   done: { label: "Done", tone: "quiet" },
   stopped: { label: "Stopped", tone: "quiet" },
+  interrupted: { label: "Interrupted", tone: "quiet" },
   error: { label: "Error", tone: "bad" },
   draft: { label: "New run", tone: "quiet" },
 }

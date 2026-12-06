@@ -21,7 +21,7 @@ export function slotLines(slots) {
   ];
 }
 
-export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = [], idea, channel, slots = null }) {
+export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = [], idea, channel, slots = null, seed = "" }) {
   const skill = fwd(skillDir);
   const ask = channel === "claude"
     ? [
@@ -66,9 +66,14 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
     "- The idea below is the whole task. Follow the skill's steps in order; do not invent extra research.",
     "- Use the web only when the idea needs a fact about how established products work. Never browse for other skills, other repositories or interview methodologies.",
     `- Outputs go to .scratch/${slug}/, GLOSSARY.md and docs/adr/ only.`,
-    "",
-    "The idea ($ARGUMENTS):",
-    idea.trim(),
+    ...(seed.trim() ? [
+      "",
+      "Conversation so far (another agent started this chat):",
+      seed.trim(),
+      "",
+      "Continue from here. The spec files already written are in the project folder; read them first. If a question was still open, ask it again.",
+    ] : []),
+    ...(idea.trim() ? ["", "The idea ($ARGUMENTS):", idea.trim()] : []),
   ].join("\n");
 }
 

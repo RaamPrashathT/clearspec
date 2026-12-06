@@ -18,6 +18,8 @@ export type Item =
   | { kind: "setup"; id: string; files: string[] }
   | { kind: "skills"; id: string; installed: string[]; refreshed: string[]; kept: { name: string; commit: string | null }[] }
   | { kind: "attached"; id: string; files: string[] }
+  /** A new run in the same chat: "Continued with Codex · GPT-5". */
+  | { kind: "divider"; id: string; text: string }
 
 export type RunState = {
   session: SessionSummary | null
@@ -158,8 +160,17 @@ function apply(s: RunState, e: ServerEvent): RunState {
     }
     case "slots":
       return s.session ? { ...s, session: { ...s.session, slots: { interview: e.interview, spec: e.spec, addons: e.addons ?? [] } } } : s
-    case "models":
-      return { ...s, models: { current: e.current ?? "", options: e.options } }
+    case "models": {
+      // A model change in the same agent is shown as a marker. The first report of the run is not a change.
+      const prev = s.models?.current
+      const changed = Boolean(prev && e.current && e.current !== prev)
+      const options: ModelOption[] = e.options ?? []
+      const name = options.find((m) => m.value === e.current)?.name ?? e.current
+      const items = changed ? [...s.items, { kind: "sys" as const, id: `m${s.items.length}`, text: `Switched to ${name}` }] : s.items
+      return { ...s, models: { current: e.current ?? "", options }, items }
+    }
+    case "divider":
+      return { ...s, items: [...s.items, { kind: "divider", id: `d${e.seq ?? s.items.length}`, text: String(e.label ?? "") }] }
     case "limits":
       return { ...s, limits: e.limits }
     case "usage":

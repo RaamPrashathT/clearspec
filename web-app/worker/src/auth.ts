@@ -1,5 +1,6 @@
 // GitHub sign-in (OAuth web flow) and signed session cookies. The GitHub access token is used once to read the
-// profile and then dropped; nothing about the user's GitHub account is stored beyond id, login, name and avatar.
+// profile and email, then dropped; nothing about the user's GitHub account is stored beyond id, login, name, avatar
+// and email (kept only in the signed session cookie).
 import type { Env, User } from "./env"
 import { b64url, cookie, err, fromB64url, randomToken, safeEqual, setCookie } from "./util"
 
@@ -19,7 +20,7 @@ export async function signSession(env: Env, user: User) {
 export const isProd = (env: Env) => env.MODE === "prod"
 
 /** The user everyone is in dev mode. */
-export const DEV_USER: User = { uid: "1", login: "dev", name: "Local dev", avatar: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E" }
+export const DEV_USER: User = { uid: "1", login: "dev", name: "Local dev", email: "dev@localhost", avatar: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E" }
 
 export async function currentUser(req: Request, env: Env): Promise<User | null> {
   const user = await sessionUser(req, env)
@@ -34,7 +35,7 @@ async function sessionUser(req: Request, env: Env): Promise<User | null> {
   try {
     const data = JSON.parse(new TextDecoder().decode(fromB64url(payload)))
     if (typeof data.exp !== "number" || data.exp < Date.now()) return null
-    return { uid: String(data.uid), login: data.login, name: data.name, avatar: data.avatar }
+    return { uid: String(data.uid), login: data.login, name: data.name, avatar: data.avatar, email: data.email }
   } catch {
     return null
   }
@@ -47,7 +48,7 @@ export function login(req: Request, env: Env) {
   const auth = new URL("https://github.com/login/oauth/authorize")
   auth.searchParams.set("client_id", env.GITHUB_CLIENT_ID)
   auth.searchParams.set("redirect_uri", `${url.origin}/auth/callback`)
-  auth.searchParams.set("scope", "read:user")
+  auth.searchParams.set("scope", "read:user user:email")
   auth.searchParams.set("state", state)
   auth.searchParams.set("allow_signup", "true")
   return new Response(null, { status: 302, headers: { location: auth.toString(), "set-cookie": setCookie("oauth_state", state, 600) } })
@@ -68,17 +69,29 @@ export async function callback(req: Request, env: Env) {
   const tok = (await tokenRes.json().catch(() => ({}))) as { access_token?: string; error_description?: string }
   if (!tok.access_token) return err(`GitHub sign-in failed: ${tok.error_description ?? "no token"}`, 400)
 
-  const userRes = await fetch("https://api.github.com/user", {
-    headers: { authorization: `Bearer ${tok.access_token}`, accept: "application/vnd.github+json", "user-agent": "clearspec-web" },
-  })
+  const headersForGitHub = { authorization: `Bearer ${tok.access_token}`, accept: "application/vnd.github+json", "user-agent": "clearspec-web" }
+  const userRes = await fetch("https://api.github.com/user", { headers: headersForGitHub })
   if (!userRes.ok) return err("Couldn't read your GitHub profile.", 502)
-  const gh = (await userRes.json()) as { id: number; login: string; name: string | null; avatar_url: string }
-  const user: User = { uid: String(gh.id), login: gh.login, name: gh.name ?? gh.login, avatar: gh.avatar_url }
+  const gh = (await userRes.json()) as { id: number; login: string; name: string | null; avatar_url: string; email: string | null }
+  const email = (await primaryEmail(headersForGitHub)) || gh.email || ""
+  const user: User = { uid: String(gh.id), login: gh.login, name: gh.name ?? gh.login, avatar: gh.avatar_url, email }
 
   const headers = new Headers({ location: "/" })
   headers.append("set-cookie", setCookie("sid", await signSession(env, user), SESSION_DAYS * 86400))
   headers.append("set-cookie", setCookie("oauth_state", "", 0))
   return new Response(null, { status: 302, headers })
+}
+
+/** The account's primary verified email, or "" when GitHub won't say. Sign-in never fails over this. */
+async function primaryEmail(headers: Record<string, string>) {
+  try {
+    const res = await fetch("https://api.github.com/user/emails", { headers })
+    if (!res.ok) return ""
+    const list = (await res.json()) as { email: string; primary: boolean; verified: boolean }[]
+    return list.find((e) => e.primary && e.verified)?.email ?? ""
+  } catch {
+    return ""
+  }
 }
 
 export function logout() {

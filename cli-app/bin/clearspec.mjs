@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // clearspec connect <CODE> --server <url>   pair this computer with the hosted web app and keep it connected
 // clearspec connect                         reconnect a computer that is already paired
+// clearspec service install|status|uninstall  run `connect` at logon (Windows)
 // Windows needs shell:true to launch .cmd agent shims; Node warns about that. It is expected here.
 process.noDeprecation = true;
 import { readFileSync } from "node:fs";
@@ -19,12 +20,20 @@ if (argv.includes("--version") || argv.includes("-v")) {
   process.exit(0);
 }
 
+if (argv[0] === "service") {
+  const { runService } = await import("../src/service.mjs");
+  process.exit(runService(argv[1], { entry: fileURLToPath(import.meta.url) }));
+}
+
 if (argv[0] !== "connect" || argv.includes("--help") || argv.includes("-h")) {
   console.log(`clearspec ${pkg.version}: lets the clearspec web app use the coding agents on this computer.
 
 Usage:
   npx clearspec connect <CODE> --server <url>   pair this computer (the web app shows this command)
   npx clearspec connect                         reconnect a computer that's already paired
+  clearspec service install                     start \`connect\` at logon (Windows)
+  clearspec service status                      show whether that logon task exists
+  clearspec service uninstall                   remove the logon task
 
 Options:
   --server <url>    the clearspec web app to pair with

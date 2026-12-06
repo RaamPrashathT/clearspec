@@ -17,4 +17,4 @@ export interface Env {
   CLEARSPEC_CLI?: string
 }
 
-export type User = { uid: string; login: string; name: string; avatar: string }
+export type User = { uid: string; login: string; name: string; avatar: string; email?: string }
