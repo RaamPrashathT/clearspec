@@ -13,7 +13,7 @@ import { useWorkspace, type Chat } from "@/lib/workspace"
 
 function Avatar({ me }: { me: Me }) {
   return (
-    <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-xs font-semibold uppercase" aria-hidden="true">
+    <span className="account-avatar relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-xs font-semibold uppercase" aria-hidden="true">
       {(me.name || me.login).slice(0, 1)}
       {me.avatar && <img src={me.avatar} alt="" className="absolute inset-0 size-full object-cover" onError={(e) => { e.currentTarget.hidden = true }} />}
     </span>

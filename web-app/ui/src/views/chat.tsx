@@ -1,17 +1,25 @@
 import * as React from "react"
-import { XIcon } from "lucide-react"
+import { cn } from "cn"
+import { PanelRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Composer, stripSkillNotes } from "@/components/app/composer"
 import { EnvPicker } from "@/components/app/env-picker"
-import { AgentModelPicker, modelLabelOf, resolvePick, type AgentPick } from "@/components/app/model-picker"
+import { LogoMark } from "@/components/app/logo"
+import { SetupGuide } from "@/components/app/setup-guide"
+import { AgentModelPicker } from "@/components/app/model-picker"
+import { StatusDot } from "@/components/app/run-header"
 import { DocPane } from "@/components/app/preview-pane"
-import { MeContext, StatusDot } from "@/components/app/run-header"
+import { MeContext } from "@/components/app/run-header"
+import { Split } from "@/components/app/split"
 import { RunSkills, useSkillCommands } from "@/components/app/skills-panel"
 import { Timeline } from "@/components/app/timeline"
 import { RunBody } from "@/views/run"
 import { useRun } from "@/hooks/use-run"
-import { api, uploadAttachments } from "@/lib/api"
+import { inConfigOrder, modelLabelOf, resolvePick, usable, type AgentPick } from "@/lib/agent-pick"
+import { api, baseName, uploadAttachments } from "@/lib/api"
+import { probeDevice, useProbe } from "@/lib/probe"
+import { requestRefresh, useRefreshTick } from "@/lib/refresh"
 import { useWorkspace, type Chat, type DeviceCaps } from "@/lib/workspace"
 import type { Config, SessionSummary } from "@/lib/types"
 
@@ -24,7 +32,10 @@ function writeStorage(key: string, value: string | null) {
   try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key) } catch { /* private mode */ }
 }
 
-/** A new chat: an empty column with the composer at the bottom. Renders at once; the capability probe never blocks it. */
+/**
+ * A new chat: the clearspec mark in the middle and the composer at the bottom. The composer only appears once a message
+ * can really be sent (a computer online, an agent ready on it, a folder chosen); until then the setup steps stand there.
+ */
 export function NewChatView({ config }: { config: Config }) {
   const ws = useWorkspace()
   const me = React.useContext(MeContext)
@@ -49,17 +60,15 @@ export function NewChatView({ config }: { config: Config }) {
 
   const device = ws.devices?.find((d) => d.id === ws.deviceId) ?? null
   const deviceName = device?.name ?? "this device"
-  const r = resolvePick(pick, ws.caps, config, deviceName)
+  const probe = useProbe(ws.deviceId)
+  const checking = !ws.caps || probe.running
+  const r = resolvePick(pick, ws.caps, config, deviceName, checking)
 
   const [sending, setSending] = React.useState(false)
   const [error, setError] = React.useState<{ text: string; chatId?: string } | null>(null)
-  const needsFolder = Boolean(ws.deviceId) && !ws.target
-  const blockReason = !ws.deviceId
-    ? "Add a computer to start a chat."
-    : device?.online === false
-      ? `${deviceName} is offline. Your draft is kept; Send works when it reconnects.`
-      : !r.ready ? (r.note || "No agent is ready on this device.") : ""
-  const blocked = Boolean(blockReason) || needsFolder
+  // Still waiting for the lists: show neither the composer nor the steps, so neither flashes up wrongly.
+  const loading = ws.devices === null || !ws.envsLoaded || (ws.devices.length > 0 && !device) || Boolean(device?.online && !ws.caps)
+  const ready = Boolean(!loading && device?.online && ws.caps?.agents.some(usable) && ws.target)
 
   const commands = useSkillCommands(ws.target ? ws.deviceId : undefined, ws.target)
 
@@ -99,35 +108,55 @@ export function NewChatView({ config }: { config: Config }) {
   }
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[720px] flex-col justify-end gap-2 px-4 pb-4">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[720px] flex-col gap-2 px-4 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {/* m-auto centres it, and still lets a short window scroll to the top. */}
+        <div className="m-auto flex w-full max-w-md flex-col items-center gap-4 py-6">
+          <div className="flex flex-col items-center gap-3">
+            <LogoMark className="size-14" />
+            <h1 className="text-2xl font-semibold tracking-tight">clearspec</h1>
+          </div>
+          {loading ? <Spinner className="size-5" /> : ready ? (
+            <p className="flex max-w-full items-center gap-2 text-sm text-muted-foreground">
+              <span className="size-2 shrink-0 rounded-full bg-ok" aria-hidden="true" />
+              <span className="truncate" title={ws.target}>Ready on {deviceName} in {baseName(ws.target)}</span>
+            </p>
+          ) : (
+            <>
+              <SetupGuide folderExtra={ws.environments.length > 0 ? <EnvPicker defaults={r} /> : undefined} />
+              {text.trim() && <p className="text-[13px] text-muted-foreground">Your draft is saved.</p>}
+            </>
+          )}
+        </div>
+      </div>
       {error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           <span className="me-auto min-w-0 [overflow-wrap:anywhere]">{error.text}</span>
           {error.chatId && <Button variant="outline" onClick={() => ws.openChat(error.chatId!)}>Open chat</Button>}
         </div>
       )}
-      {ws.deviceId && needsFolder && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="me-auto">Choose a folder for this device.</span>
-          <Button variant="outline" onClick={() => ws.chooseFolder()}>Choose folder</Button>
-        </div>
-      )}
-      {blockReason && <p className="text-sm text-muted-foreground">{blockReason}</p>}
-      <Composer
-        placeholder="Describe what to build or change. Enter to send, Shift+Enter for a new line."
-        sendLabel="Send" onSend={start} rows={3}
-        value={text} onValueChange={(v) => setDraft({ k: key, text: v })}
-        disabled={sending || blocked} commands={commands}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <EnvPicker defaults={r} />
-        <span className="me-auto min-w-0 text-xs text-muted-foreground">{r.note}</span>
-        <AgentModelPicker
-          agents={ws.caps?.agents ?? []} value={r} checking={!ws.caps} onOpen={ws.refreshCaps}
-          onChange={(p) => setOverride({ k: envKey, pick: p })}
-          envName={env?.name}
-          onMakeDefault={env ? (p) => { ws.saveEnvironment({ id: env.id, name: env.name, ...p }).then(() => setOverride(null)).catch(() => {}) } : undefined}
+      {/* Hidden rather than removed, so attached files survive a computer dropping off for a moment. */}
+      <div className={ready ? "grid grid-cols-[minmax(0,1fr)] gap-1.5" : "hidden"}>
+        <Composer
+          placeholder="Describe what to build or change"
+          sendLabel="Send" onSend={start}
+          value={text} onValueChange={(v) => setDraft({ k: key, text: v })}
+          disabled={sending || !ready} commands={commands}
         />
+        <div className="flex flex-wrap items-center gap-2">
+          <EnvPicker defaults={r} />
+          {r.note && <span className="min-w-0 text-xs text-muted-foreground">{r.note}</span>}
+          <div className="ms-auto flex min-w-0">
+            <AgentModelPicker
+              agents={inConfigOrder(ws.caps, config)} value={r} fallbackName={r.agentName} onOpen={ws.refreshCaps}
+              checking={checking && Boolean(device?.online)} problem={probe.error}
+              onRecheck={() => void probeDevice(ws.deviceId)}
+              onChange={(p) => setOverride({ k: envKey, pick: p })}
+              envName={env?.name}
+              onMakeDefault={env ? (p) => { ws.saveEnvironment({ id: env.id, name: env.name, ...p }).then(() => setOverride(null)).catch(() => {}) } : undefined}
+            />
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -158,7 +187,7 @@ function EarlierRun({ run, label }: { run: SessionSummary; label: string }) {
 }
 
 /** An existing chat: the latest run live, earlier runs above it, the agent and model picker under the composer. */
-export function ChatView({ chatId, config: _config }: { chatId: string; config: Config }) {
+export function ChatView({ chatId, config }: { chatId: string; config: Config }) {
   const ws = useWorkspace()
   const [detail, setDetail] = React.useState<Detail | null>(null)
   const [loadError, setLoadError] = React.useState("")
@@ -166,9 +195,8 @@ export function ChatView({ chatId, config: _config }: { chatId: string; config: 
   const [busy, setBusy] = React.useState(false)
   // Effort has no live command, so a chosen effort applies to the next run.
   const [effortPref, setEffortPref] = React.useState("")
-  const [view, setView] = React.useState<"closed" | "skills">("closed")
-  const [dismissed, setDismissed] = React.useState(false)
-  const skillsBtn = React.useRef<HTMLButtonElement>(null)
+  // The right panel: "auto" is open beside the chat on a wide screen and out of the way on a narrow one.
+  const [panel, setPanel] = React.useState<"auto" | "open" | "closed">("auto")
 
   const load = React.useCallback(
     () => api<Detail>(`/api/chats/${encodeURIComponent(chatId)}`).then((d) => { setDetail(d); setLoadError("") }).catch((e: Error) => setLoadError(e.message)),
@@ -177,8 +205,7 @@ export function ChatView({ chatId, config: _config }: { chatId: string; config: 
   React.useEffect(() => {
     setDetail(null)
     setLoadError("")
-    setView("closed")
-    setDismissed(false)
+    setPanel("auto")
     load()
   }, [load])
 
@@ -187,18 +214,27 @@ export function ChatView({ chatId, config: _config }: { chatId: string; config: 
   const latest = runs[runs.length - 1] ?? null
   const { state } = useRun(latest?.id ?? null)
 
+  // The agent names the chat in its first turn. Fetch the chat again once the server has had a moment to take it.
+  React.useEffect(() => {
+    if (!state.title) return
+    const t = setTimeout(() => { void load(); requestRefresh() }, 600)
+    return () => clearTimeout(t)
+  }, [state.title, load])
+
   // The picker lists the device the chat runs on. Only the selected device is cached in the workspace.
   const chatDevice = chat?.deviceId ?? ""
   const sameDevice = !chatDevice || chatDevice === ws.deviceId
   const [remote, setRemote] = React.useState<DeviceCaps | null>(null)
+  const tick = useRefreshTick()
   React.useEffect(() => {
     if (!chatDevice || sameDevice) return
     api<DeviceCaps>(`/api/devices/${chatDevice}/capabilities`).then(setRemote).catch(() => {})
-  }, [chatDevice, sameDevice])
+  }, [chatDevice, sameDevice, tick])
   const caps = sameDevice ? ws.caps : remote
+  const probe = useProbe(chatDevice)
   const refreshCaps = () => {
     if (sameDevice) ws.refreshCaps()
-    else if (chatDevice) api<DeviceCaps>(`/api/devices/${chatDevice}/capabilities`).then(setRemote).catch(() => {})
+    else if (ws.devices?.find((d) => d.id === chatDevice)?.online) void probeDevice(chatDevice, remote?.agents.length ? 300_000 : 15_000)
   }
 
   const device = ws.devices?.find((d) => d.id === chatDevice) ?? null
@@ -208,27 +244,48 @@ export function ChatView({ chatId, config: _config }: { chatId: string; config: 
   const canSwitchAgent = ["idle", "waiting", "done"].includes(status)
   const blocked = canSwitchAgent ? undefined : ended ? "This run has ended" : "Wait for the agent to finish"
 
+  // Tab title says when it's your move, even from another tab.
+  const busyNow = status === "running" || status === "starting"
+  React.useEffect(() => {
+    document.title = status === "waiting" ? "● Needs you · clearspec" : status === "idle" ? "● Your turn · clearspec" : busyNow ? "Working… · clearspec" : "clearspec"
+    return () => { document.title = "clearspec" }
+  }, [status, busyNow])
+
+  // One polite announcement per status change, so a screen reader hears "Your turn" without every tool step.
+  const [announce, setAnnounce] = React.useState("")
+  const lastStatus = React.useRef(status)
+  React.useEffect(() => {
+    if (lastStatus.current === status) return
+    lastStatus.current = status
+    const said: Record<string, string> = { waiting: "The agent has a question.", idle: "Agent finished. Your turn.", done: "Run ended.", error: "Run ended with an error.", stopped: "Run stopped." }
+    setAnnounce(said[status] ?? "")
+  }, [status])
+
   const curAgent = latest?.agent ?? chat?.agentId ?? ""
   const curModel = state.models?.current || latest?.model || ""
   const pickValue: AgentPick = { agentId: curAgent, model: curModel, effort: effortPref }
   const env = ws.environments.find((e) => e.id === chat?.envId) ?? null
 
   // Continue the chat as a new run on the same device and folder, seeded with the transcript.
-  async function startRun(p: AgentPick) {
-    if (!chat || !latest) return
+  async function startRun(p: AgentPick, text = "", files: File[] = []) {
+    if (!chat || !latest) return false
     setBusy(true)
     setProblem("")
     try {
-      await api("/api/sessions", {
+      const s = await api<{ id: string }>("/api/sessions", {
         chatId: chat.id, seedFromRunId: latest.id, agentId: p.agentId, model: p.model,
         ...(p.effort ? { effort: p.effort } : {}),
-        connectorId: chat.deviceId, projectDir: chat.projectDir, idea: "",
+        connectorId: chat.deviceId, projectDir: chat.projectDir, idea: text,
+        ...(files.length ? { attachments: files.length } : {}),
       })
+      if (files.length) await uploadAttachments(s.id, files).catch((e: Error) => setProblem(`Couldn't attach files: ${e.message}`))
       setEffortPref(p.effort)
       ws.refreshChats()
-      load()
+      void load()
+      return true
     } catch (e) {
       setProblem((e as Error).message)
+      return false
     } finally {
       setBusy(false)
     }
@@ -251,15 +308,22 @@ export function ChatView({ chatId, config: _config }: { chatId: string; config: 
     void startRun(p)
   }
 
-  const o = state.outputs
-  const showDocs = Boolean(o && (o.spec || o.mockups))
-  const panelOpen = view === "skills" || (showDocs && !dismissed)
-  const openSkills = () => { setView("skills"); setDismissed(false) }
-  const closePanel = () => {
-    setView("closed")
-    setDismissed(true)
-    requestAnimationFrame(() => skillsBtn.current?.focus())
-  }
+  // The panel waits until a spec or mockup exists, opens itself once when one arrives, and Ctrl/Cmd+. toggles it.
+  // These hooks sit above the early returns below so their order never changes between renders.
+  const hasOutputs = Boolean(state.outputs?.spec || state.outputs?.mockups)
+  React.useEffect(() => {
+    if (hasOutputs) setPanel((p) => (p === "auto" ? "open" : p))
+  }, [hasOutputs])
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === ".") {
+        e.preventDefault()
+        setPanel((p) => (p === "open" ? "closed" : "open"))
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
 
   if (loadError) return <p role="alert" className="m-auto p-6 text-sm text-destructive">Couldn't open this chat: {loadError}</p>
   if (!chat) return <div className="flex h-full items-center justify-center"><Spinner className="size-5" /></div>
@@ -268,73 +332,90 @@ export function ChatView({ chatId, config: _config }: { chatId: string; config: 
   const skillsNode = latest && (
     <RunSkills runId={latest.id} connectorId={latest.connectorId ?? chat.deviceId} projectDir={latest.projectDir} slots={latest.slots} disabled={!live || busy} />
   )
-  const panelBody = view === "skills" || !showDocs || !o || !latest
-    ? (
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <h2 className="mb-3 text-sm font-semibold">Skills for this run</h2>
-        {skillsNode}
+  const panelOn = panel !== "closed" && Boolean(latest)
+  const again: AgentPick = { agentId: latest?.agent ?? "", model: latest?.model ?? "", effort: effortPref }
+
+  const conversation = (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <header className="chat-head w-full shrink-0">
+        <div className="mx-auto flex h-11 w-full max-w-3xl items-center gap-3 px-3">
+          <h1 className="min-w-0 truncate text-sm font-semibold" title={chat.title}>{chat.title}</h1>
+          {status && <StatusDot status={status} className="text-xs" />}
+          {latest && (
+            <>
+              <ol aria-label="Run steps" className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
+                {["Interview", "Spec", "Mockups"].map((name, i, all) => {
+                  const current = state.phase - 2
+                  return (
+                    <React.Fragment key={name}>
+                      <li aria-current={i === current ? "step" : undefined} className={cn(i === current && "font-medium text-foreground", i < current && "text-muted-foreground/80")}>
+                        {i < current ? "✓ " : ""}{name}
+                      </li>
+                      {i < all.length - 1 && <span aria-hidden="true">·</span>}
+                    </React.Fragment>
+                  )
+                })}
+              </ol>
+              <span className="text-xs text-muted-foreground md:hidden">Step {Math.min(Math.max(state.phase - 1, 1), 3)} of 3</span>
+            </>
+          )}
+          <p role="status" className="sr-only">{announce}</p>
+          {ws.devices && (chatDevice !== ws.deviceId || device?.online === false) && (
+            <span className="min-w-0 shrink-[2] truncate text-xs text-muted-foreground" title={deviceName}>
+              on {deviceName}{device?.online === false ? " · offline" : ""}
+            </span>
+          )}
+          <span className="flex-1" />
+          {latest && (
+            <Button variant="ghost" size="sm" aria-label="Spec & skills" title="Spec & skills (Ctrl+.)" className={cn("gap-1.5", panelOn && "lg:hidden")} onClick={() => setPanel("open")}><PanelRightIcon />Spec &amp; skills</Button>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+        {latest ? (
+          <RunBody
+            runId={latest.id}
+            state={state}
+            onSetup={() => ws.newChat()}
+            carryOn={ended ? { busy, send: (text, files) => startRun(again, text, files), resume: () => void startRun(again) } : undefined}
+            top={runs.slice(0, -1).map((r) => (
+              <EarlierRun key={r.id} run={r} label={modelLabelOf(caps, r.agent, r.model)} />
+            ))}
+            above={status === "interrupted" ? <p className="text-sm text-muted-foreground">This run stopped when the helper restarted.</p> : undefined}
+            under={
+              <div className="composer-under flex flex-wrap items-center gap-2">
+                {problem && <span role="alert" className="min-w-0 text-xs text-destructive [overflow-wrap:anywhere]">{problem}</span>}
+                <span className="composer-gap flex-1" />
+                <AgentModelPicker
+                  agents={inConfigOrder(caps, config)} value={pickValue} onChange={choose} blocked={blocked}
+                  fallbackName={latest.agentName} onOpen={refreshCaps} disabled={busy}
+                  checking={(!caps || probe.running) && device?.online !== false} problem={probe.error}
+                  offline={device?.online === false ? deviceName : undefined} onRecheck={() => void probeDevice(chatDevice || ws.deviceId)}
+                  envName={env?.name}
+                  onMakeDefault={env ? (p) => { ws.saveEnvironment({ id: env.id, name: env.name, ...p }).catch(() => {}) } : undefined}
+                />
+              </div>
+            }
+          />
+        ) : (
+          <p className="m-auto text-sm text-muted-foreground">This chat has no runs yet.</p>
+        )}
       </div>
-    )
-    : <DocPane runId={latest.id} outputs={o} skills={skillsNode} />
+    </div>
+  )
 
   return (
     <div className="flex h-full min-h-0 w-full">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="mx-auto flex min-h-10 w-full max-w-[720px] shrink-0 flex-wrap items-center gap-3 px-4 py-2">
-          <h1 className="min-w-0 truncate text-sm font-semibold" title={chat.title}>{chat.title}</h1>
-          <span className="truncate text-xs text-muted-foreground" title={deviceName}>
-            {deviceName}{device?.online === false ? " · offline" : ""}
-          </span>
-          <StatusDot status={status} className="text-xs" />
-          <span className="flex-1" />
-          <Button ref={skillsBtn} variant="outline" aria-expanded={panelOpen} onClick={openSkills}>Skills</Button>
-        </header>
-
-        <div className="mx-auto flex min-h-0 w-full max-w-[720px] flex-1 flex-col">
-          {latest ? (
-            <RunBody
-              runId={latest.id}
-              state={state}
-              onSetup={() => ws.newChat()}
-              locked={status === "interrupted"}
-              top={runs.slice(0, -1).map((r) => (
-                <EarlierRun key={r.id} run={r} label={modelLabelOf(caps, r.agent, r.model)} />
-              ))}
-              above={status === "interrupted" ? (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="me-auto text-muted-foreground">This run stopped when the helper restarted.</span>
-                  <Button variant="outline" onClick={() => { if (latest) void startRun({ agentId: latest.agent, model: latest.model, effort: effortPref }) }} disabled={busy}>
-                    Continue
-                  </Button>
-                </div>
-              ) : undefined}
-              under={
-                <div className="flex flex-wrap items-center gap-2">
-                  {problem && <span role="alert" className="me-auto min-w-0 text-xs text-destructive">Couldn't switch: {problem}</span>}
-                  <span className="flex-1" />
-                  <AgentModelPicker
-                    agents={caps?.agents ?? []} value={pickValue} onChange={choose} blocked={blocked}
-                    onOpen={refreshCaps} checking={!caps} disabled={busy}
-                    envName={env?.name}
-                    onMakeDefault={env ? (p) => { ws.saveEnvironment({ id: env.id, name: env.name, ...p }).catch(() => {}) } : undefined}
-                  />
-                </div>
-              }
-            />
-          ) : (
-            <p className="m-auto text-sm text-muted-foreground">This chat has no runs yet.</p>
-          )}
-        </div>
-      </div>
-
-      {panelOpen && (
-        <aside aria-label="Artifacts and skills" className="fixed inset-0 z-40 flex min-h-0 flex-col bg-background md:static md:z-auto md:w-[360px] md:shrink-0 md:border-s">
-          <div className="flex h-10 shrink-0 items-center justify-end px-2">
-            <Button variant="ghost" size="icon" aria-label="Close panel" title="Close panel" onClick={closePanel}><XIcon /></Button>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col">{panelBody}</div>
-        </aside>
-      )}
+      <Split
+        storageKey="clearspec.split.chat" initial={62} showRight={panel === "open"}
+        left={conversation}
+        right={panelOn && latest ? (
+          <aside aria-label="Artifacts and skills" className="flex min-h-0 flex-1 flex-col">
+            <DocPane key={latest.id} runId={latest.id} outputs={state.outputs} skills={skillsNode} onClose={() => setPanel("closed")} />
+          </aside>
+        ) : null}
+      />
     </div>
   )
 }

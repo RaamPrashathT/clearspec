@@ -4,7 +4,7 @@ import { Popover } from "@base-ui/react/popover"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useWorkspace } from "@/lib/workspace"
-import type { AgentPick } from "@/components/app/model-picker"
+import type { AgentPick } from "@/lib/agent-pick"
 
 /**
  * The environment a new chat starts in, under the composer. The menu shows the folder this device resolves to.
@@ -40,7 +40,7 @@ export function EnvPicker({ defaults }: { defaults: AgentPick }) {
 
   return (
     <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setNaming(false); setError("") } }}>
-      <Popover.Trigger render={<Button type="button" variant="ghost" className="max-w-60 text-muted-foreground" />} aria-label="Environment">
+      <Popover.Trigger render={<Button type="button" variant="ghost" size="sm" className="max-w-60 text-foreground" />} aria-label="Environment">
         <FolderIcon /> <span className="truncate">{env?.name ?? "No environment"}</span> <ChevronDownIcon />
       </Popover.Trigger>
       <Popover.Portal>

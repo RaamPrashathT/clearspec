@@ -125,6 +125,10 @@ try {
   const chats = await api("/api/chats?q=tiny");
   const chat = chats.items.find((c) => c.runIds.includes(run.id));
   assert.ok(chat, "run is missing from the chat index");
+  // A finished chat is unread until it is opened.
+  assert.equal(chat.unread, true, `a finished chat (${chat.status}) should be unread`);
+  await api(`/api/chats/${chat.id}`);
+  assert.equal((await api("/api/chats?q=tiny")).items.find((c) => c.id === chat.id).unread, false, "opening a chat did not mark it read");
   assert.equal((await api(`/api/chats/${chat.id}`, { envId: env.id, title: "Tiny reminder" })).title, "Tiny reminder");
   // Pins and icons: stored on the chat and the environment, filterable, and archiving unpins.
   const pinned = await api(`/api/chats/${chat.id}`, { pinned: true, icon: "rocket" });

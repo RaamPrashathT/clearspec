@@ -46,6 +46,8 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
     `Skill directory (CLAUDE_SKILL_DIR): ${skill}`,
     `Read ${skill}/SKILL.md now and follow it exactly. Replace every \${CLAUDE_SKILL_DIR} with ${skill}. The skills it runs are installed next to that folder (../<name>/SKILL.md); if one is missing there, it is under vendor/mattpocock/ inside it.`,
     `Project directory: ${fwd(projectDir)}`,
+    // Only a new chat gets a name. The app shows it in place of the first line of the idea.
+    ...(idea.trim() && !seed.trim() ? [`First, before anything else: name this chat. Write 3 to 6 words saying what is being built (plain text, no quotes, no full stop) to ${fwd(projectDir)}/.scratch/${slug}/title.txt. Do not mention the title to the developer.`] : []),
     `Slug: ${slug}. Write the spec and notes to ${fwd(projectDir)}/.scratch/${slug}/ (spec.md there), GLOSSARY.md at the project root, ADRs in docs/adr/.`,
     `Repo setup: ${setup === "done" ? "done (docs/agents/issue-tracker.md exists), skip step 1" : "needed (docs/agents/issue-tracker.md is missing), run step 1"}.`,
     "Attachments already saved:",

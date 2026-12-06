@@ -95,7 +95,7 @@ type SectionProps = {
   children: React.ReactNode
 }
 
-/** A titled group of chats that folds away. The arrow turns, and the list scales from 97% rather than from nothing. */
+/** A titled group of chats that folds away. The arrow turns, and the list drops down from 97% size, without fading. */
 function Section({ id, title, folding, icon, menu, action, selected, children }: SectionProps) {
   const open = folding.isOpen(id)
   const trigger = (
@@ -117,7 +117,7 @@ function Section({ id, title, folding, icon, menu, action, selected, children }:
         {action}
       </div>
       {/* The padding and negative margin leave room for focus halos inside the clipped panel. */}
-      <CollapsibleContent keepMounted className="-mx-1 h-(--collapsible-panel-height) origin-top overflow-hidden transition-[height,opacity,scale] duration-200 ease-out data-ending-style:h-0 data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:transition-none">
+      <CollapsibleContent keepMounted className="-mx-1 h-(--collapsible-panel-height) origin-top overflow-hidden transition-[height,scale] duration-200 ease-out data-ending-style:h-0 data-ending-style:scale-[0.97] data-starting-style:h-0 data-starting-style:scale-[0.97] motion-reduce:transition-none">
         <div className="px-1 py-0.5">{children}</div>
       </CollapsibleContent>
     </Collapsible>
@@ -202,17 +202,17 @@ export function Sidebar({ activeChatId, onNavigate, onCollapse, focusSearch }: S
   const rows = { activeChatId, onNavigate }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b p-2">
+    <div className="app-sidebar flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="sidebar-head flex shrink-0 items-center gap-2 border-b p-2">
         <div className="min-w-0 flex-1"><DevicePicker /></div>
         {onCollapse && (
-          <Button type="button" variant="outline" size="icon" aria-label="Collapse sidebar" title="Collapse sidebar (Ctrl+B)" onClick={onCollapse}>
+          <Button type="button" variant="ghost" size="icon" aria-label="Collapse sidebar" title="Collapse sidebar (Ctrl+B)" onClick={onCollapse}>
             <PanelLeftCloseIcon />
           </Button>
         )}
       </div>
       <div className="grid shrink-0 gap-2 p-2">
-        <Button type="button" variant="outline" className="w-full justify-start" onClick={() => { ws.newChat(); onNavigate?.() }}>
+        <Button type="button" variant="outline" className="new-chat w-full justify-start" onClick={() => { ws.newChat(); onNavigate?.() }}>
           <PlusIcon /> New chat
         </Button>
         <div className="relative">
@@ -224,7 +224,7 @@ export function Sidebar({ activeChatId, onNavigate, onCollapse, focusSearch }: S
             onChange={(e) => setText(e.target.value)}
             placeholder="Search chats"
             aria-label="Search chats"
-            className="ps-8"
+            className="chat-search ps-8"
           />
         </div>
       </div>
@@ -236,10 +236,11 @@ export function Sidebar({ activeChatId, onNavigate, onCollapse, focusSearch }: S
         ) : (
           <>
             <PinnedSection {...rows} tick={tick} folding={folding} />
+            {ws.environments.length > 0 && <p className="px-2 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Folders</p>}
             {ws.environments.map((env) => (
               <EnvSection key={env.id} {...rows} env={env} tick={tick} folding={folding} />
             ))}
-            <Section id="recent" title="Recent" folding={folding} icon={<span className={sectionGlyph} aria-hidden="true"><ClockIcon /></span>}>
+            <Section id="recent" title="Other chats" folding={folding} icon={<span className={sectionGlyph} aria-hidden="true"><ClockIcon /></span>}>
               <ChatList {...rows} query={{ pinned: false, limit: 50 }} filter={(c) => !c.envId || !envIds.has(c.envId)} pageSize={8} tick={tick} emptyText="No recent chats" />
             </Section>
           </>
@@ -257,7 +258,7 @@ export function Sidebar({ activeChatId, onNavigate, onCollapse, focusSearch }: S
 export function SidebarRail({ activeChatId, onExpand }: { activeChatId: string | null; onExpand: (search: boolean) => void }) {
   const ws = useWorkspace()
   return (
-    <div className="flex min-h-0 w-12 shrink-0 flex-col items-center gap-2 py-2">
+    <div className="app-sidebar flex min-h-0 w-12 shrink-0 flex-col items-center gap-2 py-2">
       <Button type="button" variant="outline" size="icon" aria-label="Expand sidebar" title="Expand sidebar (Ctrl+B)" onClick={() => onExpand(false)}>
         <PanelLeftOpenIcon />
       </Button>
