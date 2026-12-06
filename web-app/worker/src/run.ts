@@ -19,7 +19,12 @@ export type RunSummary = {
   connectorId?: string
   /** The skills that run each step; add-ons can be added while the run goes. */
   slots?: Slots | null
+  /** The chat this run belongs to (the chat's id is its first run's id). */
+  chatId?: string
 }
+
+/** starting|running|waiting|idle|done|stopped|error|interrupted */
+const LIVE_STATES = ["starting", "running", "waiting"]
 
 export type SlotPhase = "interview" | "spec" | "mockups"
 export type Slots = { interview: string; spec: string; addons: { skill: string; phase: SlotPhase }[] }
@@ -40,6 +45,7 @@ const mimeOf = (path: string) => MIME[path.split(".").pop()?.toLowerCase() ?? ""
 
 export class Run extends DurableObject<Env> {
   sql: SqlStorage
+  private lastTouch = 0
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -86,6 +92,7 @@ export class Run extends DurableObject<Env> {
   /** answer / message / stop / model from the browser, forwarded to the runner. */
   command(uid: string, cmd: string, body: unknown): { ok: boolean; error?: string } {
     if (!this.owns(uid)) return { ok: false, error: "not found" }
+    this.touch()
     // Adding a skill mid-run: record it on the run, then tell the agent in a message, which every agent understands.
     if (cmd === "skill") {
       const b = (body ?? {}) as { skill?: unknown; phase?: unknown }
@@ -189,7 +196,71 @@ export class Run extends DurableObject<Env> {
     if (s && !["done", "stopped", "error"].includes(s.state)) {
       this.set("summary", { ...s, state })
       this.emit({ type: "status", state, detail })
+      this.touch()
     }
+  }
+
+  /** Tell the owner's UserHub that this run's state or activity changed, so its chat row follows. */
+  private touch() {
+    const s = this.summary()
+    const owner = this.get("owner")
+    if (!s || !owner) return
+    this.lastTouch = Date.now()
+    const hub = this.env.USER_HUB.get(this.env.USER_HUB.idFromName(owner)) as any
+    this.ctx.waitUntil(Promise.resolve(hub.touchChat(s.id, { status: s.state, lastActivity: this.lastTouch })).catch(() => {}))
+  }
+
+  /** The computer went away while this run was live: it ends as "interrupted" and the transcript stays. */
+  interrupt(): string | undefined {
+    const s = this.summary()
+    if (!s) return undefined
+    if (LIVE_STATES.includes(s.state)) {
+      this.markEnded("interrupted", "The run stopped because its computer went offline. The conversation is kept.")
+    }
+    return this.summary()?.state
+  }
+
+  /** Plain text of the conversation so far, for the next agent in a chat. Null if the user doesn't own the run. */
+  transcript(uid: string): string | null {
+    if (!this.owns(uid)) return null
+    // Rewinds drop the messages after the one they name, like the helper does.
+    const live: any[] = []
+    for (const e of this.events() as any[]) {
+      if (e.type !== "rewind") { live.push(e); continue }
+      const i = live.findIndex((x) => x.type === "text" && x.role === "user" && x.id === e.to)
+      if (i >= 0) live.length = i
+    }
+    const asked = new Map<string, any[]>()
+    const lines: string[] = []
+    const say = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v == null || v === "" ? "(no answer)" : String(v))
+    for (const e of live) {
+      if (e.type === "text" && e.role === "user") lines.push(`Developer: ${e.text}`)
+      else if (e.type === "text" && e.role === "agent" && String(e.text ?? "").trim()) lines.push(`You: ${e.text.trim()}`)
+      else if (e.type === "question") asked.set(e.id, e.questions ?? [])
+      else if (e.type === "question-answered" && e.value && asked.has(e.id)) {
+        const answers = asked.get(e.id)!.map((q: any) => `- ${q.question}\n  → ${say(e.value[q.question])}`)
+        lines.push(`You asked (ask_user), and the developer answered:\n${answers.join("\n")}`)
+      }
+    }
+    const text = lines.join("\n\n")
+    return text.length > 60_000 ? `[earlier conversation cut]\n…${text.slice(-60_000)}` : text
+  }
+
+  /** First event of a run that continues another agent's conversation. */
+  divider(label: string) {
+    this.emit({ type: "divider", label })
+  }
+
+  /** Delete the run: stop it if it's live, then drop its event log and files. Only the owner. */
+  async destroy(uid: string): Promise<boolean> {
+    if (!this.owns(uid)) return false
+    const s = this.summary()
+    if (s && LIVE_STATES.includes(s.state)) this.command(uid, "stop", {})
+    for (const ws of this.ctx.getWebSockets("browser")) {
+      try { ws.close(4404, "deleted") } catch { /* gone */ }
+    }
+    await this.ctx.storage.deleteAll()
+    return true
   }
 
   async fetch(req: Request) {
@@ -225,11 +296,15 @@ export class Run extends DurableObject<Env> {
     if (m.t === "started") {
       const s = this.summary()
       if (s) this.set("summary", { ...s, agentName: m.session.agentName ?? s.agentName, model: m.session.model ?? s.model, projectDir: m.session.projectDir ?? s.projectDir, state: m.session.state ?? s.state })
+      this.touch()
     } else if (m.t === "event") {
       const e = m.e
       if (e.type === "status") {
         const s = this.summary()
         if (s) this.set("summary", { ...s, state: e.state })
+        this.touch()
+      } else if (Date.now() - this.lastTouch > 5_000) {
+        this.touch() // activity, at most every 5 s, so the chat list's "last activity" stays current
       }
       if (e.type === "slots") {
         const s = this.summary()

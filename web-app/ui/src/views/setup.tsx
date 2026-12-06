@@ -49,7 +49,7 @@ function Step({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
-function CopyLine({ text }: { text: string }) {
+export function CopyLine({ text }: { text: string }) {
   const [done, setDone] = React.useState(false)
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted p-1 ps-3">
@@ -62,7 +62,7 @@ function CopyLine({ text }: { text: string }) {
 }
 
 /** Pair a computer: show the one-time command, wait until the computer checks in. */
-function AddComputer({ known, onPaired, onCancel }: { known: Set<string>; onPaired: (c: Connector) => void; onCancel: () => void }) {
+export function AddComputer({ known, onPaired, onCancel }: { known: Set<string>; onPaired: (c: Connector) => void; onCancel: () => void }) {
   const [pair, setPair] = React.useState<{ code: string; command: string; expires: number } | null>(null)
   const [error, setError] = React.useState("")
   React.useEffect(() => { api("/api/connectors/pair", {}).then(setPair).catch((e) => setError(e.message)) }, [])
@@ -145,9 +145,19 @@ export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending)
   const [error, setError] = React.useState("")
   const [browsing, setBrowsing] = React.useState(false)
   const [runs, setRuns] = React.useState<SessionSummary[]>([])
+  // A failed refresh keeps the last list; this says why the list may be out of date.
+  const [refreshError, setRefreshError] = React.useState<{ status?: number } | null>(null)
+  const signedOut = refreshError?.status === 401
 
   const loadComputers = React.useCallback(async () => {
-    const list = await api<Connector[]>("/api/connectors").catch(() => [] as Connector[])
+    let list: Connector[]
+    try {
+      list = await api<Connector[]>("/api/connectors")
+    } catch (e: any) {
+      setRefreshError({ status: e.status })
+      return null
+    }
+    setRefreshError(null)
     setComputers(list)
     setConnectorId((cur) => (list.some((c) => c.id === cur) ? cur : list.find((c) => c.online)?.id ?? list[0]?.id ?? ""))
     return list
@@ -157,6 +167,15 @@ export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending)
   React.useEffect(() => {
     const t = setInterval(loadComputers, 10_000)
     return () => clearInterval(t)
+  }, [loadComputers])
+  // Coming back to the tab or the network: look again straight away.
+  React.useEffect(() => {
+    window.addEventListener("focus", loadComputers)
+    window.addEventListener("online", loadComputers)
+    return () => {
+      window.removeEventListener("focus", loadComputers)
+      window.removeEventListener("online", loadComputers)
+    }
   }, [loadComputers])
 
   const computer = computers?.find((c) => c.id === connectorId)
@@ -240,7 +259,12 @@ export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending)
         <h1 className="font-heading text-lg font-semibold tracking-tight">Turn an idea into a spec</h1>
 
         <Step title="Which computer?">
-          {computers === null && <Spinner />}
+          {computers === null && !refreshError && <Spinner />}
+          {refreshError && (
+            signedOut
+              ? <p className="text-sm text-muted-foreground">Signed out. <a href="/auth/login" className="font-medium text-foreground underline underline-offset-4">Sign in again</a></p>
+              : <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">Couldn't refresh devices <Button type="button" size="sm" variant="outline" onClick={loadComputers}><RefreshCwIcon /> Retry</Button></p>
+          )}
           {computers && computers.length > 0 && (
             <RadioGroup value={connectorId} onValueChange={(v) => setConnectorId(String(v))} className="grid gap-2">
               {computers.map((c) => (
@@ -255,7 +279,7 @@ export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending)
               ))}
             </RadioGroup>
           )}
-          {adding
+          {signedOut ? null : adding
             ? <AddComputer known={known} onCancel={() => setAdding(false)} onPaired={(c) => { setAdding(false); loadComputers().then(() => setConnectorId(c.id)) }} />
             : (
               <div className="flex gap-2">

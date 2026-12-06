@@ -3,11 +3,12 @@ import { LaptopIcon, ShieldCheckIcon, FileTextIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { api } from "@/lib/api"
-import type { Config, Me, Pending } from "@/lib/types"
+import { api, listChats } from "@/lib/api"
+import type { ChatPage, Config, Me, Pending } from "@/lib/types"
 import { MeContext } from "@/components/app/run-header"
 import { Setup } from "@/views/setup"
 import { DraftView, RunView } from "@/views/run"
+import { Workspace, type WorkspaceRoute } from "@/views/workspace"
 
 function useHash() {
   const [hash, setHash] = React.useState(() => location.hash.slice(1))
@@ -17,6 +18,25 @@ function useHash() {
     return () => window.removeEventListener("hashchange", on)
   }, [])
   return hash
+}
+
+type Route =
+  | { kind: "root" }
+  | WorkspaceRoute
+  | { kind: "setup" }
+  | { kind: "draft" }
+  | { kind: "legacy"; runId: string }
+
+/** "" root · "/new" · "/c/<chatId>" · "/setup" · "/draft" · "<runId>" legacy run. Unknown "/..." paths go to new chat. */
+function parseRoute(hash: string): Route {
+  if (hash === "") return { kind: "root" }
+  if (hash === "new" || hash === "/new") return { kind: "new" }
+  if (hash === "/setup") return { kind: "setup" }
+  if (hash === "/draft") return { kind: "draft" }
+  const chat = /^\/c\/([^/]+)$/.exec(hash)
+  if (chat) return { kind: "chat", id: decodeURIComponent(chat[1]) }
+  if (hash.startsWith("/")) return { kind: "new" }
+  return { kind: "legacy", runId: hash }
 }
 
 const GithubIcon = () => (
@@ -38,7 +58,7 @@ function SignIn() {
         <li className="flex gap-2"><ShieldCheckIcon className="size-4 shrink-0" /> No API key. Your agent logins never leave your computer</li>
         <li className="flex gap-2"><FileTextIcon className="size-4 shrink-0" /> Specs and mockups are written into your project folder and previewed here</li>
       </ul>
-      <p className="text-sm text-muted-foreground">We only read your public GitHub profile (name and avatar).</p>
+      <p className="text-sm text-muted-foreground">We only read your GitHub profile (name and avatar) and your email address.</p>
     </main>
   )
 }
@@ -57,13 +77,47 @@ function VersionLabel() {
   )
 }
 
-/** Routes: "" setup · "#new" type the idea · "#<runId>" a live run. Signed-out visitors see the sign-in page. */
+/**
+ * A legacy "#<runId>" link. Finds the chat whose runIds include it (active chats first, then archived),
+ * replaces the hash with "#/c/<chatId>", and falls back to the old run view when no chat has it.
+ */
+function LegacyRun({ runId, onHome }: { runId: string; onHome: () => void }) {
+  const [missing, setMissing] = React.useState(false)
+
+  React.useEffect(() => {
+    let alive = true
+    ;(async () => {
+      for (const archived of [false, true]) {
+        let cursor: string | null = null
+        for (let i = 0; i < 40; i++) {
+          const page: ChatPage | null = await listChats({ archived, cursor, limit: 100 }).catch(() => null)
+          if (!page) break
+          const hit = page.items.find((c) => c.runIds.includes(runId))
+          if (hit) {
+            if (alive) location.replace(`#/c/${hit.id}`)
+            return
+          }
+          if (!page.next) break
+          cursor = page.next
+        }
+      }
+      if (alive) setMissing(true)
+    })()
+    return () => { alive = false }
+  }, [runId])
+
+  if (missing) return <RunView key={runId} runId={runId} onHome={onHome} />
+  return <Spinner className="m-auto size-6" />
+}
+
+/** Routes: "" → last chat or new chat · "/new" · "/c/<chatId>" · "/setup" (old setup) · "<runId>" legacy. Signed-out visitors see the sign-in page. */
 export function App() {
   const hash = useHash()
+  const route = parseRoute(hash)
   const [me, setMe] = React.useState<Me | null | undefined>(undefined)
   const [config, setConfig] = React.useState<Config | null>(null)
   const [error, setError] = React.useState("")
-  // The setup choices live in memory only; reloading #new returns to setup.
+  // The setup choices live in memory only; reloading #/draft returns to setup.
   const [pending, setPending] = React.useState<Pending | null>(null)
 
   React.useEffect(() => {
@@ -71,17 +125,30 @@ export function App() {
       .then((u) => { setMe(u); return api<Config>("/api/config").then(setConfig) })
       .catch((e) => (e.message === "unauthorized" ? setMe(null) : setError(e.message)))
   }, [])
-  React.useEffect(() => { if (hash === "new" && !pending && config) location.hash = "" }, [hash, pending, config])
 
-  const home = () => { location.hash = "" }
+  // Normalise the URL: "" goes to the last chat (or a new chat), "#new" to "#/new", and a draft with nothing pending to setup.
+  React.useEffect(() => {
+    if (!config) return
+    if (hash === "new") location.replace("#/new")
+    else if (route.kind === "draft" && !pending) location.replace("#/setup")
+    else if (route.kind === "root") {
+      listChats({ limit: 1 })
+        .then((p) => location.replace(p.items[0] ? `#/c/${p.items[0].id}` : "#/new"))
+        .catch(() => location.replace("#/new"))
+    }
+  }, [hash, route.kind, pending, config]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const home = () => { location.hash = "/setup" }
 
   let body: React.ReactNode
   if (error) body = <p className="m-auto max-w-md p-6 text-center text-sm text-muted-foreground">{error}</p>
   else if (me === null) body = <SignIn />
   else if (!me || !config) body = <Spinner className="m-auto size-6" />
-  else if (hash === "new" && pending) body = <DraftView config={config} pending={pending} onHome={home} onStarted={(id) => { setPending(null); location.hash = id }} />
-  else if (hash && hash !== "new") body = <RunView key={hash} runId={hash} onHome={home} />
-  else body = <Setup config={config} onContinue={(p) => { setPending(p); location.hash = "new" }} />
+  else if (route.kind === "new" || route.kind === "chat") body = <Workspace config={config} route={route} />
+  else if (route.kind === "draft" && pending) body = <DraftView config={config} pending={pending} onHome={home} onStarted={(id) => { setPending(null); location.hash = `/c/${id}` }} />
+  else if (route.kind === "legacy") body = <LegacyRun key={route.runId} runId={route.runId} onHome={home} />
+  else if (route.kind === "setup" || route.kind === "draft") body = <Setup config={config} onContinue={(p) => { setPending(p); location.hash = "/draft" }} />
+  else body = <Spinner className="m-auto size-6" />
 
   return (
     <MeContext.Provider value={me ?? null}>

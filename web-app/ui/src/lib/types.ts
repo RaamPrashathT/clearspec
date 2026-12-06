@@ -95,7 +95,7 @@ export type Pending = {
 // Raw events from the server's WebSocket.
 export type ServerEvent = { seq?: number; at?: number; type: string; [k: string]: any }
 
-export type Me = { uid: string; login: string; name: string; avatar: string }
+export type Me = { uid: string; login: string; name: string; avatar: string; email?: string }
 
 /** A computer paired with `clearspec connect`. */
 export type Connector = {
@@ -143,3 +143,10 @@ export type SkillPreview = {
   skillMd: string
   problems: string[]
 }
+
+// ---------- workspace: chats and environments (shapes in lib/workspace.tsx) ----------
+
+export type ChatPage = { items: import("@/lib/workspace").Chat[]; next: string | null }
+
+/** GET /api/chats/:id: the chat and its runs, oldest first. */
+export type ChatDetail = { chat: import("@/lib/workspace").Chat; runs: SessionSummary[] }

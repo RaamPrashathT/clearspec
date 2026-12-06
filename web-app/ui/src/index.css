@@ -8,12 +8,12 @@
  * clearspec app theme. Same rules as the mockup kit (skills/clearspec/assets/wireframe/kit.css):
  * - spacing 4 (inside a component) / 8 (within a group) / 16 or 32 (between groups); sizes divide by 8; 1px borders
  * - type: Inter 12/16, 14/20, 16/24, 20/28, 24/32; numbers in JetBrains Mono, tabular
- * - white page only (no dark mode); one soft professional blue; no pure black, no indigo, no gradients
+ * - light (white page) and dark (neutral charcoal, not navy) themes; one soft professional blue; no pure black, no indigo, no gradients
  * - squircle corners; quiet keyboard-only focus (1px accent border + faint 3px halo)
  * - grouping by space, not boxes; shadows only on things that float
  */
 
-/* There is no dark mode: this keeps the `dark:` classes in the shadcn components switched off. */
+/* Dark mode is the `.dark` class on <html> (see lib/theme.ts). */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -56,6 +56,7 @@
   --color-page: var(--page);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
+  --color-scrim: var(--scrim);
   /* Radii on the 8px grid (4 only for tiny parts). */
   --radius-xs: 4px;
   --radius-sm: 4px;
@@ -101,7 +102,43 @@
   --radius: 8px;
   --float: 0 0 0 1px #e4e4e0;
   --float-lg: 0 0 0 1px #e4e4e0, 0 24px 48px rgb(30 32 36 / 0.12);
+  --scrim: rgb(30 32 36 / 0.2);
   color-scheme: light;
+}
+
+.dark {
+  --page: #161616;
+  --background: #161616;
+  --foreground: #e8e8e6;
+  --card: #1c1c1c;
+  --card-foreground: #e8e8e6;
+  --popover: #222222;
+  --popover-foreground: #e8e8e6;
+  --primary: #5b8def;
+  --primary-foreground: #10131a;
+  --primary-soft: #1f2838;
+  --primary-ink: #bcd0f8;
+  --secondary: #2c2c2c;
+  --secondary-foreground: #e8e8e6;
+  --muted: #262626;
+  --muted-foreground: #a2a29e;
+  --accent: #262626;
+  --accent-foreground: #e8e8e6;
+  --destructive: #f07575;
+  --ok: #4cc38a;
+  --warn: #e0a458;
+  --border: #2e2e2e;
+  --input: #3d3d3d;
+  --ring: #5b8def;
+  --chart-1: #5b8def;
+  --chart-2: #34528c;
+  --chart-3: #3bb5a8;
+  --chart-4: #e0a458;
+  --chart-5: #8f8f8b;
+  --float: 0 0 0 1px #333333;
+  --float-lg: 0 0 0 1px #333333, 0 24px 48px rgb(0 0 0 / 0.48);
+  --scrim: rgb(0 0 0 / 0.56);
+  color-scheme: dark;
 }
 
 @layer base {
@@ -134,6 +171,19 @@
     corner-shape: round;
   }
   code, pre, .num { font-variant-numeric: tabular-nums; }
+}
+
+/* Menus and popovers grow from 97% toward their trigger, never from nothing. */
+@utility popup-motion {
+  transform-origin: var(--transform-origin);
+  transition: scale 140ms ease-out, opacity 140ms ease-out;
+  &[data-starting-style], &[data-ending-style] {
+    scale: 0.97;
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 /* Agent markdown (chat and the spec pane). 14/20 body, 4px grid line heights. */

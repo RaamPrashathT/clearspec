@@ -7,19 +7,20 @@ import { Snapshots } from "./snapshots.mjs";
 import { restoredKickoff } from "./prompt.mjs";
 
 const ATTACH_EXT = /\.(png|jpe?g|pdf|md|txt|csv)$/i;
-const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
+const ATTACH_MAX_BYTES = 6 * 1024 * 1024;
 const ATTACH_MAX_FILES = 5;
 // Words that say nothing about the feature, left out of the slug.
 const FILLER = new Set("a an the and or for to of in on at with by from our my your their we i you they it this that is are be want need needs would like please build make create small simple new app web".split(" "));
 
 export class Session extends EventEmitter {
-  constructor({ agent, authMode, projectDir, idea, model, effort, budgetUsd }) {
+  constructor({ agent, authMode, projectDir, idea, seed = "", model, effort, budgetUsd }) {
     super();
     this.id = randomUUID().slice(0, 8);
     this.agent = agent;
     this.authMode = authMode;
     this.projectDir = projectDir;
     this.idea = idea;
+    this.seed = seed; // the conversation so far, when the chat continues on another agent (body.seed)
     this.model = model || "";
     this.effort = effort || "";
     this.budgetUsd = budgetUsd > 0 ? budgetUsd : null;
@@ -236,7 +237,7 @@ export class Session extends EventEmitter {
       if (!name || !ATTACH_EXT.test(name)) throw new Error(`${name || "File"}: only png, jpg, pdf, md, txt and csv can be attached.`);
       if (typeof f.base64 !== "string") throw new Error(`${name}: no content.`);
       const data = Buffer.from(f.base64, "base64");
-      if (data.length > ATTACH_MAX_BYTES) throw new Error(`${name} is larger than 10 MB.`);
+      if (data.length > ATTACH_MAX_BYTES) throw new Error(`${name} is larger than 6 MB.`);
       return { name, data };
     });
     fs.mkdirSync(this.attachDir, { recursive: true });

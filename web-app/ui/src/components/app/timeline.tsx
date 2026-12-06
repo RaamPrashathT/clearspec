@@ -219,6 +219,13 @@ function Entry({ it, active, onStop, onSetup, rewind }: { it: Item; active: bool
           <PaperclipIcon className="size-4" /> Attached {it.files.map((f) => f.split("/").pop()).join(", ")}
         </p>
       )}
+      {it.kind === "divider" && (
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span>{it.text}</span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      )}
       {it.kind === "user" && <UserBubble it={it} rewind={rewind} />}
       {it.kind === "agent" && <Markdown text={it.text} className="text-[13px]" />}
       {it.kind === "thought" && <Thought text={it.text} active={active} />}
@@ -241,8 +248,10 @@ function withoutAsked(items: Item[], idx: number): Item {
   return { ...it, text: it.text.split("\n").filter((l) => !/^\W*(\u2753|\u27a1)/u.test(l)).join("\n") }
 }
 
-export function Timeline({ items, busy, working, onStop, onSetup, empty, rewind }: {
+export function Timeline({ items, busy, working, onStop, onSetup, empty, rewind, top }: {
   items: Item[]
+  /** Shown before the first entry, inside the scroll area (a chat's earlier runs). */
+  top?: React.ReactNode
   /** Restore and Edit on the developer's messages; left out once the run has ended. */
   rewind?: Rewind
   busy: boolean
@@ -258,6 +267,7 @@ export function Timeline({ items, busy, working, onStop, onSetup, empty, rewind 
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport aria-label="Conversation">
           <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-3 px-3 py-3">
+            {top}
             {items.length === 0 && empty}
             {items.map((it, idx) => (
               <MessageScrollerItem key={`${it.kind}-${it.id}`} messageId={`${it.kind}-${it.id}`} scrollAnchor={it.kind === "user"}>
