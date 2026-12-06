@@ -1,9 +1,10 @@
 import * as React from "react"
 import { cn } from "cn"
-import { ExternalLinkIcon } from "lucide-react"
+import { SquareArrowOutUpRightIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { OutputFile, Outputs } from "@/lib/types"
 import { Markdown } from "./markdown"
+import { sidebarShortcut } from "@/lib/sidebar-shortcut"
 
 const fileUrl = (runId: string, rel: string) => `/files/${runId}/${rel.split("/").map(encodeURIComponent).join("/")}`
 
@@ -28,93 +29,78 @@ function Doc({ runId, file }: { runId: string; file: OutputFile }) {
 
 const Blank = ({ children }: { children: React.ReactNode }) => <p className="text-muted-foreground">{children}</p>
 
-/** "…/mockups/SCR-add-bill.html" → "Add bill"; index and compare get their own names. */
-function screenName(path: string) {
-  const f = path.split("/").pop() ?? path
-  if (f === "index.html") return "Overview"
-  if (f === "compare.html") return "Compare"
-  const words = f.replace(/^SCR-/, "").replace(/\.html$/, "").replace(/-/g, " ")
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-const ago = (mtime: number) => {
-  const s = Math.round((Date.now() - mtime) / 1000)
-  return s < 60 ? "Updated just now" : s < 3600 ? `Updated ${Math.round(s / 60)} min ago` : ""
-}
-
 type Tab = "spec" | "mockups" | "skills"
 
 /**
- * The run's one right-hand panel once a document exists: the spec, the UI mockups, and the run's skills, one at a time.
- * The documents can appear while the interview is still going.
+ * The run's one right-hand panel: the spec, the UI mockups and the run's skills, one at a time, switched from a single
+ * strip. It shows the skills until a document exists. The documents can appear while the interview is still going.
  */
-export function DocPane({ runId, outputs, skills }: { runId: string; outputs: Outputs; skills: React.ReactNode }) {
-  const spec = outputs.spec ?? null
-  const mockups = outputs.mockups ?? null
+export function DocPane({ runId, outputs, skills, onClose }: { runId: string; outputs: Outputs | null; skills: React.ReactNode; onClose?: () => void }) {
+  const spec = outputs?.spec ?? null
+  const mockups = outputs?.mockups ?? null
   // Until the developer picks a tab, show the furthest thing written.
   const [picked, setPicked] = React.useState<Tab | null>(null)
-  const tab: Tab = picked ?? (mockups ? "mockups" : "spec")
+  const tab: Tab = picked ?? (mockups ? "mockups" : spec ? "spec" : "skills")
   const tabs: { id: Tab; label: string }[] = [{ id: "spec", label: "Spec" }, { id: "mockups", label: "Mockups" }, { id: "skills", label: "Skills" }]
 
-  // One screen at a time; the overview (index) only when there are no screens of their own.
-  const screens = mockups ? [...mockups.pages.filter((p) => /\/SCR-[^/]+$/.test(p.path)), ...mockups.pages.filter((p) => !/\/SCR-[^/]+$/.test(p.path))] : []
-  const [screenPath, setScreenPath] = React.useState<string | null>(null)
-  const screen = screens.find((p) => p.path === screenPath) ?? screens[0] ?? null
-  const [phone, setPhone] = React.useState(false)
-  const [, tick] = React.useReducer((n: number) => n + 1, 0)
-  React.useEffect(() => { const t = setInterval(tick, 30_000); return () => clearInterval(t) }, [])
+  // The mockups open on their index, which links to every screen. The page being looked at is remembered, so it
+  // survives the pages being redrawn, and "Open in new tab" opens that page.
+  const index = mockups ? fileUrl(runId, mockups.index) : ""
+  const drawn = Math.max(0, ...(mockups?.pages.map((p) => p.mtime) ?? []))
+  const [page, setPage] = React.useState("")
+  const [shown, setShown] = React.useState({ drawn, src: index })
+  if (shown.drawn !== drawn || (!shown.src && index)) {
+    // A redraw can drop or rename the screen being looked at; then go back to the index.
+    const kept = mockups?.pages.some((p) => new URL(fileUrl(runId, p.path), location.href).pathname === page.split(/[?#]/)[0])
+    if (!kept && page) setPage("")
+    setShown({ drawn, src: kept ? page : index })
+  }
+
+  const watch = (frame: HTMLIFrameElement) => {
+    const w = frame.contentWindow
+    if (!w) return
+    try {
+      const note = () => setPage(`${w.location.pathname}${w.location.search}${w.location.hash}`)
+      w.addEventListener("hashchange", note)
+      w.addEventListener("keydown", sidebarShortcut, true)
+      note()
+    } catch { /* the frame left this site */ }
+  }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2">
-        <nav aria-label="Panel" className="inline-flex gap-1 rounded-lg bg-muted p-0.5">
+    <div className="app-inspector @container flex min-h-0 flex-1 flex-col">
+      <div className="panel-head flex h-11 shrink-0 items-center gap-1 px-2">
+        <nav aria-label="Panel" className="panel-tabs inline-flex gap-1 rounded-lg bg-muted p-0.5">
           {tabs.map((t) => (
             <button
               key={t.id} type="button" onClick={() => setPicked(t.id)} aria-current={tab === t.id ? "page" : undefined}
-              className={cn("h-7 rounded-md px-3 text-[13px] font-medium", tab === t.id ? "bg-background text-foreground shadow-[0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground")}
+              className={cn("h-7 rounded-md px-2.5 text-[13px] font-medium @max-[300px]:px-1.5", tab === t.id ? "bg-background text-foreground shadow-[0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground")}
             >
               {t.label}
             </button>
           ))}
         </nav>
-        {tab === "spec" && spec && <span className="ms-2 text-xs text-muted-foreground">{ago(spec.mtime)}</span>}
         <span className="flex-1" />
-        {tab === "spec" && spec && (
-          <Button size="sm" variant="outline" nativeButton={false} render={<a href={fileUrl(runId, spec.path)} target="_blank" rel="noreferrer" />}><ExternalLinkIcon /> Open file</Button>
+        {tab === "mockups" && mockups && (
+          <Button
+            size="sm" variant="outline" nativeButton={false} aria-label="Open in new tab" title="Open in new tab"
+            className="@max-[440px]:w-7 @max-[440px]:px-0"
+            render={<a href={page || index} target="_blank" rel="noreferrer" />}
+          >
+            <SquareArrowOutUpRightIcon /> <span className="@max-[440px]:hidden">Open in new tab</span>
+          </Button>
         )}
-        {tab === "mockups" && screen && (
-          <>
-            <div role="group" aria-label="Preview width" className="inline-flex gap-1">
-              <Button size="sm" variant="outline" aria-pressed={!phone} className={cn(!phone && "bg-muted")} onClick={() => setPhone(false)}>Desktop</Button>
-              <Button size="sm" variant="outline" aria-pressed={phone} className={cn(phone && "bg-muted")} onClick={() => setPhone(true)}>Phone</Button>
-            </div>
-            <Button size="sm" variant="outline" nativeButton={false} render={<a href={fileUrl(runId, screen.path)} target="_blank" rel="noreferrer" />}><ExternalLinkIcon /> Open in new tab</Button>
-          </>
-        )}
+        {onClose && <Button variant="ghost" size="icon-sm" aria-label="Close panel" title="Close panel" onClick={onClose}><XIcon /></Button>}
       </div>
 
-      {tab === "mockups" && screen ? (
-        <>
-          {screens.length > 1 && (
-            <nav aria-label="Screens" className="flex shrink-0 flex-wrap gap-1 px-4 pb-2">
-              {screens.map((p) => (
-                <button
-                  key={p.path} type="button" onClick={() => setScreenPath(p.path)} aria-current={p.path === screen.path ? "page" : undefined}
-                  className={cn("h-7 rounded-md px-3 text-[13px]", p.path === screen.path ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
-                >
-                  {screenName(p.path)}
-                </button>
-              ))}
-            </nav>
-          )}
-          <div className="flex min-h-0 flex-1 justify-center px-4 pb-4">
-            <iframe key={`${screen.path}-${screen.mtime}`} title={`Mockup: ${screenName(screen.path)}`} src={fileUrl(runId, screen.path)} className={cn("h-full rounded-lg border bg-white", phone ? "w-[390px] max-w-full" : "w-full")} />
-          </div>
-        </>
+      {tab === "mockups" && mockups ? (
+        <div className="flex min-h-0 flex-1 px-2 pb-2">
+          <iframe key={shown.drawn} title="Mockups" src={shown.src || index} onLoad={(e) => watch(e.currentTarget)} className="size-full rounded-lg border bg-white" />
+        </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="grid w-full max-w-3xl gap-4 px-6 pt-2 pb-8">
-            {tab === "spec" && (spec ? <Doc runId={runId} file={spec} /> : <Blank>The spec shows up here once you choose "Write the spec".</Blank>)}
+          <div className="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-2 pb-8">
+            {tab === "spec" && (spec ? <Doc runId={runId} file={spec} /> : <Blank>The spec appears here after the interview. You'll be asked when to write it.</Blank>)}
             {tab === "mockups" && <Blank>After the spec, the agent draws the screens it needs. They show up here.</Blank>}
             {tab === "skills" && skills}
           </div>

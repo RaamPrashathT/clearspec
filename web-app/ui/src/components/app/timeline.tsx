@@ -16,7 +16,7 @@ import {
   Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription,
   TraceIcon, TraceLine, TraceTitle,
 } from "@/components/ui/trace"
-import { EXPLAIN, isExplain, type Item, type ToolRow } from "@/hooks/use-run"
+import { EXPLAIN, isExplain, type Item, type WorkEntry } from "@/hooks/use-run"
 import { Markdown } from "./markdown"
 import { cn } from "cn"
 
@@ -32,35 +32,35 @@ function toolIcon(title: string) {
   return <WrenchIcon />
 }
 
-function summarize(tools: ToolRow[]) {
-  const n = (re: RegExp) => tools.filter((t) => re.test(t.title)).length
-  const parts = [
-    [n(/^Read /), "read"], [n(/^(Write|Edit) /), "wrote"], [n(/^Run /), "ran"],
-    [n(/^(Search|Find|Web search|Fetch) /), "searched"], [n(/^Subagent/), "subagents"],
-  ].filter(([c]) => c) as [number, string][]
-  return parts.map(([c, w]) => `${w} ${c}`).join(", ")
-}
 
-/** Consecutive tool calls as one collapsible step: "Working · Read SKILL.md" while live, "6 steps" when done. */
-function ToolGroup({ tools }: { tools: ToolRow[] }) {
+/** One agent turn's thoughts and steps as one collapsible group. Collapsed it says what happened, with a preview of
+ *  the latest thought; while live it names the running step. Expanded it lists every entry in order. */
+function WorkGroup({ entries, active }: { entries: WorkEntry[]; active: boolean }) {
+  const tools = entries.flatMap((en) => (en.kind === "tool" ? [en.row] : []))
+  const thoughts = entries.flatMap((en) => (en.kind === "thought" ? [en] : []))
   const running = tools.filter((t) => live(t.status)).pop()
   const failed = tools.some((t) => t.status === "failed")
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`
+  const counts = [thoughts.length && plural(thoughts.length, "thought"), tools.length && plural(tools.length, "step")].filter(Boolean).join(" · ")
+  const preview = thoughts.at(-1)?.text.split("\n").find((l) => l.trim())?.trim().slice(0, 90) ?? ""
   return (
     <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine status={running ? "running" : failed ? "error" : undefined}>
             <TraceIcon>{running ? <Spinner /> : failed ? <CircleXIcon /> : <CircleCheckIcon />}</TraceIcon>
-            <TraceTitle>{running ? running.title : `${tools.length} step${tools.length > 1 ? "s" : ""}`}</TraceTitle>
-            {!running && <TraceDescription>{summarize(tools)}</TraceDescription>}
+            <TraceTitle>{running ? running.title : counts}</TraceTitle>
+            {!running && preview && <TraceDescription>{preview}</TraceDescription>}
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent keepMounted>
           <Trace>
-            {tools.map((t) => (
-              <TraceLine key={t.id} status={live(t.status) ? "running" : t.status === "failed" ? "error" : undefined} className={t.sub ? "ps-4" : undefined}>
-                <TraceIcon>{toolIcon(t.title)}</TraceIcon>
-                <TraceTitle className="font-mono">{t.title}</TraceTitle>
+            {entries.map((en, i) => en.kind === "thought" ? (
+              <Thought key={en.id} text={en.text} active={active && i === entries.length - 1} />
+            ) : (
+              <TraceLine key={en.row.id} status={live(en.row.status) ? "running" : en.row.status === "failed" ? "error" : undefined} className={en.row.sub ? "ps-4" : undefined}>
+                <TraceIcon>{toolIcon(en.row.title)}</TraceIcon>
+                <TraceTitle className="font-mono">{en.row.title}</TraceTitle>
               </TraceLine>
             ))}
           </Trace>
@@ -207,7 +207,23 @@ function UserBubble({ it, rewind }: { it: Extract<Item, { kind: "user" }>; rewin
 function Entry({ it, active, onStop, onSetup, rewind }: { it: Item; active: boolean; onStop: () => void; onSetup: () => void; rewind?: Rewind }) {
   return (
     <>
-      {it.kind === "sys" && <p className="text-center text-xs text-muted-foreground">{it.text}</p>}
+      {it.kind === "sys" && it.notice === "limit" && (
+        <div role="status" className="flex items-center gap-2 text-sm text-warn">
+          <span aria-hidden="true">▲</span>
+          <p>{it.text}</p>
+          <button type="button" className="underline underline-offset-2 hover:no-underline" onClick={() => window.dispatchEvent(new Event("clearspec:open-model-picker"))}>
+            Use a lighter model
+          </button>
+        </div>
+      )}
+      {it.kind === "sys" && it.notice === "start" && (
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <p>{it.text}</p>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      )}
+      {it.kind === "sys" && it.notice !== "limit" && it.notice !== "start" && <p className="text-center text-xs text-muted-foreground">{it.text}</p>}
       {it.kind === "setup" && (
         <div className="flex gap-2 text-sm text-muted-foreground">
           <FolderCheckIcon className="mt-0.5 size-4 shrink-0" />
@@ -227,9 +243,8 @@ function Entry({ it, active, onStop, onSetup, rewind }: { it: Item; active: bool
         </div>
       )}
       {it.kind === "user" && <UserBubble it={it} rewind={rewind} />}
-      {it.kind === "agent" && <Markdown text={it.text} className="text-[13px]" />}
-      {it.kind === "thought" && <Thought text={it.text} active={active} />}
-      {it.kind === "tools" && <ToolGroup tools={it.tools} />}
+      {it.kind === "agent" && <Markdown text={it.text} />}
+      {it.kind === "work" && <WorkGroup entries={it.entries} active={active} />}
       {it.kind === "question" && (it.answers === undefined && !it.cancelled
         ? null
         : <AnswerSummary item={it} />)}
@@ -244,7 +259,7 @@ function Entry({ it, active, onStop, onSetup, rewind }: { it: Item; active: bool
 /** The agent also writes its questions out as text. While the same questions follow in a box or a summary, drop that copy. */
 function withoutAsked(items: Item[], idx: number): Item {
   const it = items[idx]
-  if (it.kind !== "agent" || items.slice(idx + 1).find((x) => x.kind !== "tools" && x.kind !== "thought")?.kind !== "question") return it
+  if (it.kind !== "agent" || items.slice(idx + 1).find((x) => x.kind !== "work")?.kind !== "question") return it
   return { ...it, text: it.text.split("\n").filter((l) => !/^\W*(\u2753|\u27a1)/u.test(l)).join("\n") }
 }
 
@@ -260,7 +275,7 @@ export function Timeline({ items, busy, working, onStop, onSetup, empty, rewind,
   onSetup: () => void
   empty?: React.ReactNode
 }) {
-  const lastThought = [...items].reverse().find((i) => i.kind === "thought")
+  const lastWork = [...items].reverse().find((i) => i.kind === "work")
   const lastIdx = items.length - 1
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
@@ -271,7 +286,7 @@ export function Timeline({ items, busy, working, onStop, onSetup, empty, rewind,
             {items.length === 0 && empty}
             {items.map((it, idx) => (
               <MessageScrollerItem key={`${it.kind}-${it.id}`} messageId={`${it.kind}-${it.id}`} scrollAnchor={it.kind === "user"}>
-                <Entry it={withoutAsked(items, idx)} active={busy && it === lastThought && idx === lastIdx} onStop={onStop} onSetup={onSetup} rewind={rewind} />
+                <Entry it={withoutAsked(items, idx)} active={busy && it === lastWork && idx === lastIdx} onStop={onStop} onSetup={onSetup} rewind={rewind} />
               </MessageScrollerItem>
             ))}
             {busy && (

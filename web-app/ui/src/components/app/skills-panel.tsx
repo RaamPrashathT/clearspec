@@ -217,9 +217,9 @@ function SkillSearch({ call, projectDir, installed, local, onInstalled, disabled
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-3 border-t pt-4" aria-label="Find skills">
+    <section className="skill-find flex min-h-0 flex-1 flex-col gap-3 border-t pt-4" aria-label="Find skills">
       <form onSubmit={(e) => e.preventDefault()} className="grid gap-1.5">
-        <label htmlFor="skill-search" className="text-xs font-medium text-muted-foreground">Find more skills</label>
+        <label htmlFor="skill-search" className="skill-heading text-xs font-medium text-muted-foreground">Find more skills</label>
         <div className="relative">
           <Input
             id="skill-search" value={q} placeholder="Search skills, or owner/repo" className="h-8 pe-8"
@@ -239,7 +239,7 @@ function SkillSearch({ call, projectDir, installed, local, onInstalled, disabled
           />
           <span className="pointer-events-none absolute inset-y-0 end-2 grid place-items-center text-muted-foreground">{busy ? <Spinner className="size-4" /> : <SearchIcon className="size-4" />}</span>
         </div>
-        <p className="text-xs text-muted-foreground">Searches skills.sh as you type. Paste owner/repo or a GitHub link for a skill that isn't listed there.</p>
+        <p className="text-xs text-muted-foreground">Search the public skills directory, or paste a GitHub link.</p>
       </form>
       <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto pe-1">
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
@@ -253,7 +253,7 @@ function SkillSearch({ call, projectDir, installed, local, onInstalled, disabled
           ))}
         </ul>
       )}
-      {doneFor === term && !busy && shown.length === 0 && localHits.length === 0 && <p className="text-xs text-muted-foreground">No skills found. Try other words, or paste the repo.</p>}
+      {term.trim().length >= 2 && doneFor === term && !busy && shown.length === 0 && localHits.length === 0 && <p className="text-xs text-muted-foreground">No skills found. Try other words, or paste the repo.</p>}
       {shown.length > 0 && (
         <ul id="skill-hits" role="listbox" aria-label="Skills found" className="grid gap-1">
           {shown.map((h, i) => {
@@ -390,7 +390,7 @@ const Warn = ({ children }: { children: React.ReactNode }) => (
 /** The right sidebar both run screens share. On narrow screens it sits under the page, or is left out. */
 export function SkillsSidebar({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <aside aria-label="Skills for this run" className={cn("w-full shrink-0 content-start gap-3 border-t p-3 lg:flex lg:w-88 lg:flex-col lg:overflow-hidden lg:border-s lg:border-t-0", className ?? "grid")}>
+    <aside aria-label="Skills for this run" className={cn("app-inspector w-full shrink-0 content-start gap-3 border-t p-3 lg:flex lg:w-88 lg:flex-col lg:overflow-hidden lg:border-s lg:border-t-0", className ?? "grid")}>
       <h2 className="shrink-0 text-sm font-semibold">Skills for this run</h2>
       <div className="flex min-h-0 flex-1 flex-col gap-3">
       {children}
@@ -412,7 +412,8 @@ export function RunSkills({ runId, connectorId, projectDir, slots, disabled }: {
 }) {
   const [list, setList] = React.useState<SkillsList | null>(null)
   const [pick, setPick] = React.useState<string | null>(null)
-  const [phase, setPhase] = React.useState<SlotPhase>("mockups")
+  // Interview is the step a run is in most while skills are being added; the developer can still pick another.
+  const [phase, setPhase] = React.useState<SlotPhase>("interview")
   const [typed, setTyped] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState("")
@@ -438,7 +439,7 @@ export function RunSkills({ runId, connectorId, projectDir, slots, disabled }: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6">
-      <dl className="grid shrink-0 gap-3">
+      <dl className="skill-stages grid shrink-0 gap-3">
         {slots?.interview && <div className="grid gap-0.5"><dt className="text-xs font-medium text-muted-foreground">1 · Interview</dt><dd className="font-mono text-[13px]">{slots.interview}</dd></div>}
         {slots?.spec && <div className="grid gap-0.5"><dt className="text-xs font-medium text-muted-foreground">2 · Spec</dt><dd className="font-mono text-[13px]">{slots.spec}</dd></div>}
         <div className="grid gap-0.5">
@@ -450,7 +451,7 @@ export function RunSkills({ runId, connectorId, projectDir, slots, disabled }: {
       </dl>
 
       <section className="grid shrink-0 gap-2" aria-label="Add a skill">
-        <span className="text-xs font-medium text-muted-foreground">Add a skill to this run</span>
+        <span className="skill-heading text-xs font-medium text-muted-foreground">Add a skill to this run</span>
         {connectorId ? (
           <Select items={choices.map((o) => ({ value: o.value, label: o.label }))} value={pick} disabled={disabled || busy || !list} onValueChange={(v) => setPick(v ? String(v) : null)}>
             <SelectTrigger size="sm" aria-label="Skill to add" className="w-full"><PlusIcon className="size-4" /><SelectValue placeholder={list ? "Pick a skill" : "Reading the project's skills…"} /></SelectTrigger>
@@ -464,7 +465,7 @@ export function RunSkills({ runId, connectorId, projectDir, slots, disabled }: {
             <SelectTrigger size="sm" aria-label="Which step it guides" className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
             <SelectContent>{phaseItems.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
           </Select>
-          <Button size="sm" disabled={disabled || busy || !skill} onClick={() => skill && add(skill, phase)}>{busy ? <Spinner className="size-4" /> : <PlusIcon />} Add</Button>
+          <Button size="sm" className="skill-add h-8" disabled={disabled || busy || !skill} onClick={() => skill && add(skill, phase)}>{busy ? <Spinner className="size-4" /> : <PlusIcon />} Add</Button>
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </section>

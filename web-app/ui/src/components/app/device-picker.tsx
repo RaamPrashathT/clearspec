@@ -71,9 +71,9 @@ export function DevicePicker() {
           render={<button type="button" title={status.text} className="flex h-8 w-full min-w-0 items-center gap-2 rounded-lg border border-input px-2 text-left hover:bg-muted aria-expanded:bg-muted" />}
         >
           <LaptopIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">{device?.name ?? (loaded ? "Choose a computer" : "Computers")}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{device?.name ?? (!loaded ? "Computers" : devices.length ? "Choose a computer" : "No computers yet")}</span>
           {/* "Offline · last seen …" is shortened here; the full text is in the list and the tooltip. */}
-          <span className="flex shrink-0"><StatusLine status={{ ...status, text: status.text.split(" · ")[0] }} /></span>
+          {device && <span className="flex shrink-0"><StatusLine status={{ ...status, text: status.text.split(" · ")[0] }} /></span>}
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </PopoverTrigger>
 

@@ -228,7 +228,8 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
         if (!stored) continue
         runs.push({ ...stored, ...((await run(env, rid).summary()) ?? {}) })
       }
-      return json({ chat, runs })
+      await h.markChatRead(id) // opening a chat is reading it
+      return json({ chat: { ...chat, unread: false }, runs })
     }
     if (!del && req.method === "POST") {
       const b = await readJson<any>(req)
@@ -241,6 +242,7 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
           envId = en.id
         }
       }
+      if (b.read === true) await h.markChatRead(id)
       const updated = await h.updateChat(id, {
         title: b.title !== undefined ? str(b.title) : undefined,
         archived: typeof b.archived === "boolean" ? b.archived : undefined,

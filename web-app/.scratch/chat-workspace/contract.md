@@ -5,7 +5,7 @@ Implements both plans in docs/plans/2026-12-05-*.md. Storage stays in the existi
 ## Domain
 - **Device** = existing Connector (id, name, online, lastSeen…).
 - **Environment** `{ id, name, agentId, model, effort, targets: Record<deviceId, folder>, icon?, createdAt }`.
-- **Chat** `{ id, title, envId: string|null, deviceId, agentId, agentName, model, projectDir, status, lastActivity, archived: boolean, pinned: boolean, icon: string, runIds: string[] }`.
+- **Chat** `{ id, title, envId: string|null, deviceId, agentId, agentName, model, projectDir, status, lastActivity, archived: boolean, pinned: boolean, icon: string, unread: boolean, runIds: string[] }`.
   - `id` = the first run's id. Every legacy run is its own chat (backfilled lazily from the `runs` table).
   - `status` = the latest run's state (`starting|running|waiting|idle|done|stopped|error|interrupted`). **Needs you** = `waiting`.
 - **Run** = existing. Gains `chatId` and the `interrupted` state.
@@ -28,6 +28,7 @@ Implements both plans in docs/plans/2026-12-05-*.md. Storage stays in the existi
 - `/api/agent-info` (existing) also writes its result into the capability cache for that device+agent.
 - `POST /api/sessions` with `chatId` + `seedFromRunId`: the old run must not be `running`/`starting` (409 otherwise). The worker stops it, builds a plain-text transcript from that run's user/agent messages and Q&A, and sends it to the helper as `body.seed`. The new run's first event is `{type:"divider", label:"Continued with <agentName> · <model>"}`. Its chat row gets the new run appended.
 - A chat row is updated on run state change (Run DO → UserHub `touchChat(runId, {status, lastActivity})`).
+- `unread` is set when a chat's status becomes `idle` or `done`, and cleared by `GET /api/chats/:id` or `POST /api/chats/:id {read: true}`. The sidebar shows a dot: grey running, orange waiting, blue unread.
 - Device presence: on the connector `hello`, the helper sends `runs: string[]` (its live run ids). The worker marks runs on that device that are `starting|running|waiting` and not in the list as `interrupted` (transcript kept).
 - Device credentials can also be sent as `Authorization: Bearer <token>` on `/ws/connector`; the `?token=` query keeps working.
 

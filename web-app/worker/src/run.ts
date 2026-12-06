@@ -208,6 +208,8 @@ export class Run extends DurableObject<Env> {
     this.lastTouch = Date.now()
     const hub = this.env.USER_HUB.get(this.env.USER_HUB.idFromName(owner)) as any
     this.ctx.waitUntil(Promise.resolve(hub.touchChat(s.id, { status: s.state, lastActivity: this.lastTouch })).catch(() => {}))
+    // Once the first turn is done, a chat the agent hasn't named gets its short fallback name.
+    if (s.state === "idle" && s.idea) this.ctx.waitUntil(Promise.resolve(hub.nameFallback(s.id, s.idea)).catch(() => {}))
   }
 
   /** The computer went away while this run was live: it ends as "interrupted" and the transcript stays. */
@@ -313,6 +315,14 @@ export class Run extends DurableObject<Env> {
       if (e.type === "models") {
         const s = this.summary()
         if (s && e.current) this.set("summary", { ...s, model: e.current })
+      }
+      if (e.type === "title") {
+        const s = this.summary()
+        const owner = this.get("owner")
+        if (s && owner) {
+          const hub = this.env.USER_HUB.get(this.env.USER_HUB.idFromName(owner)) as any
+          this.ctx.waitUntil(Promise.resolve(hub.nameChat(s.id, s.idea, String(e.title ?? ""))).catch(() => {}))
+        }
       }
       this.store(e)
       this.broadcast(e)
