@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect a computer · clearspec</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;padding:3rem 1rem;color:#1d1d1f;background:#fafafa}
+main{max-width:28rem;margin:0 auto}
+h1{font-size:1.4rem;font-weight:600;margin:0 0 1rem}
+p{line-height:1.5;margin:0 0 1rem}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem;margin:0 0 1rem}
+dt{color:#6e6e73}dd{margin:0}
+.warn{color:#8a5a00;background:#fff4df;border-radius:8px;padding:.75rem 1rem}
+input{font:inherit;font-size:1.2rem;letter-spacing:.1em;padding:.5rem .75rem;border:1px solid #c7c7cc;border-radius:8px;width:100%;box-sizing:border-box}
+button{font:inherit;padding:.6rem 1.1rem;border-radius:8px;border:1px solid #1d1d1f;cursor:pointer;margin-right:.5rem}
+button.primary{background:#1d1d1f;color:#fff}
+button.secondary{background:#fff;color:#1d1d1f}
+.error{color:#b42318}
+</style></head><body><main><h1>Connect a computer</h1>
+<p>Run <code>clearspec login --no-browser</code> on that computer, then type the code it shows.</p>
+<p class="error">That code doesn&#39;t look right. It has 8 letters and numbers.</p>
+<form method="post" action="/link">
+<input type="hidden" name="csrf" value="jnzKdCoWTeMWLHzyp2RBMqXePUrLYBfy4Bg9oxjvQ6Y">
+<label for="code">Code</label>
+<input id="code" name="code" value="" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required>
+<p><button class="primary" type="submit">Continue</button></p>
+</form></main></body></html>

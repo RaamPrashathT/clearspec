@@ -1,10 +1,44 @@
-# Release Console
+# clearspec
 
-One place to build, deploy and watch the company's React apps. Each app lives in its own GitHub repo, Rush drives the builds, and the apps run on AWS EKS.
+The words clearspec uses for its own parts, as the code, the CLI and the web app use them.
 
 ## Language
 
-### What gets shipped
+### Where work runs
+
+**Device**:
+One OS user on one computer that has signed in with `clearspec login`, and holds its own key. The web app calls it a **computer**. Older code and ids still say "connector".
+_Avoid_: Machine, node, connector
+
+**Environment**:
+A saved place to work: an agent, a model and effort, and one **Folder** for each **Device**. A new **Chat** starts in the selected Environment on the selected Device.
+_Avoid_: Workspace, profile, project
+
+**Folder**:
+The directory on one **Device** that an **Environment** points at, and where the agent works. If the Device reports it missing, no new **Chat** can start in it until another folder is chosen.
+_Avoid_: Project dir, path
+
+### Work
+
+**Chat**:
+A conversation in the sidebar. It holds one or more **Runs**, and its id is the id of its first Run.
+_Avoid_: Thread, session
+
+**Run**:
+One stretch of an agent working on a message, from start until it finishes or is stopped. A follow-up message in a **Chat** starts a new Run in that Chat.
+_Avoid_: Job, turn
+
+## Sample (not clearspec)
+
+The section below is a sample glossary from another product, Release Console. It shows the format only. It is not clearspec's language.
+
+### Release Console
+
+One place to build, deploy and watch the company's React apps. Each app lives in its own GitHub repo, Rush drives the builds, and the apps run on AWS EKS.
+
+#### Language
+
+##### What gets shipped
 
 **App**:
 One React application that lives in its own GitHub repo and is built and deployed as a unit.
@@ -34,7 +68,7 @@ _Avoid_: Pipeline, job, build
 One **App**'s own part of a **Run**: its **Image Build**, push, **Approval** wait and deploy. A Lane can be retried on its own.
 _Avoid_: Track, branch
 
-### Where it goes
+##### Where it goes
 
 **Environment**:
 A named place that **Apps** are deployed to, such as dev or production, pointing at one EKS cluster and a namespace in it. **Release Managers** create, rename, edit and delete Environments in the UI; none are built in. Several Environments may share a cluster, or each can have its own.
@@ -58,7 +92,7 @@ An **Environment** that only receives builds through **Promotion** from one chos
 A sign-off a permitted person must give before a deploy to a protected **Environment** goes ahead.
 _Avoid_: Gate, review
 
-### Who does what
+##### Who does what
 
 **Role**:
 One of four fixed permission levels: Viewer, Developer, **Release Manager**, Admin. People get a Role from their GitHub org team, and a manual per-person override wins over it.

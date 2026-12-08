@@ -37,11 +37,17 @@ Then put the **Client ID** in `wrangler.jsonc` → `vars.GITHUB_CLIENT_ID` and s
 
 ```bash
 npx wrangler secret put GITHUB_CLIENT_SECRET     # the OAuth app's client secret
-npx wrangler secret put SESSION_SECRET           # any long random string
+npx wrangler secret put SESSION_SECRET           # any random string of at least 32 characters
+npx wrangler secret put DEVICE_TOKEN_SECRET      # any random string of at least 32 characters
+npx wrangler secret put DEVICE_FP_SECRET         # any random string of at least 32 characters
 npm run deploy
 ```
 
+The Worker refuses to start in prod without these secrets (every request answers 500, naming the missing ones).
+
 A random value: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
+
+`MODE` must be `prod` or `dev`. Anything else (or unset) is a configuration error. `dev` skips sign-in and only works when the host is `localhost` or `127.0.0.1`; any other host gets 403.
 
 ### 3. Publish the helper
 
@@ -57,7 +63,7 @@ cd ../cli-app && npm publish       # prepack copies ../skill in and checks the t
 
 ```bash
 npm install && npm --prefix ui install
-cp .dev.vars.example .dev.vars     # MODE=dev: no login needed (only MODE=prod asks for GitHub sign-in)
+cp .dev.vars.example .dev.vars     # MODE=dev: no login needed, and only on localhost (MODE=prod asks for GitHub sign-in)
 npm run dev                        # builds ui/dist, then wrangler dev on http://127.0.0.1:8787
 ```
 

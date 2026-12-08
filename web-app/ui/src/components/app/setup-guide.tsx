@@ -3,8 +3,7 @@ import { cn } from "cn"
 import { CircleCheckIcon, CircleDashedIcon, CircleDotIcon, FolderOpenIcon, PlusIcon, RefreshCwIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { RECONNECT_COMMAND } from "@/components/app/device-picker"
-import { AddComputer, CopyLine } from "@/views/setup"
+import { AddComputer } from "@/views/setup"
 import { usable } from "@/lib/agent-pick"
 import { probeDevice, useProbe } from "@/lib/probe"
 import { requestRefresh } from "@/lib/refresh"
@@ -71,7 +70,7 @@ export function SetupGuide({ folderExtra }: { folderExtra?: React.ReactNode }) {
   const connected = Boolean(device?.online)
   const agents = (ws.caps?.agents ?? []).filter(usable)
   const hasAgent = connected && agents.length > 0
-  const hasFolder = connected && Boolean(ws.target)
+  const hasFolder = connected && Boolean(ws.target) && !ws.targetMissing
   const agentStep: StepState = !connected ? "later" : hasAgent ? "done" : "now"
   const folderStep: StepState = hasFolder ? "done" : hasAgent ? "now" : "later"
 
@@ -84,7 +83,7 @@ export function SetupGuide({ folderExtra }: { folderExtra?: React.ReactNode }) {
   const names = agents.length > 2 ? `${agents[0].name}, ${agents[1].name} and ${agents.length - 2} more` : agents.map((a) => a.name).join(" and ")
 
   const addButton = (primary: boolean) => adding
-    ? <AddComputer bare known={known} onCancel={() => setAdding(false)} onPaired={(c) => { setAdding(false); ws.setDeviceId(c.id); requestRefresh() }} />
+    ? <AddComputer bare known={known} onCancel={() => setAdding(false)} onAdded={(c) => { setAdding(false); ws.setDeviceId(c.id); requestRefresh() }} />
     : <div><Button type="button" variant={primary ? "default" : "outline"} size="sm" onClick={() => setAdding(true)}><PlusIcon /> {primary ? "Add a computer" : "Add another computer"}</Button></div>
 
   return (
@@ -96,12 +95,11 @@ export function SetupGuide({ folderExtra }: { folderExtra?: React.ReactNode }) {
           title={connected ? "Computer connected" : device ? `Bring ${device.name} online` : "Connect a computer"}
           detail={connected ? device!.name
             : ws.devicesStale ? "Can't reach clearspec right now. Trying again."
-            : device ? "Run this in a terminal on it and keep the window open."
+            : device ? <Hint text="It reconnects by itself when the computer is on and you're logged in. If it doesn't, run `clearspec status` on it." />
             : "Your agent runs on your own computer. Your sign-ins stay there."}
         >
           {device ? (
             <>
-              <CopyLine text={RECONNECT_COMMAND} />
               {others.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {others.map((d) => <Button key={d.id} type="button" variant="outline" size="sm" onClick={() => ws.setDeviceId(d.id)}>Use {d.name}</Button>)}
@@ -132,7 +130,9 @@ export function SetupGuide({ folderExtra }: { folderExtra?: React.ReactNode }) {
         <Step
           state={folderStep}
           title={hasFolder ? "Project folder chosen" : "Choose a project folder"}
-          detail={hasFolder ? <span className="font-mono text-xs">{ws.target}</span> : "The spec and mockups are written into it."}
+          detail={hasFolder ? <span className="font-mono text-xs">{ws.target}</span>
+            : ws.targetMissing ? "Folder not found on this computer"
+            : "The spec and mockups are written into it."}
         >
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" onClick={ws.chooseFolder}><FolderOpenIcon /> Choose folder</Button>

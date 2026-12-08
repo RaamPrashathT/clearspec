@@ -18,6 +18,10 @@ export type Config = {
   defaultProject: string
   agents: AgentInfo[]
   claudeModels: { value: string; name: string; description: string }[]
+  /** Dev only: the local CLI command for "Add a computer", or null. */
+  cli?: string | null
+  /** The server `clearspec login` uses without --server, or null. */
+  defaultServer?: string | null
 }
 
 export type ModelOption = { value: string; name: string; description?: string; efforts?: string[] | null }
@@ -77,6 +81,8 @@ export type Outputs = {
   attachments: string[]
   /** Generated mockup pages; index is the screen list. null until rendered. */
   mockups: { index: string; pages: OutputFile[] } | null
+  /** Cell specs at .scratch/<slug>/cells/*.md. Empty until the plan names them. */
+  cells?: OutputFile[]
 }
 
 /** Answers to one round: question text to the answer, null when skipped. */
@@ -87,7 +93,7 @@ export type Pending = {
   agentId: string
   projectDir: string
   customCommand?: string
-  /** Which paired computer runs it. */
+  /** Which computer runs it. */
   connectorId: string
   connectorName: string
 }
@@ -97,16 +103,21 @@ export type ServerEvent = { seq?: number; at?: number; type: string; [k: string]
 
 export type Me = { uid: string; login: string; name: string; avatar: string; email?: string }
 
-/** A computer paired with `clearspec connect`. */
+/** A computer signed in with `clearspec login`. */
 export type Connector = {
   id: string
   name: string
   platform: string
   version: string
   cwd: string
+  /** Socket open right now. */
   online: boolean
+  /** What to show: online, reconnecting (dropped under two minutes ago), offline, or needs-update (helper too old). */
+  state: "online" | "reconnecting" | "offline" | "needs-update"
   lastSeen: number
   createdAt: number
+  /** Folders of its environments that the computer reported missing. */
+  missingFolders: string[]
 }
 
 // ---------- skills (cli-app/src/skills-registry.mjs) ----------
