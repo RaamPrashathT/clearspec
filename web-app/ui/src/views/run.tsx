@@ -284,7 +284,7 @@ export function RunView({ runId, onHome }: { runId: string; onHome: () => void }
       <div className="flex min-h-0 flex-1">
         <Split
           showRight={docsOnly}
-          right={showDocs && o ? <DocPane runId={runId} outputs={o} skills={skills} /> : null}
+          right={showDocs && o ? <DocPane runId={runId} outputs={o} skills={skills} busy={state.status === "starting" || state.status === "running"} /> : null}
           left={<RunBody runId={runId} state={state} legacy docsOnly={docsOnly} onSetup={onHome} />}
         />
         {!showDocs && <SkillsSidebar className="hidden lg:flex">{skills}</SkillsSidebar>}

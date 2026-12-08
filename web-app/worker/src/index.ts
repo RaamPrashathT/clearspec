@@ -1,15 +1,20 @@
 // clearspec hosted web app: GitHub sign-in, the React UI (static assets), the API, and WebSocket relays.
-// Runs execute on the user's computer (`clearspec connect`, their own agent logins). The computer talks to the
+// Runs execute on the user's computer (the clearspec helper there, their own agent logins). The computer talks to the
 // run's Durable Object over an outbound WebSocket; browsers talk to the same Durable Object.
 import type { Env, User } from "./env"
-import { DEV_USER, callback, currentUser, isProd, login, logout, signSession } from "./auth"
+import { DEV_USER, callback, currentUser, isDev, login, logout, signSession } from "./auth"
 import { AGENTS, CLAUDE_MODELS } from "./catalog"
+import { configProblem, isLocalHost, sameOrigin } from "./config"
+import { fpHash, signAccess, verifyAccess } from "./device-token"
+import { KEY43, deviceFields, pkceMatches, validPub, VERIFIER } from "./device-input"
+import { authorize, link } from "./link"
+import { HOUR_MS, challengeKey, codeIpKey, codeLimitIp, limitsOn } from "./limits"
 import type { RunSummary } from "./run"
 import type { Chat, Environment } from "./user-hub"
-import { err, json, randomId, randomToken, readJson } from "./util"
+import { err, json, randomId, readJson, sha256 } from "./util"
 
 export { Run } from "./run"
-export { UserHub, Pairing } from "./user-hub"
+export { UserHub, DeviceAuth } from "./user-hub"
 
 const str = (v: unknown, max = 80) => String(v ?? "").trim().slice(0, max)
 /** A sidebar icon name ("rocket", "shopping-cart"); anything else becomes "" (no icon). */
@@ -27,61 +32,191 @@ function targetsOf(v: unknown): Record<string, string> {
 
 const hub = (env: Env, uid: string) => env.USER_HUB.get(env.USER_HUB.idFromName(uid)) as any
 const run = (env: Env, id: string) => env.RUN.get(env.RUN.idFromName(id)) as any
-const pairing = (env: Env) => env.PAIRING.get(env.PAIRING.idFromName("global")) as any
+const deviceAuth = (env: Env) => env.DEVICE_AUTH.get(env.DEVICE_AUTH.idFromName("global")) as any
 const validRunId = (id: string) => /^[a-f0-9]{8,24}$/.test(id)
+
+/**
+ * The device a runner connection speaks for: its bearer access token must verify, and the device must still be
+ * active (a revoked device can't reconnect with a token it got before the revoke). Null otherwise.
+ */
+async function runnerAccess(env: Env, req: Request): Promise<{ uid: string; deviceId: string } | null> {
+  const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1]?.trim()
+  const who = bearer ? await verifyAccess(env, bearer) : null
+  if (!who || !(await hub(env, who.uid).isActive(who.deviceId))) return null
+  return who
+}
+
+// ---------- device sign-in and connection: no cookie; these routes are not subject to the Origin check below ----------
+const SIG86 = /^[A-Za-z0-9_-]{86}$/ // a 64-byte Ed25519 signature, b64url
+const DEVICE_ID = /^[a-f0-9]{1,40}$/
+const USER_ID = /^\d{1,20}$/
+const badInput = () => json({ error: "invalid_request" }, 400)
+
+/**
+ * A computer's sign-in is recorded: a new device of this user, or none yet. Both sign-in paths (device code and
+ * localhost return) end here, so a device is created the same way either way.
+ */
+async function enroll(env: Env, d: { uid: string; login: string; pub: string; name: string; platform: string; version: string; fp: string }) {
+  const { deviceId } = await hub(env, d.uid).registerDevice({ pub: d.pub, name: d.name, platform: d.platform, version: d.version }, await fpHash(env, d.uid, d.fp))
+  return json({ uid: d.uid, deviceId, login: d.login })
+}
+
+/** The device API (protocol.md sections 1, 3, 4, 5). Answers null when the path isn't one of them. */
+async function deviceApi(req: Request, env: Env, url: URL): Promise<Response | null> {
+  const p = url.pathname
+  if (req.method !== "POST" || !p.startsWith("/api/device/")) return null // before reading the body: other routes need it
+  const b: any = (await readJson<any>(req)) ?? {}
+
+  if (p === "/api/device/code") {
+    // 10 codes per IP per hour. codeLimitIp explains the local dev exemption.
+    const ip = codeLimitIp(req, env, isLocalHost(url))
+    if (ip !== null) {
+      const hit = await deviceAuth(env).hit(codeIpKey(ip), 10, HOUR_MS)
+      if (!hit.ok) return json({ error: "slow_down" }, 429, { "retry-after": String(hit.retryAfterSec) })
+    }
+    const fields = deviceFields(b)
+    if (!fields) return badInput()
+    const cf = (req as Request & { cf?: { city?: string; country?: string } }).cf
+    const started = await deviceAuth(env).start({
+      pub: fields.pub, name: fields.name, platform: fields.platform, fp: fields.fp, version: fields.version,
+      city: String(cf?.city ?? "").slice(0, 80), country: String(cf?.country ?? "").slice(0, 8),
+    })
+    const userCode = `${started.user_code.slice(0, 4)}-${started.user_code.slice(4)}`
+    return json({
+      device_code: started.device_code, user_code: userCode,
+      verification_uri: `${url.origin}/link`, verification_uri_complete: `${url.origin}/link?code=${userCode}`,
+      interval: 5, expires_in: 600,
+    })
+  }
+
+  if (p === "/api/device/token") {
+    if (b.grant === "device_code") {
+      if (typeof b.device_code !== "string" || !KEY43.test(b.device_code)) return badInput()
+      const r: any = await deviceAuth(env).poll(b.device_code)
+      if (r.error) return json({ error: r.error }, 400)
+      return enroll(env, r)
+    }
+    // Localhost return: the code is used up on first try; a wrong verifier also uses it up.
+    if (b.grant === "authorization_code") {
+      if (typeof b.code !== "string" || !KEY43.test(b.code)) return badInput()
+      if (typeof b.verifier !== "string" || !VERIFIER.test(b.verifier)) return badInput()
+      const a: any = await deviceAuth(env).takeAuthCode(await sha256(b.code))
+      if (!a || !(await pkceMatches(b.verifier, a.challenge))) return json({ error: "invalid_grant" }, 400)
+      return enroll(env, a)
+    }
+    return badInput()
+  }
+
+  if (p === "/api/device/challenge") {
+    if (typeof b.uid !== "string" || !USER_ID.test(b.uid) || typeof b.deviceId !== "string" || !DEVICE_ID.test(b.deviceId)) return badInput()
+    // 60 challenges per computer per caller IP per hour. Every reconnect and token refresh is one (about 4 an hour
+    // when idle); 60 leaves room for a flaky network.
+    if (limitsOn(env)) {
+      const ip = req.headers.get("cf-connecting-ip") ?? "local"
+      const hit = await deviceAuth(env).hit(challengeKey(b.uid, b.deviceId, ip), 60, HOUR_MS)
+      if (!hit.ok) return json({ error: "slow_down" }, 429, { "retry-after": String(hit.retryAfterSec) })
+    }
+    const c = await hub(env, b.uid).challenge(b.deviceId)
+    return c ? json(c) : json({ error: "unknown device" }, 404)
+  }
+
+  if (p === "/api/device/session") {
+    if (typeof b.uid !== "string" || !USER_ID.test(b.uid) || typeof b.deviceId !== "string" || !DEVICE_ID.test(b.deviceId)) return badInput()
+    if (typeof b.nonce !== "string" || !KEY43.test(b.nonce) || typeof b.sig !== "string" || !SIG86.test(b.sig)) return badInput()
+    const ok = await hub(env, b.uid).verifySigned("session", b.deviceId, b.nonce, b.sig, url.origin)
+    if (!ok) return json({ error: "bad signature" }, 401)
+    return json(await signAccess(env, { uid: b.uid, deviceId: b.deviceId }))
+  }
+
+  // `clearspec logout`: the same signed challenge, for the revoke purpose. A removed computer can't sign any more.
+  if (p === "/api/device/revoke") {
+    if (typeof b.uid !== "string" || !USER_ID.test(b.uid) || typeof b.deviceId !== "string" || !DEVICE_ID.test(b.deviceId)) return badInput()
+    if (typeof b.nonce !== "string" || !KEY43.test(b.nonce) || typeof b.sig !== "string" || !SIG86.test(b.sig)) return badInput()
+    const h = hub(env, b.uid)
+    if (!(await h.verifySigned("revoke", b.deviceId, b.nonce, b.sig, url.origin))) return json({ error: "bad signature" }, 401)
+    await h.revokeDevice(b.deviceId)
+    return json({ ok: true })
+  }
+
+  return null
+}
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    // The Worker sets x-clearspec-uid and x-clearspec-device itself, after verifying a token. Drop any copy a client
+    // sent, on every request, so nothing can pass in a device or user id.
+    if (req.headers.has("x-clearspec-uid") || req.headers.has("x-clearspec-device") || req.headers.has("x-clearspec-origin")) {
+      const headers = new Headers(req.headers)
+      headers.delete("x-clearspec-uid")
+      headers.delete("x-clearspec-device")
+      headers.delete("x-clearspec-origin")
+      req = new Request(req, { headers })
+    }
     const url = new URL(req.url)
     const p = url.pathname
+    // A misconfigured Worker (MODE missing or wrong, prod without its secrets) answers nothing else.
+    const problem = configProblem(env)
+    if (problem) {
+      console.error(problem)
+      return err(problem, 500)
+    }
     try {
+      // Dev mode is for a local machine only: any other host is refused, whatever the route.
+      if (isDev(env) && !isLocalHost(url)) return err("forbidden", 403)
+
       // ---------- sign-in ----------
       if (p === "/auth/login") return login(req, env)
       if (p === "/auth/callback") return callback(req, env)
       if (p === "/auth/logout") return logout()
-      // Dev mode (MODE is not "prod"): no login needed; this route still sets a cookie for scripts like test/e2e.mjs.
-      if (p === "/auth/dev-login" && !isProd(env)) {
+      // Dev mode: no login needed; this route still sets a cookie for scripts like test/e2e.mjs.
+      if (p === "/auth/dev-login" && isDev(env)) {
         const sid = await signSession(env, DEV_USER)
         return new Response(null, { status: 302, headers: { location: "/", "set-cookie": `sid=${encodeURIComponent(sid)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400` } })
       }
 
-      // ---------- runner and connector endpoints (token auth, no cookie) ----------
-      if (p === "/api/connector/claim" && req.method === "POST") {
-        const b = await readJson<{ code?: string; name?: string; platform?: string; version?: string }>(req)
-        const who = await pairing(env).claim(String(b.code ?? "").toUpperCase())
-        if (!who) return err("That pairing code is wrong or expired. Make a new one in the web app.", 400)
-        const { token } = await hub(env, who.uid).addConnector(who.uid, b)
-        return json({ token, login: who.login })
-      }
-      if (p === "/ws/connector") {
-        // The computer's token: `Authorization: Bearer <token>`, or the older ?token= query.
-        const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1]
-        const token = url.searchParams.get("token") || bearer?.trim() || ""
-        const uid = token.split(".")[0]
-        if (!/^\d+$/.test(uid)) return new Response("forbidden", { status: 403 })
+      // ---------- link and code sign-in (the browser pages are signed in; the device API is public) ----------
+      if (p === "/link" || p === "/link/decide") return link(req, env, url, deviceAuth(env))
+      if (p === "/device/authorize") return authorize(req, env, url, deviceAuth(env))
+      const device = await deviceApi(req, env, url)
+      if (device) return device
+
+      // ---------- device connection: the access token (15 min) is the only proof ----------
+      if (p === "/ws/device") {
+        const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1]?.trim()
+        const who = bearer ? await verifyAccess(env, bearer) : null
+        // A token is good until it expires, so a removed computer is refused here too.
+        if (!who || !(await hub(env, who.uid).isActive(who.deviceId))) return new Response("unauthorized", { status: 401 })
         const inner = new URL(req.url)
-        inner.pathname = "/connector"
-        inner.searchParams.set("token", token)
-        return hub(env, uid).fetch(new Request(inner, req))
+        inner.pathname = "/device"
+        inner.search = ""
+        const headers = new Headers(req.headers)
+        headers.set("x-clearspec-device", who.deviceId)
+        headers.set("x-clearspec-origin", url.origin) // the origin the device signs its reauth answers against
+        return hub(env, who.uid).fetch(new Request(inner, { method: req.method, headers }))
       }
+
+      // ---------- runner endpoints (the device access token in the Authorization header; never in the URL) ----------
       let m = /^\/ws\/runner\/([a-f0-9]+)$/.exec(p)
       if (m && validRunId(m[1])) {
+        const who = await runnerAccess(env, req)
+        if (!who) return new Response("unauthorized", { status: 401 })
         const inner = new URL(req.url)
         inner.pathname = "/runner"
-        return run(env, m[1]).fetch(new Request(inner, req))
+        inner.search = ""
+        const headers = new Headers(req.headers)
+        headers.set("x-clearspec-uid", who.uid)
+        headers.set("x-clearspec-device", who.deviceId)
+        return run(env, m[1]).fetch(new Request(inner, { method: req.method, headers }))
       }
-      // The runner downloads uploaded attachments with its run token (same check as /ws/runner).
+      // The runner downloads uploaded attachments with the same device access token.
       m = /^\/runner\/([a-f0-9]+)\/attachment\/([a-zA-Z0-9._-]+)$/.exec(p)
       if (m && validRunId(m[1])) {
+        const who = await runnerAccess(env, req)
+        if (!who) return new Response("unauthorized", { status: 401 })
         const stub = run(env, m[1])
-        if (!(await stub.checkToken(url.searchParams.get("token") ?? ""))) return err("forbidden", 403)
+        if (!(await stub.allows(who.uid, who.deviceId))) return err("forbidden", 403)
         const f = await stub.attachment(m[2])
         return f ? new Response(f.data, { headers: { "content-type": f.type, "cache-control": "no-store" } }) : err("not found", 404)
-      }
-      m = /^\/api\/runner\/([a-f0-9]+)\/body$/.exec(p)
-      if (m && validRunId(m[1])) {
-        const body = await run(env, m[1]).body(url.searchParams.get("token") ?? "")
-        return body ? json(body) : err("forbidden", 403)
       }
 
       // ---------- everything below needs a signed-in user ----------
@@ -89,6 +224,8 @@ export default {
       if (!needsUser) return env.ASSETS.fetch(req)
       const user = await currentUser(req, env)
       if (!user) return err("unauthorized", 401)
+      // CSRF: a cookie-authenticated change to the API must come from this app's own origin.
+      if (req.method === "POST" && p.startsWith("/api/") && !sameOrigin(req, url)) return err("forbidden", 403)
       return await authed(req, env, user, url)
     } catch (e: any) {
       return err(e?.message ?? "Server error", 500)
@@ -101,6 +238,12 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
   const h = hub(env, user.uid)
 
   if (p === "/api/me") return json(user)
+  // Dev only, local host only: clears the signed-in user's code-entry lock and challenge counters, so e2e runs start clean.
+  if (p === "/api/dev/reset-limits" && req.method === "POST") {
+    if (!isDev(env) || !isLocalHost(url)) return err("not found", 404)
+    await deviceAuth(env).resetLimits(user.uid)
+    return json({ ok: true })
+  }
   if (p === "/api/config") {
     return json({
       hosted: true,
@@ -109,26 +252,41 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
       defaultProject: "",
       agents: AGENTS,
       claudeModels: CLAUDE_MODELS,
+      // Dev only: the local CLI to show in "Add a computer" instead of the npm package.
+      cli: isDev(env) && env.CLEARSPEC_CLI ? `node "${env.CLEARSPEC_CLI}"` : null,
+      // The server "clearspec login" uses without --server. Null: the web app always names its origin.
+      defaultServer: env.DEFAULT_SERVER || null,
     })
   }
 
-  // ---------- computers (connectors) ----------
+  // ---------- computers (devices) ----------
   if (p === "/api/connectors" && req.method === "GET") return json(await h.listConnectors())
-  if (p === "/api/connectors/pair" && req.method === "POST") {
-    const { code, expires } = await pairing(env).create(user.uid, user.login)
-    const cli = !isProd(env) && env.CLEARSPEC_CLI ? `node "${env.CLEARSPEC_CLI}"` : "npx -y clearspec@0.3" // keep in step with cli-app/package.json's minor version
-    return json({ code, expires, command: `${cli} connect ${code} --server ${url.origin}` })
-  }
   let m = /^\/api\/connectors\/([a-f0-9]+)\/(remove|config|pick-folder|skills-list|skills-search|skills-preview|skills-install)$/.exec(p)
   if (m && req.method === "POST") {
     const [, id, action] = m
-    if (action === "remove") { await h.removeConnector(id); return json({ ok: true }) }
+    if (action === "remove") { await h.revokeDevice(id); return json({ ok: true }) } // alias of POST /api/devices/:id/remove
     try {
       const body = await readJson(req)
       // A big skill (taste-skill: ~1,600 files) takes a while to download on the developer's computer.
       const timeout = action === "pick-folder" || action === "skills-install" ? 180_000 : action === "skills-preview" ? 60_000 : 30_000
       return json(await h.rpc(id, action, body, timeout))
     } catch (e: any) { return err(e.message, 409) }
+  }
+
+  // Removing a computer from the web app (the same revoke as `clearspec logout`).
+  m = /^\/api\/devices\/([a-f0-9]+)\/remove$/.exec(p)
+  if (m && req.method === "POST") { await h.revokeDevice(m[1]); return json({ ok: true }) }
+
+  // Removed computers (listed under "Removed computers"), and deleting one of them for good.
+  if (p === "/api/devices/removed" && req.method === "GET") {
+    return json(((await h.listRevoked()) as { id: string; name: string; platform: string; revokedAt: number }[]).map((d) => ({
+      id: d.id, name: d.name, platform: d.platform, removedAt: d.revokedAt,
+    })))
+  }
+  m = /^\/api\/devices\/([a-f0-9]+)\/delete$/.exec(p)
+  if (m && req.method === "POST") {
+    if (!(await h.deleteRevokedDevice(m[1]))) return err("Remove this computer first, then delete it.", 409)
+    return json({ ok: true })
   }
 
   // ---------- models, account and usage for the draft screen ----------
@@ -166,6 +324,9 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
     await h.saveEnvironment(created)
     return json(created)
   }
+  // The git panel before a run: the environment's folder on one of the user's computers (docs/agents/git-panel-contract.md).
+  m = /^\/api\/environments\/([a-f0-9]+)\/git$/.exec(p)
+  if (m && req.method === "POST") return envGitPanel(req, env, user, m[1])
   m = /^\/api\/environments\/([a-f0-9]+)(\/delete)?$/.exec(p)
   if (m && req.method === "POST") {
     const [, id, del] = m
@@ -266,6 +427,10 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
   m = /^\/api\/sessions\/([a-f0-9]+)\/attach$/.exec(p)
   if (m && validRunId(m[1]) && req.method === "POST") return attachFiles(req, env, user, m[1])
 
+  // The run's git panel, answered by the helper in the run's folder (docs/agents/git-panel-contract.md).
+  m = /^\/api\/sessions\/([a-f0-9]+)\/git$/.exec(p)
+  if (m && validRunId(m[1]) && req.method === "POST") return gitPanel(req, env, user, m[1])
+
   m = /^\/api\/sessions\/([a-f0-9]+)\/(stop|interrupt|message|answer|model|skill|rewind)$/.exec(p)
   if (m && req.method === "POST") {
     const r = await run(env, m[1]).command(user.uid, m[2], await readJson(req))
@@ -296,6 +461,63 @@ async function authed(req: Request, env: Env, user: User, url: URL): Promise<Res
   }
 
   return err("not found", 404)
+}
+
+const GIT_OPS = ["status", "init", "stage", "unstage", "commit", "branches", "checkout", "createBranch", "refs", "log", "push", "entireEnable", "entireExplain", "entireInstall"]
+
+type GitInput = { op: string; args: object } | Response
+
+/** The op and args of a git panel request, checked; or the error to answer with. */
+function gitInput(b: { op?: unknown; args?: unknown }): GitInput {
+  const op = String(b.op ?? "")
+  if (!GIT_OPS.includes(op)) return json({ error: "Unknown git operation.", code: "invalid" }, 400)
+  const args = b.args && typeof b.args === "object" && !Array.isArray(b.args) ? b.args : {}
+  if (op === "entireInstall" && Object.keys(args).length) return json({ error: "entireInstall takes no arguments.", code: "invalid" }, 400)
+  if (JSON.stringify(args).length > 200_000) return json({ error: "Too much input.", code: "invalid" }, 400)
+  return { op, args }
+}
+
+/** Sends one checked op to a computer and answers with the helper's result or error code. */
+async function gitRpc(env: Env, user: User, connectorId: string, method: string, body: { op: string; [k: string]: unknown }) {
+  const op = body.op
+  // A little longer than the helper's own limits (install 300 s, push 120 s, entire enable 120 s, others 30–60 s), so its error wins.
+  const timeout = op === "entireInstall" ? 330_000 : op === "push" || op === "entireEnable" ? 150_000 : op === "entireExplain" || op === "commit" ? 75_000 : 45_000
+  const res = await hub(env, user.uid).rpcResult(connectorId, method, body, timeout)
+  if (res.ok) return json(res.data)
+  const status = res.code === "invalid" ? 400 : res.code === "not-found" ? 404 : res.code === "not-allowed" ? 403 : 409
+  return json({ error: res.error, code: res.code }, status)
+}
+
+/** One git panel op for a run the user owns, sent to the computer the run is on. The helper validates the arguments. */
+async function gitPanel(req: Request, env: Env, user: User, runId: string) {
+  const r = run(env, runId)
+  if (!(await r.owns(user.uid))) return json({ error: "not found", code: "not-found" }, 404)
+  const s: RunSummary | undefined = await r.summary()
+  if (!s?.connectorId) return json({ error: "This run has no computer to run git on.", code: "not-live" }, 409)
+  const input = gitInput(await readJson<{ op?: unknown; args?: unknown }>(req))
+  if (input instanceof Response) return input
+  return gitRpc(env, user, s.connectorId, "git", { runId, ...input })
+}
+
+/**
+ * One git panel op on an environment's folder before any run: the folder is the environment's target for the chosen
+ * computer (body.deviceId; may be left out when the environment names one computer). Only the user's own environments
+ * and computers resolve. The helper decides whether it serves that folder (code "not-allowed" when it doesn't).
+ */
+async function envGitPanel(req: Request, env: Env, user: User, envId: string) {
+  const h = hub(env, user.uid)
+  const e: Environment | null = await h.getEnvironment(envId)
+  if (!e) return json({ error: "not found", code: "not-found" }, 404)
+  const b = await readJson<{ deviceId?: unknown; op?: unknown; args?: unknown }>(req)
+  const devices = Object.keys(e.targets ?? {})
+  const deviceId = b.deviceId ? String(b.deviceId) : devices.length === 1 ? devices[0] : ""
+  const projectDir = deviceId ? e.targets[deviceId] : ""
+  if (!projectDir) return json({ error: "This environment has no folder on that computer. Choose one first.", code: "invalid" }, 400)
+  const owned: { id: string }[] = await h.listConnectors()
+  if (!owned.some((c) => c.id === deviceId)) return json({ error: "not found", code: "not-found" }, 404)
+  const input = gitInput(b)
+  if (input instanceof Response) return input
+  return gitRpc(env, user, deviceId, "gitEnv", { projectDir, ...input })
 }
 
 // Same rules as the UI and the CLI: these extensions, 6 MB each, 5 files per upload.
@@ -335,7 +557,9 @@ async function createRun(req: Request, env: Env, user: User) {
   const h = hub(env, user.uid)
   const comp = (await h.listConnectors()).find((c: any) => c.id === b.connectorId)
   if (!comp) return err("Choose one of your computers.")
-  if (!comp.online) return err(`${comp.name} is offline. Run \`clearspec connect\` on it.`, 409)
+  if (!comp.online) return err(`${comp.name} is offline. It reconnects by itself when the computer is on and you're logged in. If it doesn't, run \`clearspec status\` on it.`, 409)
+  // A folder the computer reported missing can't take a new chat (the web app blocks it too).
+  if (comp.missingFolders.includes(String(b.projectDir ?? ""))) return err("Folder not found on this computer", 409)
 
   // A run either starts a new chat (its id is the chat's id) or continues chatId.
   const chat: Chat | null = b.chatId ? await h.getChat(String(b.chatId)) : null
@@ -357,7 +581,6 @@ async function createRun(req: Request, env: Env, user: User) {
   }
 
   const id = randomId(6)
-  const token = randomToken(24)
   // What the runner needs to start the local engine.
   const body = {
     agentId, customCommand: b.customCommand, projectDir: String(b.projectDir ?? ""),
@@ -371,9 +594,9 @@ async function createRun(req: Request, env: Env, user: User) {
   const summary: RunSummary = {
     id, agent: agentId, agentName: agent.name, projectDir: body.projectDir, idea, model: body.model,
     budgetUsd: Number(b.budgetUsd) || null, state: "starting", createdAt: new Date().toISOString(), where: `Your computer: ${comp.name}`,
-    connectorId: String(b.connectorId), slots: (body.slots as RunSummary["slots"]) ?? null, chatId: chat?.id ?? id,
+    connectorId: String(b.connectorId), deviceId: String(b.connectorId), slots: (body.slots as RunSummary["slots"]) ?? null, chatId: chat?.id ?? id,
   }
-  await run(env, id).init({ owner: user.uid, token, summary, body })
+  await run(env, id).init({ owner: user.uid, summary, body })
   if (seed !== undefined) {
     await run(env, id).divider(`Continued with ${agent.name}${body.model ? ` · ${body.model}` : ""}`)
   }
@@ -381,7 +604,7 @@ async function createRun(req: Request, env: Env, user: User) {
   if (chat) await h.appendRun(chat.id, summary)
   else await h.addChat(summary, envRow?.id ?? null)
   await h.addRun(summary)
-  try { await h.startRun(b.connectorId, { runId: id, runToken: token, body }) }
+  try { await h.startRun(b.connectorId, { runId: id, body }) }
   catch (e: any) { return err(e.message, 409) }
   return json(summary)
 }

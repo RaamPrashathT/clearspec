@@ -2,47 +2,40 @@ import * as React from "react"
 import { cn } from "cn"
 import { SquareArrowOutUpRightIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import type { OutputFile, Outputs } from "@/lib/types"
+import type { Outputs } from "@/lib/types"
+import { parsePlan } from "@/lib/plan"
 import { Markdown } from "./markdown"
+import { PhasesView } from "./phases-view"
+import { GitPanel } from "./git-panel"
+import { fileUrl, useFile } from "./use-file"
 import { sidebarShortcut } from "@/lib/sidebar-shortcut"
 
-const fileUrl = (runId: string, rel: string) => `/files/${runId}/${rel.split("/").map(encodeURIComponent).join("/")}`
-
-/** A markdown file served from the run, re-read whenever its mtime changes. */
-function useFile(runId: string, file: OutputFile | null) {
-  const [text, setText] = React.useState("")
-  const path = file?.path
-  const mtime = file?.mtime
-  React.useEffect(() => {
-    if (!path) return setText("")
-    let off = false
-    fetch(fileUrl(runId, path)).then((r) => (r.ok ? r.text() : "")).then((t) => { if (!off) setText(t) }).catch(() => {})
-    return () => { off = true }
-  }, [runId, path, mtime])
-  return text
-}
-
-function Doc({ runId, file }: { runId: string; file: OutputFile }) {
-  const text = useFile(runId, file)
-  return text ? <Markdown text={text} className="text-sm" /> : <p className="text-xs text-muted-foreground">Loading {file.path}…</p>
-}
-
-const Blank = ({ children }: { children: React.ReactNode }) => <p className="text-muted-foreground">{children}</p>
-
-type Tab = "spec" | "mockups" | "skills"
+type Tab = "spec" | "mockups" | "phases" | "git" | "skills"
 
 /**
  * The run's one right-hand panel: the spec, the UI mockups and the run's skills, one at a time, switched from a single
  * strip. It shows the skills until a document exists. The documents can appear while the interview is still going.
  */
-export function DocPane({ runId, outputs, skills, onClose }: { runId: string; outputs: Outputs | null; skills: React.ReactNode; onClose?: () => void }) {
+export function DocPane({ runId, outputs, skills, busy = false, onClose }: { runId: string; outputs: Outputs | null; skills: React.ReactNode; busy?: boolean; onClose?: () => void }) {
   const spec = outputs?.spec ?? null
   const mockups = outputs?.mockups ?? null
-  // Until the developer picks a tab, show the furthest thing written.
+  const cells = outputs?.cells ?? []
+  // The spec is read once here and shared: the Spec tab shows its master part, the Phases tab its plan block.
+  // It updates when the file's mtime does. A spec with no plan block has no Phases tab.
+  const specText = useFile(runId, spec)
+  const plan = React.useMemo(() => (specText ? parsePlan(specText) : null), [specText])
+  // A tab shows only once it has something; Skills is always there. Until the developer picks one, show the furthest thing written.
   const [picked, setPicked] = React.useState<Tab | null>(null)
-  const tab: Tab = picked ?? (mockups ? "mockups" : spec ? "spec" : "skills")
-  const tabs: { id: Tab; label: string }[] = [{ id: "spec", label: "Spec" }, { id: "mockups", label: "Mockups" }, { id: "skills", label: "Skills" }]
-
+  const tabs: { id: Tab; label: string }[] = [
+    ...(spec ? [{ id: "spec" as const, label: "Spec" }] : []),
+    ...(mockups ? [{ id: "mockups" as const, label: "Mockups" }] : []),
+    ...(plan ? [{ id: "phases" as const, label: "Phases" }] : []),
+    // Always there, never picked by default: see `furthest` below.
+    { id: "git", label: "Git" },
+    { id: "skills", label: "Skills" },
+  ]
+  const furthest: Tab = plan ? "phases" : mockups ? "mockups" : spec ? "spec" : "skills"
+  const tab: Tab = picked && tabs.some((t) => t.id === picked) ? picked : furthest
   // The mockups open on their index, which links to every screen. The page being looked at is remembered, so it
   // survives the pages being redrawn, and "Open in new tab" opens that page.
   const index = mockups ? fileUrl(runId, mockups.index) : ""
@@ -100,12 +93,37 @@ export function DocPane({ runId, outputs, skills, onClose }: { runId: string; ou
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-2 pb-8">
-            {tab === "spec" && (spec ? <Doc runId={runId} file={spec} /> : <Blank>The spec appears here after the interview. You'll be asked when to write it.</Blank>)}
-            {tab === "mockups" && <Blank>After the spec, the agent draws the screens it needs. They show up here.</Blank>}
+            {tab === "spec" && spec && (specText ? <Markdown text={plan ? plan.master : specText} className="text-sm" /> : <p className="text-xs text-muted-foreground">Loading {spec.path}…</p>)}
+            {tab === "phases" && (plan ? <PhasesView runId={runId} plan={plan} cells={cells} /> : <p className="text-xs text-muted-foreground">Loading the plan…</p>)}
+            {tab === "git" && <GitPanel target={{ runId }} busy={busy} />}
             {tab === "skills" && skills}
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * The right-hand panel before the first message: only the Git tab, on the selected environment's folder on the selected
+ * computer. Nothing is running yet, so git changes are never paused here (the helper still says "busy" if a run in that
+ * folder is working).
+ */
+export function EnvGitPane({ envId, deviceId, onClose }: { envId: string; deviceId: string; onClose?: () => void }) {
+  return (
+    <div className="app-inspector @container flex min-h-0 flex-1 flex-col">
+      <div className="panel-head flex h-11 shrink-0 items-center gap-1 px-2">
+        <nav aria-label="Panel" className="panel-tabs inline-flex gap-1 rounded-lg bg-muted p-0.5">
+          <button type="button" aria-current="page" className="h-7 rounded-md bg-background px-2.5 text-[13px] font-medium text-foreground shadow-[0_0_0_1px_var(--border)]">Git</button>
+        </nav>
+        <span className="flex-1" />
+        {onClose && <Button variant="ghost" size="icon-sm" aria-label="Close panel" title="Close panel" onClick={onClose}><XIcon /></Button>}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-2 pb-8">
+          <GitPanel key={`${envId}:${deviceId}`} target={{ envId, deviceId }} busy={false} />
+        </div>
+      </div>
     </div>
   )
 }

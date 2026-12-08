@@ -180,7 +180,7 @@ function apply(s: RunState, e: ServerEvent): RunState {
       return { ...s, title: String(e.title ?? "") }
     case "outputs": {
       const o = (e.outputs ?? e) as Outputs
-      const next = { ...s, outputs: { ...o, adrs: o.adrs ?? [], attachments: o.attachments ?? [], mockups: o.mockups ?? null } }
+      const next = { ...s, outputs: { ...o, adrs: o.adrs ?? [], attachments: o.attachments ?? [], mockups: o.mockups ?? null, cells: o.cells ?? [] } }
       return o.mockups ? advance(next, 4) : o.spec ? advance(next, 3) : next
     }
     case "rewind": {

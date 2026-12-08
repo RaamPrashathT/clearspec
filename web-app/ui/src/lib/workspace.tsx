@@ -55,6 +55,8 @@ export type Workspace = {
   saveEnvironment: (e: Partial<Environment> & { name: string }) => Promise<Environment>
   /** Folder for the selected env on the selected device, or "" when it needs one. */
   target: string
+  /** The folder is one the selected computer reported missing: no new chat can start there. */
+  targetMissing: boolean
   caps: DeviceCaps | null // cached capabilities of the selected device
   refreshCaps: () => void
   refreshChats: () => void

@@ -6,6 +6,7 @@ import { query, createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk"
 import { buildKickoff, formatAnswers, withReminder } from "../prompt.mjs";
 import { questionsShape, ASK_DESCRIPTION } from "../question-schema.mjs";
 import { normalizeLimits } from "../agent-info.mjs";
+import { mapNudgeHook } from "../graphify.mjs";
 
 /** Claude Code's shell tools. Commands run without an approval card. */
 const SHELL_TOOLS = new Set(["Bash", "PowerShell", "BashOutput", "KillShell"]);
@@ -60,7 +61,7 @@ export class ClaudeSdkAdapter {
     }
     else delete env.ANTHROPIC_API_KEY; // CLI-login mode: never fall back to a stray key
 
-    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, seed: s.seed, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "claude" });
+    const kickoff = buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, seed: s.seed, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, map: s.map, channel: "claude" });
     // After a rewind, Claude picks its own history up at the restored message; otherwise the kickoff starts the run.
     const back = s.restore?.resume && s.restore.text ? s.restore : null;
     // A fresh run's start line comes from the init message below, so it reads as one line with the model.
@@ -95,6 +96,8 @@ export class ClaudeSdkAdapter {
         additionalDirectories: [this.skillDir],
         mcpServers: { clearspec: createSdkMcpServer({ name: "clearspec", version: "0.1.0", tools: [askTool] }) },
         systemPrompt: { type: "preset", preset: "claude_code" },
+        // With a codebase map, point Claude at it before it reads or searches code (a nudge, never a block).
+        ...(s.map?.command ? { hooks: { PreToolUse: [{ matcher: "Read|Grep|Glob|Bash", hooks: [mapNudgeHook({ projectDir: s.projectDir, command: s.map.command })] }] } } : {}),
         ...(back ? { resume: back.resume.sessionId, resumeSessionAt: back.resume.at } : {}),
         canUseTool: async (toolName, input) => {
           if (toolName === ASK_TOOL) return { behavior: "allow", updatedInput: input };

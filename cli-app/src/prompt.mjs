@@ -21,7 +21,7 @@ export function slotLines(slots) {
   ];
 }
 
-export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = [], idea, channel, slots = null, seed = "" }) {
+export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = [], idea, channel, slots = null, seed = "", map = null }) {
   const skill = fwd(skillDir);
   const ask = channel === "claude"
     ? [
@@ -44,7 +44,7 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
     "You are running the clearspec skill inside the clearspec app, a local web UI. The developer reads your messages there, not in a terminal.",
     "",
     `Skill directory (CLAUDE_SKILL_DIR): ${skill}`,
-    `Read ${skill}/SKILL.md now and follow it exactly. Replace every \${CLAUDE_SKILL_DIR} with ${skill}. The skills it runs are installed next to that folder (../<name>/SKILL.md); if one is missing there, it is under vendor/mattpocock/ inside it.`,
+    `Read ${skill}/SKILL.md now and follow it exactly. Replace every \${CLAUDE_SKILL_DIR} with ${skill}. The skills it runs are installed next to that folder (../<name>/SKILL.md); if one is missing there, it is under vendor/<author>/ inside it.`,
     `Project directory: ${fwd(projectDir)}`,
     // Only a new chat gets a name. The app shows it in place of the first line of the idea.
     ...(idea.trim() && !seed.trim() ? [`First, before anything else: name this chat. Write 3 to 6 words saying what is being built (plain text, no quotes, no full stop) to ${fwd(projectDir)}/.scratch/${slug}/title.txt. Do not mention the title to the developer.`] : []),
@@ -53,11 +53,11 @@ export function buildKickoff({ skillDir, projectDir, slug, setup, attachments = 
     "Attachments already saved:",
     saved,
     ...slotLines(slots),
+    `Codebase map: ${map?.command ? `ready in graphify-out/. Run it as \`${map.command}\` (see the clearspec skill's "Codebase map" section).` : "none for this run."}`,
     "",
     "Talking to the developer in this app:",
     ...ask,
-    "- Your normal messages appear as chat with markdown rendered. Keep them short.",
-    "- The developer can talk to you at any time, and the interview is a conversation, not a form. Ask with ask_user only when you need an answer to move the spec on.",
+    "- Your normal messages appear as chat with markdown rendered. Keep them short.",    "- The developer can talk to you at any time, and the interview is a conversation, not a form. Ask with ask_user only when you need an answer to move the spec on.",
     "- Free-text replies are often a message, not an answer. If the developer types something that is not a choice and asks, explains, disagrees, or says to talk or stop the questions (for example \"let's discuss first\", \"stop asking\", \"why does this matter?\", \"explain:\"), reply in chat and do not ask anything until they invite questions again (\"ask me\", \"continue\", \"go on\", \"ready\") or you have asked in chat whether they want to keep talking or go back to questions.",
     "- If the idea itself says to discuss first, or to go slowly, start in chat with no questions and wait for them.",
     "- Once they have asked to discuss, keep talking as long as they want. Never follow a discussion with a question on the same topic unless they ask for one.",

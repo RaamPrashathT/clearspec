@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Spinner } from "@/components/ui/spinner"
 import { PageHeader, StatusDot } from "@/components/app/run-header"
 import { api, loadForm, saveForm } from "@/lib/api"
+import { loginCommand } from "@/lib/computer-commands"
 import type { AgentInfo, Config, Connector, Pending, SessionSummary } from "@/lib/types"
 
 /** The four agents this app is built around. Everything else sits under "More agents". */
@@ -61,32 +62,42 @@ export function CopyLine({ text }: { text: string }) {
   )
 }
 
-/** Pair a computer: show the one-time command, wait until the computer checks in. */
-export function AddComputer({ known, onPaired, onCancel, bare }: { known: Set<string>; onPaired: (c: Connector) => void; onCancel: () => void; bare?: boolean }) {
-  const [pair, setPair] = React.useState<{ code: string; command: string; expires: number } | null>(null)
+/** Add a computer: show the two commands (or the dev CLI's login), wait until the computer comes online. */
+export function AddComputer({ known, onAdded, onCancel, bare }: { known: Set<string>; onAdded: (c: Connector) => void; onCancel: () => void; bare?: boolean }) {
+  const [config, setConfig] = React.useState<Config | null>(null)
   const [error, setError] = React.useState("")
-  React.useEffect(() => { api("/api/connectors/pair", {}).then(setPair).catch((e) => setError(e.message)) }, [])
+  React.useEffect(() => { api<Config>("/api/config").then(setConfig).catch((e) => setError(e.message)) }, [])
+  const cli = config ? config.cli ?? null : undefined
   React.useEffect(() => {
-    if (!pair) return
+    if (cli === undefined) return
     const t = setInterval(async () => {
       const list = await api<Connector[]>("/api/connectors").catch(() => [])
       const fresh = list.find((c) => !known.has(c.id) && c.online)
-      if (fresh) onPaired(fresh)
+      if (fresh) onAdded(fresh)
     }, 2500)
     return () => clearInterval(t)
-  }, [pair, known, onPaired])
+  }, [cli, known, onAdded])
 
+  const origin = window.location.origin
+  const login = loginCommand(origin, config?.defaultServer, cli ? `${cli}` : "clearspec")
   return (
     <section aria-label="Add a computer" className={bare ? "grid min-w-0 grid-cols-1 gap-2 text-[13px]" : "grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-input p-3"}>
       {!bare && <h2 className="font-semibold">Add a computer</h2>}
       {error && <FieldError>{error}</FieldError>}
-      {!pair && !error && <Spinner />}
-      {pair && (
+      {cli === undefined && !error && <Spinner />}
+      {cli !== undefined && (
         <>
-          <p>Run this in a terminal on that computer, and keep the window open:</p>
-          <CopyLine text={pair.command} />
+          <p>Run these on that computer. It opens a sign-in page there; approve it, and this page picks the computer up.</p>
+          {cli ? (
+            <CopyLine text={login} />
+          ) : (
+            <>
+              <CopyLine text="npm i -g clearspec" />
+              <CopyLine text={login} />
+            </>
+          )}
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Spinner className="size-3.5" /> Waiting for the computer… The code works once and expires in 15 minutes. Needs Node.js 20+.
+            <Spinner className="size-3.5" /> Waiting for the computer… Needs Node.js 20+.
           </p>
         </>
       )}
@@ -240,7 +251,7 @@ export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending)
     e.preventDefault()
     setError("")
     if (!computer) return setError("Add a computer first.")
-    if (!computer.online) return setError(`${computer.name} is offline. Run \`clearspec connect\` on it.`)
+    if (!computer.online) return setError(`${computer.name} is offline. It reconnects by itself when the computer is on and you're logged in. If it doesn't, run \`clearspec status\` on it.`)
     if (!agent?.installed) return setError("Pick an agent that's installed on that computer.")
     if (agent.login === "needed") return setError(`Sign in to ${agent.name} on that computer first. ${agent.loginHint}`)
     if (agentId === "custom" && !customCommand.trim()) return setError("Enter the agent's ACP launch command.")
@@ -272,7 +283,7 @@ export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending)
                   <div className="min-w-0 flex-1">
                     <Choice value={c.id} title={c.name}
                       badge={c.online ? <State tone="ok">Online</State> : <State tone="off">Offline</State>}
-                      description={c.online ? `${c.platform} · clearspec ${c.version}` : "Run `clearspec connect` on it to bring it online."} />
+                      description={c.online ? `${c.platform} · clearspec ${c.version}` : "It reconnects by itself when the computer is on and you're logged in."} />
                   </div>
                   <Button type="button" size="icon-sm" variant="outline" aria-label={`Remove ${c.name}`} onClick={() => remove(c)}><Trash2Icon /></Button>
                 </div>
@@ -280,7 +291,7 @@ export function Setup({ onContinue }: { config: Config; onContinue: (p: Pending)
             </RadioGroup>
           )}
           {signedOut ? null : adding
-            ? <AddComputer known={known} onCancel={() => setAdding(false)} onPaired={(c) => { setAdding(false); loadComputers().then(() => setConnectorId(c.id)) }} />
+            ? <AddComputer known={known} onCancel={() => setAdding(false)} onAdded={(c) => { setAdding(false); loadComputers().then(() => setConnectorId(c.id)) }} />
             : (
               <div className="flex gap-2">
                 <Button type="button" variant={computers && computers.length ? "outline" : "default"} size="sm" onClick={() => setAdding(true)}><PlusIcon /> Add a computer</Button>

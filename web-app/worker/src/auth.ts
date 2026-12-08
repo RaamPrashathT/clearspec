@@ -2,6 +2,7 @@
 // profile and email, then dropped; nothing about the user's GitHub account is stored beyond id, login, name, avatar
 // and email (kept only in the signed session cookie).
 import type { Env, User } from "./env"
+import { isLocalHost, safeNext } from "./config"
 import { b64url, cookie, err, fromB64url, randomToken, safeEqual, setCookie } from "./util"
 
 const SESSION_DAYS = 30
@@ -12,19 +13,24 @@ async function hmac(secret: string, data: string) {
 }
 
 export async function signSession(env: Env, user: User) {
-  const payload = b64url(new TextEncoder().encode(JSON.stringify({ ...user, exp: Date.now() + SESSION_DAYS * 864e5 })))
+  const now = Date.now()
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ ...user, iat: now, exp: now + SESSION_DAYS * 864e5 })))
   return `${payload}.${await hmac(env.SESSION_SECRET, payload)}`
 }
 
 /** Only the exact string "prod" is production. */
 export const isProd = (env: Env) => env.MODE === "prod"
 
+/** Only the exact string "dev" is dev mode (and then only for localhost requests). */
+export const isDev = (env: Env) => env.MODE === "dev"
+
 /** The user everyone is in dev mode. */
 export const DEV_USER: User = { uid: "1", login: "dev", name: "Local dev", email: "dev@localhost", avatar: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E" }
 
 export async function currentUser(req: Request, env: Env): Promise<User | null> {
   const user = await sessionUser(req, env)
-  return user ?? (isProd(env) ? null : DEV_USER)
+  if (user) return user
+  return isDev(env) && isLocalHost(new URL(req.url)) ? DEV_USER : null
 }
 
 async function sessionUser(req: Request, env: Env): Promise<User | null> {
@@ -35,7 +41,7 @@ async function sessionUser(req: Request, env: Env): Promise<User | null> {
   try {
     const data = JSON.parse(new TextDecoder().decode(fromB64url(payload)))
     if (typeof data.exp !== "number" || data.exp < Date.now()) return null
-    return { uid: String(data.uid), login: data.login, name: data.name, avatar: data.avatar, email: data.email }
+    return { uid: String(data.uid), login: data.login, name: data.name, avatar: data.avatar, email: data.email, iat: typeof data.iat === "number" ? data.iat : undefined }
   } catch {
     return null
   }
@@ -51,7 +57,12 @@ export function login(req: Request, env: Env) {
   auth.searchParams.set("scope", "read:user user:email")
   auth.searchParams.set("state", state)
   auth.searchParams.set("allow_signup", "true")
-  return new Response(null, { status: 302, headers: { location: auth.toString(), "set-cookie": setCookie("oauth_state", state, 600) } })
+  const headers = new Headers({ location: auth.toString() })
+  headers.append("set-cookie", setCookie("oauth_state", state, 600))
+  // Where to go after sign-in (e.g. /link?code=...). Only same-site paths are kept.
+  const next = safeNext(url.searchParams.get("next"))
+  if (next) headers.append("set-cookie", setCookie("next", next, 600))
+  return new Response(null, { status: 302, headers })
 }
 
 export async function callback(req: Request, env: Env) {
@@ -76,9 +87,10 @@ export async function callback(req: Request, env: Env) {
   const email = (await primaryEmail(headersForGitHub)) || gh.email || ""
   const user: User = { uid: String(gh.id), login: gh.login, name: gh.name ?? gh.login, avatar: gh.avatar_url, email }
 
-  const headers = new Headers({ location: "/" })
+  const headers = new Headers({ location: safeNext(cookie(req, "next")) ?? "/" })
   headers.append("set-cookie", setCookie("sid", await signSession(env, user), SESSION_DAYS * 86400))
   headers.append("set-cookie", setCookie("oauth_state", "", 0))
+  headers.append("set-cookie", setCookie("next", "", 0))
   return new Response(null, { status: 302, headers })
 }
 

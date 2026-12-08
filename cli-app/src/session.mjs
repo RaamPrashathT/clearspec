@@ -271,12 +271,17 @@ export class Session extends EventEmitter {
     let pages = [];
     try { pages = fs.readdirSync(mdir).filter((f) => f === "index.html" || f === "compare.html" || /^SCR-[a-z0-9-]+\.html$/.test(f)).sort().map((f) => stat(path.join(mdir, f))).filter(Boolean); } catch {}
     const index = pages.find((x) => x.path.endsWith("/index.html")) || null;
+    // one spec file per plan-table cell: .scratch/<slug>/cells/<name>.md (no startedAt filter)
+    const cdir = path.join(this.featureDir, "cells");
+    let cells = [];
+    try { cells = fs.readdirSync(cdir).filter((f) => f.endsWith(".md")).map((f) => stat(path.join(cdir, f))).filter(Boolean).sort((x, y) => x.path.localeCompare(y.path)); } catch {}
     return {
       spec: spec && spec.mtime >= this.startedAt - 1000 ? spec : null,
       glossary: stat(path.join(this.projectDir, "GLOSSARY.md")),
       adrs,
       attachments: this.attachmentPaths(),
       mockups: index ? { index: index.path, pages } : null,
+      cells,
     };
   }
 

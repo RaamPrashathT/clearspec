@@ -10,17 +10,20 @@
     "directory": "./ui/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*", "/ws", "/ws/*", "/files/*", "/runner/*"]
+    "run_worker_first": ["/api/*", "/auth/*", "/link", "/link/*", "/device/*", "/ws", "/ws/*", "/files/*", "/runner/*"]
   },
   "durable_objects": {
     "bindings": [
       { "name": "USER_HUB", "class_name": "UserHub" },
       { "name": "RUN", "class_name": "Run" },
-      { "name": "PAIRING", "class_name": "Pairing" }
+      { "name": "DEVICE_AUTH", "class_name": "DeviceAuth" }
     ]
   },
   // SQLite-backed Durable Objects work on the Workers Free plan.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserHub", "Run", "Pairing"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["UserHub", "Run", "Pairing"] },
+    { "tag": "v2", "renamed_classes": [{ "from": "Pairing", "to": "DeviceAuth" }] }
+  ],
   "vars": {
     // "prod" requires GitHub sign-in. .dev.vars sets MODE=dev for local runs (no login).
     "MODE": "prod",

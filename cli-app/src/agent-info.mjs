@@ -3,7 +3,7 @@
 // ACP agents: connect, open a session, read its configOptions (model, effort…), disconnect.
 import { spawn } from "node:child_process";
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { isWin } from "./agents.mjs";
+import { isWin, killTree, track } from "./agents.mjs";
 import { loadCopilotSdk, modelOptions } from "./adapters/copilot-sdk.mjs";
 
 const cache = new Map(); // key -> { at, value }
@@ -71,10 +71,10 @@ export function acpInfo({ command, args, cwd, env }) {
   if (hit && Date.now() - hit.at < TTL) return Promise.resolve(hit.value);
 
   return new Promise((resolve, reject) => {
-    const proc = spawn(command, args, { cwd, env, shell: isWin, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const proc = track(spawn(command, args, { cwd, env, shell: isWin, stdio: ["pipe", "pipe", "pipe"], windowsHide: true }));
     let buf = "", id = 0, stderr = "";
     const calls = new Map();
-    const done = (fn, v) => { clearTimeout(timer); try { proc.kill(); } catch {} fn(v); };
+    const done = (fn, v) => { clearTimeout(timer); killTree(proc); fn(v); };
     const timer = setTimeout(() => done(reject, new Error("The agent took too long to start (first runs may be downloading it; try again).")), 150_000);
     const req = (method, params) => new Promise((res, rej) => {
       calls.set(++id, { res, rej });

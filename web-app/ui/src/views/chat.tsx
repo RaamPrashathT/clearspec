@@ -9,7 +9,7 @@ import { LogoMark } from "@/components/app/logo"
 import { SetupGuide } from "@/components/app/setup-guide"
 import { AgentModelPicker } from "@/components/app/model-picker"
 import { StatusDot } from "@/components/app/run-header"
-import { DocPane } from "@/components/app/preview-pane"
+import { DocPane, EnvGitPane } from "@/components/app/preview-pane"
 import { MeContext } from "@/components/app/run-header"
 import { Split } from "@/components/app/split"
 import { RunSkills, useSkillCommands } from "@/components/app/skills-panel"
@@ -65,10 +65,19 @@ export function NewChatView({ config }: { config: Config }) {
   const r = resolvePick(pick, ws.caps, config, deviceName, checking)
 
   const [sending, setSending] = React.useState(false)
+  const [gitOpen, setGitOpen] = React.useState(false)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === ".") { e.preventDefault(); setGitOpen((o) => !o) }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
   const [error, setError] = React.useState<{ text: string; chatId?: string } | null>(null)
   // Still waiting for the lists: show neither the composer nor the steps, so neither flashes up wrongly.
   const loading = ws.devices === null || !ws.envsLoaded || (ws.devices.length > 0 && !device) || Boolean(device?.online && !ws.caps)
-  const ready = Boolean(!loading && device?.online && ws.caps?.agents.some(usable) && ws.target)
+  // A folder the computer reported missing blocks the chat the same way a missing agent or folder does: the setup steps show why.
+  const ready = Boolean(!loading && device?.online && ws.caps?.agents.some(usable) && ws.target && !ws.targetMissing)
 
   const commands = useSkillCommands(ws.target ? ws.deviceId : undefined, ws.target)
 
@@ -107,7 +116,7 @@ export function NewChatView({ config }: { config: Config }) {
     ws.openChat(chatId)
   }
 
-  return (
+  const main = (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-[720px] flex-col gap-2 px-4 pb-4">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {/* m-auto centres it, and still lets a short window scroll to the top. */}
@@ -158,6 +167,30 @@ export function NewChatView({ config }: { config: Config }) {
           </div>
         </div>
       </div>
+    </div>
+  )
+
+  // The Git tab works before the first message, on the environment's folder on this computer. Closed until asked for;
+  // the button or Ctrl/Cmd+. opens and closes it, like the chat's panel.
+  const gitTarget = ws.envId && ws.deviceId && ws.target ? { envId: ws.envId, deviceId: ws.deviceId } : null
+  return (
+    <div className="flex h-full min-h-0 w-full">
+      <Split
+        storageKey="clearspec.split.chat" initial={62} showRight={gitOpen && Boolean(gitTarget)}
+        left={
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            {gitTarget && !gitOpen && (
+              <Button variant="ghost" size="sm" aria-label="Git" title="Git (Ctrl+.)" className="absolute end-3 top-2 z-10 gap-1.5" onClick={() => setGitOpen(true)}><PanelRightIcon />Git</Button>
+            )}
+            {main}
+          </div>
+        }
+        right={gitOpen && gitTarget ? (
+          <aside aria-label="Git" className="flex min-h-0 flex-1 flex-col">
+            <EnvGitPane envId={gitTarget.envId} deviceId={gitTarget.deviceId} onClose={() => setGitOpen(false)} />
+          </aside>
+        ) : null}
+      />
     </div>
   )
 }
@@ -382,7 +415,7 @@ export function ChatView({ chatId, config }: { chatId: string; config: Config })
             top={runs.slice(0, -1).map((r) => (
               <EarlierRun key={r.id} run={r} label={modelLabelOf(caps, r.agent, r.model)} />
             ))}
-            above={status === "interrupted" ? <p className="text-sm text-muted-foreground">This run stopped when the helper restarted.</p> : undefined}
+            above={status === "interrupted" ? <p className="text-sm text-muted-foreground">This run stopped when the helper restarted.</p> : status === "stopped" && state.detail ? <p className="text-sm text-muted-foreground">{state.detail}</p> : undefined}
             under={
               <div className="composer-under flex flex-wrap items-center gap-2">
                 {problem && <span role="alert" className="min-w-0 text-xs text-destructive [overflow-wrap:anywhere]">{problem}</span>}
@@ -412,7 +445,7 @@ export function ChatView({ chatId, config }: { chatId: string; config: Config })
         left={conversation}
         right={panelOn && latest ? (
           <aside aria-label="Artifacts and skills" className="flex min-h-0 flex-1 flex-col">
-            <DocPane key={latest.id} runId={latest.id} outputs={state.outputs} skills={skillsNode} onClose={() => setPanel("closed")} />
+            <DocPane key={latest.id} runId={latest.id} outputs={state.outputs} skills={skillsNode} busy={state.status === "starting" || state.status === "running"} onClose={() => setPanel("closed")} />
           </aside>
         ) : null}
       />
