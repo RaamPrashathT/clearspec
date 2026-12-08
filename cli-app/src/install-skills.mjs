@@ -35,6 +35,8 @@ export function bundledSkills(skillDir) {
   const lock = readJson(path.join(skillDir, "vendor", "LOCK.json")) ?? {};
   const pkg = readJson(path.join(skillDir, "..", "package.json")) ?? readJson(path.join(skillDir, "..", "..", "cli-app", "package.json"));
   const out = [{ name: "clearspec", src: skillDir, source: "RaamPrashathT/clearspec", commit: `v${pkg?.version ?? "dev"}+${folderHash(skillDir)}`, skillPath: "skills/clearspec/SKILL.md" }];
+  const planDir = path.join(skillDir, "plan-phases"); // nested skill, installed standalone
+  if (fs.existsSync(path.join(planDir, "SKILL.md"))) out.push({ name: "plan-phases", src: planDir, source: "RaamPrashathT/clearspec", commit: `v${pkg?.version ?? "dev"}+${folderHash(planDir)}`, skillPath: "skills/clearspec/plan-phases/SKILL.md" });
   for (const [vendor, v] of Object.entries(lock)) {
     const source = String(v.source ?? "").replace(/^github:/, "");
     // skills: { name: "folder/in/the/source/repo" } (older locks: a plain list of names)

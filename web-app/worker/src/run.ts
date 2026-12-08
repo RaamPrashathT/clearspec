@@ -2,7 +2,6 @@
 // uploads, and relays between browsers and the runner (the user's computer, or a cloud sandbox).
 import { DurableObject } from "cloudflare:workers"
 import type { Env } from "./env"
-import { safeEqual } from "./util"
 
 export type RunSummary = {
   id: string
@@ -17,6 +16,8 @@ export type RunSummary = {
   where: string // "Your computer: <name>"
   /** The computer the run is on, so the run screen can list and install that project's skills. */
   connectorId?: string
+  /** The device (computer) the run runs on. The runner's connections must come from this device. */
+  deviceId?: string
   /** The skills that run each step; add-ons can be added while the run goes. */
   slots?: Slots | null
   /** The chat this run belongs to (the chat's id is its first run's id). */
@@ -59,6 +60,7 @@ export class Run extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"))
   }
 
+  private deleted = false
   private get(k: string): any {
     const row = this.sql.exec(`SELECT v FROM meta WHERE k = ?`, k).toArray()[0]
     return row ? JSON.parse(row.v as string) : undefined
@@ -67,9 +69,8 @@ export class Run extends DurableObject<Env> {
     this.sql.exec(`INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, k, JSON.stringify(v))
   }
 
-  async init(args: { owner: string; token: string; summary: RunSummary; body: Record<string, unknown> }) {
+  async init(args: { owner: string; summary: RunSummary; body: Record<string, unknown> }) {
     this.set("owner", args.owner)
-    this.set("token", args.token)
     this.set("summary", args.summary)
     this.set("body", args.body)
     this.set("received", 0)
@@ -81,12 +82,6 @@ export class Run extends DurableObject<Env> {
 
   owns(uid: string) {
     return this.get("owner") === uid
-  }
-
-  /** The run's settings, for the runner. */
-  body(token: string) {
-    const t = this.get("token")
-    return t && safeEqual(token, t) ? this.get("body") : null
   }
 
   /** answer / message / stop / model from the browser, forwarded to the runner. */
@@ -117,7 +112,7 @@ export class Run extends DurableObject<Env> {
     }
     if (!delivered) {
       if (cmd === "stop") { this.markEnded("stopped", "Stopped"); return { ok: true } }
-      return { ok: false, error: "The runner isn't connected right now. If this run uses your computer, check that `clearspec connect` is still running." }
+      return { ok: false, error: "The runner isn't connected right now. If this run uses your computer, it reconnects by itself when the computer is on and you're logged in." }
     }
     return { ok: true }
   }
@@ -144,13 +139,18 @@ export class Run extends DurableObject<Env> {
     return true
   }
 
-  /** The runner's run token (same check as the runner WebSocket). */
-  checkToken(token: string): boolean {
-    const t = this.get("token")
-    return !!t && safeEqual(token, t)
+  /** The device the run is on. Runs from before deviceId was stored only have connectorId, which was the same id. */
+  private runDevice(): string | undefined {
+    const s = this.summary()
+    return s?.deviceId || s?.connectorId || undefined
   }
 
-  /** An attachment's bytes, for the runner. Caller checks the token first. */
+  /** True when the Worker-verified user owns this run and the device is the run's device. */
+  allows(uid: string, deviceId: string): boolean {
+    return !!deviceId && this.owns(uid) && this.runDevice() === deviceId
+  }
+
+  /** An attachment's bytes, for the runner. Caller checks allows() first. */
   attachment(name: string): { data: ArrayBuffer; type: string } | null {
     return this.blob(ATTACH_DIR + name)
   }
@@ -222,6 +222,18 @@ export class Run extends DurableObject<Env> {
     return this.summary()?.state
   }
 
+  /** Its computer was removed: a live run on that device ends as "stopped" (the same path Stop uses, so watchers see it),
+   *  and the runner connections close 4401. Ended before the sockets close, so no "disconnected" notice follows. */
+  revokeRunner(deviceId: string): boolean {
+    const s = this.summary()
+    if (!s || this.runDevice() !== deviceId || !LIVE_STATES.includes(s.state)) return false
+    this.markEnded("stopped", "Computer removed")
+    for (const runner of this.ctx.getWebSockets("runner")) {
+      try { runner.close(4401, "revoked") } catch { /* gone */ }
+    }
+    return true
+  }
+
   /** Plain text of the conversation so far, for the next agent in a chat. Null if the user doesn't own the run. */
   transcript(uid: string): string | null {
     if (!this.owns(uid)) return null
@@ -258,9 +270,11 @@ export class Run extends DurableObject<Env> {
     if (!this.owns(uid)) return false
     const s = this.summary()
     if (s && LIVE_STATES.includes(s.state)) this.command(uid, "stop", {})
-    for (const ws of this.ctx.getWebSockets("browser")) {
+    // Browsers and the runner both: a runner left attached would keep writing into tables deleteAll() just dropped.
+    for (const ws of this.ctx.getWebSockets()) {
       try { ws.close(4404, "deleted") } catch { /* gone */ }
     }
+    this.deleted = true // this instance's tables are gone until it is rebuilt; socket callbacks must not touch them
     await this.ctx.storage.deleteAll()
     return true
   }
@@ -279,8 +293,10 @@ export class Run extends DurableObject<Env> {
     }
 
     if (url.pathname === "/runner") {
-      const t = this.get("token")
-      if (!t || !safeEqual(url.searchParams.get("token") ?? "", t)) return new Response("forbidden", { status: 403 })
+      // The Worker verified the device access token and set these headers (it strips any copy a client sent).
+      if (!this.allows(req.headers.get("x-clearspec-uid") ?? "", req.headers.get("x-clearspec-device") ?? "")) {
+        return new Response("forbidden", { status: 403 })
+      }
       for (const old of this.ctx.getWebSockets("runner")) old.close(4000, "replaced")
       this.ctx.acceptWebSocket(server, ["runner"])
       // Tell the runner how many messages we already have, so it resends only what we missed.
@@ -291,6 +307,7 @@ export class Run extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (this.deleted) return
     if (!this.ctx.getTags(ws).includes("runner")) return // browsers only listen; commands come over HTTP
     const m = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw))
     this.set("received", (this.get("received") ?? 0) + 1)
@@ -338,6 +355,7 @@ export class Run extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket) {
+    if (this.deleted) return
     if (!this.ctx.getTags(ws).includes("runner")) return
     if (this.get("done") || this.ctx.getWebSockets("runner").length) return
     const s = this.summary()
@@ -345,7 +363,7 @@ export class Run extends DurableObject<Env> {
       this.emit({
         type: "notice", severity: "warning", kind: "stall",
         title: "Your computer disconnected",
-        description: "The run continues when `clearspec connect` reconnects. If you closed it, start it again on that computer.",
+        description: "The run continues when the computer reconnects. If you closed it, start clearspec on that computer again.",
       })
     }
   }

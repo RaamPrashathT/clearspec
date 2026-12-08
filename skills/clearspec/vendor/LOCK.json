@@ -13,5 +13,14 @@
       "to-tickets": "skills/engineering/to-tickets"
     },
     "note": "Copied unedited (without the agents/ folder). skills maps each skill to its folder in the source repo. Update by re-copying from the pinned commit; never edit in place."
+  },
+  "juliusbrussee": {
+    "source": "github:JuliusBrussee/caveman",
+    "commit": "35c0b3066f039a5e49f07faec2585270da15e37f",
+    "license": "Apache-2.0 OR MIT",
+    "skills": {
+      "caveman": "skills/caveman"
+    },
+    "note": "Caveman v5.1.0, the skill only (no proxy, hooks or CLI). Copied unedited; LICENSE and LICENSE-MIT are the repo's. Every run follows its voice for chat (see cli-app/src/prompt.mjs). Update by re-copying from the pinned commit; never edit in place."
   }
 }

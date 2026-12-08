@@ -11,7 +11,7 @@ import path from "node:path";
 const SKIP = [":(glob,exclude)**/.claude/skills/**", ":(glob,exclude)**/.agents/skills/**"];
 
 // Never saved, even in a project without a .gitignore: installs and build output, which agents don't write by hand.
-const EXCLUDE = ["node_modules/", ".git/", ".venv/", "venv/", "__pycache__/", ".next/", ".nuxt/", ".turbo/", ".nx/", ".cache/", "dist/", "build/", "target/", "coverage/"];
+const EXCLUDE = ["node_modules/", ".git/", ".venv/", "venv/", "__pycache__/", ".next/", ".nuxt/", ".turbo/", ".nx/", ".cache/", "dist/", "build/", "target/", "coverage/", "graphify-out/"];
 
 // Files are saved byte for byte: no line-ending conversion, and no .gitattributes (filters, eol) applied.
 // GIT_ATTR_SOURCE points attributes at the empty tree; git older than 2.42 ignores it.

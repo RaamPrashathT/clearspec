@@ -67,7 +67,9 @@ export function EnvPicker({ defaults }: { defaults: AgentPick }) {
             <div className="my-1 h-px bg-border" aria-hidden="true" />
             <div className="grid gap-1 px-2 py-1">
               <span className="text-xs text-muted-foreground">Folder on {deviceName}</span>
-              <span className="font-mono text-xs [overflow-wrap:anywhere]">{ws.target || "Not set"}</span>
+              {ws.targetMissing
+                ? <span className="text-xs text-destructive">Folder not found on this computer</span>
+                : <span className="font-mono text-xs [overflow-wrap:anywhere]">{ws.target || "Not set"}</span>}
             </div>
             <button
               type="button" className="flex h-8 items-center rounded-md px-2 text-start text-sm hover:bg-muted"

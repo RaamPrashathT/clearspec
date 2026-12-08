@@ -102,6 +102,7 @@ function WorkspaceProvider({ login, children }: { login: string; children: React
   const environments = envs ?? []
   const env = environments.find((e) => e.id === envId)
   const target = env?.targets?.[deviceId] ?? ""
+  const targetMissing = Boolean(target) && Boolean(devices?.find((d) => d.id === deviceId)?.missingFolders?.includes(target))
   const caps = capsState && capsState.deviceId === deviceId ? capsState.caps : null
   const online = Boolean(devices?.find((d) => d.id === deviceId)?.online)
 
@@ -139,6 +140,7 @@ function WorkspaceProvider({ login, children }: { login: string; children: React
     setEnvId,
     saveEnvironment,
     target,
+    targetMissing,
     caps,
     // Opening the picker asks again: soon after an empty answer, otherwise only once the list is five minutes old.
     refreshCaps: () => { if (online) void probeDevice(deviceId, caps?.agents.length ? 300_000 : 15_000); requestRefresh() },

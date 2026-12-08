@@ -1,9 +1,22 @@
 # Copy to .dev.vars for `npm run dev`. Never commit .dev.vars.
 SESSION_SECRET=local-dev-secret-change-me
-# Anything but "prod" is dev mode: no GitHub login, you are the "Local dev" user. Overrides MODE="prod" from wrangler.jsonc.
+# MODE must be "prod" or "dev"; anything else is a configuration error (every request answers 500).
+# "dev" skips GitHub login (you are the "Local dev" user) and only works when the host is localhost or 127.0.0.1.
+# Overrides MODE="prod" from wrangler.jsonc.
 MODE=dev
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
+# Not needed in dev. Required in prod, each at least 32 characters:
+# DEVICE_TOKEN_SECRET=
+# DEVICE_FP_SECRET=
+# Optional: RATE_LIMITS=off turns off the sign-in rate limits (code requests per IP, wrong-code lock, challenges).
+# RATE_LIMITS=off
+# Optional: milliseconds between re-checks of open computer connections (default 21600000 = 6 hours).
+# REAUTH_INTERVAL_MS=21600000
 # Optional: absolute path to this checkout's CLI. "Add a computer" then shows `node "<path>" connect …`,
 # so local runs use this checkout's skill (with your latest changes) instead of the published npm package.
 # CLEARSPEC_CLI=D:/workspace/clearspec/cli-app/bin/clearspec.mjs
+# Optional: computers reporting a clearspec version below this show "Needs update" in the web app.
+# MIN_HELPER_VERSION=0.4.0
+# Optional: the web app's own public URL. "Add a computer" leaves out --server when the page is served from it.
+# DEFAULT_SERVER=https://clearspec.example

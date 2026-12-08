@@ -1,21 +1,9 @@
 // Any agent that speaks the Agent Client Protocol (JSON-RPC 2.0, newline-delimited, over stdio).
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isWin } from "../agents.mjs";
+import { isWin, killTree, track } from "../agents.mjs";
 import { buildKickoff, formatAnswers, extractQuestions, withReminder } from "../prompt.mjs";
-
-/** End the agent and everything it started. On Windows it runs under cmd.exe (shell: true), so kill() alone would
- *  end only cmd.exe and leave the agent and its MCP bridge running. */
-function killTree(proc) {
-  if (!proc || proc.exitCode !== null || !proc.pid) return;
-  if (isWin) spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
-  else proc.kill();
-}
-
-// Agents still running when this process exits (a test calling process.exit, Ctrl+C) are ended with it.
-const live = new Set();
-process.once("exit", () => { for (const p of live) killTree(p); });
 
 const BRIDGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "mcp-bridge.mjs");
 
@@ -44,8 +32,7 @@ export class AcpAdapter {
 
     s.emitEvent({ type: "text", role: "system", id: "launch", text: `Launching \`${[this.command, ...this.args].join(" ")}\`` });
     this.proc = spawn(this.command, this.args, { cwd: s.projectDir, env, shell: isWin, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-    live.add(this.proc);
-    this.proc.on("close", () => live.delete(this.proc));
+    track(this.proc);
     this.proc.on("error", (err) => this.fail(`Could not start "${this.command}": ${err.message}. Is it installed and on your PATH?`, "not-installed"));
     this.proc.on("exit", (code) => {
       for (const { reject } of this.calls.values()) reject(new Error(`agent exited (code ${code})`));
@@ -112,7 +99,7 @@ export class AcpAdapter {
       const name = init.agentInfo?.title ?? init.agentInfo?.name ?? s.agent.name;
       s.emitEvent({ type: "text", role: "system", id: "init", text: `Connected to ${name}${init.agentInfo?.version ? " " + init.agentInfo.version : ""} over ACP.` });
       s.watchOutputs();
-      this.prompt(s.firstPrompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, seed: s.seed, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, channel: "mcp" })), { silent: true });
+      this.prompt(s.firstPrompt(buildKickoff({ skillDir: this.skillDir, projectDir: s.projectDir, idea: s.idea, seed: s.seed, slug: s.slug, setup: s.setupState, attachments: s.attachmentPaths(), slots: s.slots, map: s.map, channel: "mcp" })), { silent: true });
     } catch (err) {
       const hint = err.code === -32000 || /auth/i.test(err.message) ? `\n${s.agent.loginHint}` : "";
       this.fail(`${err.message}${hint}`, hint ? "login" : "other");

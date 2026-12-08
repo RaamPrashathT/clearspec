@@ -7,7 +7,9 @@
     "build": "npm --prefix ui run build",
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
+    "deploy:v2": "npm run build && wrangler deploy --name clearspec-v2 --var GITHUB_CLIENT_ID:Ov23liozngqDllLT3kDt",
     "typecheck": "tsc -p worker --noEmit",
+    "test": "node --test test/config.test.mjs test/device-token.test.mjs test/device-input.test.mjs test/limits.test.mjs test/semver.test.mjs test/device-state.test.mjs",
     "e2e": "node test/e2e.mjs http://127.0.0.1:8787"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-// The local engine: a headless HTTP + WebSocket server on 127.0.0.1, driven only by `clearspec connect`
+// The local engine: a headless HTTP + WebSocket server on 127.0.0.1, driven only by `clearspec daemon`
 // (src/remote.mjs). There is no UI here; the UI is the hosted web app. Every call needs the launch token.
 import http from "node:http";
 import fs from "node:fs";
@@ -15,6 +15,8 @@ import { AcpAdapter } from "./adapters/acp.mjs";
 import { CopilotSdkAdapter } from "./adapters/copilot-sdk.mjs";
 import { installSkills, bundledSkills } from "./install-skills.mjs";
 import { searchSkills, previewSkill, installSkill, listInstalledSkills } from "./skills-registry.mjs";
+import { gitOp } from "./git.mjs";
+import { buildMap, ignoreMap } from "./graphify.mjs";
 
 /** What runs when the developer picks nothing (the Pocock skills clearspec vendors). */
 export const DEFAULT_SLOTS = { interview: "grill-with-docs", spec: "to-spec", addons: [] };
@@ -60,9 +62,26 @@ export function resolveSlots(raw, projectDir, conductorDir) {
   return slots;
 }
 
-export function startServer({ port = 0, skillDir, defaultProject = process.cwd(), token: fixedToken } = {}) {
+export function startServer({ port = 0, skillDir, defaultProject = process.cwd(), token: fixedToken, trustFile = null } = {}) {
   const token = fixedToken || randomBytes(18).toString("base64url");
   const sessions = new Map();
+
+  // Folders this helper serves, for the environment git panel (POST /api/env-git): the default project, every folder a
+  // run started in, and every folder picked in this computer's own folder dialog. Kept in trustFile (if given) so
+  // they survive a restart. The cloud's word alone never adds a folder.
+  const real = (d) => { try { const r = fs.realpathSync.native(path.resolve(String(d))); return fs.statSync(r).isDirectory() ? r : null; } catch { return null; } };
+  const key = (d) => (process.platform === "win32" ? d.toLowerCase() : d);
+  const trusted = new Map(); // key → realpath
+  const trust = (d, save = true) => {
+    const r = real(d);
+    if (!r || trusted.has(key(r))) return;
+    trusted.set(key(r), r);
+    if (save && trustFile) {
+      try { fs.mkdirSync(path.dirname(trustFile), { recursive: true }); fs.writeFileSync(trustFile, JSON.stringify([...trusted.values()], null, 2), { mode: 0o600 }); } catch {}
+    }
+  };
+  if (trustFile) { try { for (const d of JSON.parse(fs.readFileSync(trustFile, "utf8"))) trust(d, false); } catch {} }
+  trust(defaultProject, false);
 
   const tokenOk = (t) => {
     if (!t) return false;
@@ -124,16 +143,34 @@ Using the copy bundled with clearspec.` });
     s.launch = { agent, command, args, runDir };
     s.started = new Promise((resolve) => { s.onLaunch = resolve; }); // messages sent before the agent exists wait for it
     sessions.set(s.id, s);
+    trust(projectDir);
     // With attachments coming (§6), hold the kickoff until the first one is saved or 30 s pass (a 6 MB upload goes browser → cloud → this computer).
     const hold = Number(body.attachments) > 0
       ? new Promise((resolve) => { const t = setTimeout(resolve, 30_000); s.attachedOnce = () => { clearTimeout(t); resolve(); }; })
       : Promise.resolve();
+    // The codebase map, built alongside; the agent starts once it is ready (or failed, or 2 min passed).
+    const map = prepareMap(s);
     // The first restore point is the project before the agent touches anything.
     hold.then(() => s.openSnapshots()).then(() => s.snapshot("idea"))
       .catch(() => {}) // no restore points is no reason not to start
+      .then(() => map)
       .then(() => { if (!s.closed) launch(s); })
       .catch((err) => { s.emitEvent({ type: "error", message: err.message }); s.setState("error", err.message); });
     return s;
+  }
+
+  /** Build or refresh graphify-out/ and set s.map = { command } when the agent can use it. Never fails the run. */
+  async function prepareMap(s) {
+    const r = await buildMap(s.projectDir);
+    if (r.status === "ready") {
+      s.map = { command: r.command };
+      try { ignoreMap(s.projectDir); } catch { /* a read-only .gitignore is no reason to drop the map */ }
+      s.emitEvent({ type: "text", role: "system", id: "map", notice: "info", text: `Codebase map ready: ${r.nodes} parts mapped in ${(r.ms / 1000).toFixed(1)} s. The agent asks it before reading files.` });
+    } else if (r.reason === "no-python") {
+      s.emitEvent({ type: "notice", severity: "warning", title: "Codebase map is off", description: "It needs Python 3.11+ with uv (or graphify installed), which this computer doesn't have. The run works without it; the agent just reads files directly.\nInstall uv from https://docs.astral.sh/uv/ to turn it on." });
+    } else if (r.status === "failed") {
+      s.emitEvent({ type: "notice", severity: "warning", title: "Couldn't build the codebase map", description: `${r.reason}\nThe run goes on without it.` });
+    }
   }
 
   /** Make the run's agent and start it. Each agent gets its own view of the session, so one retired by a rewind goes quiet. */
@@ -245,7 +282,7 @@ Using the copy bundled with clearspec.` });
       }
       if (p === "/api/pick-folder" && req.method === "POST") {
         const body = await readJson(req);
-        try { return send(res, 200, await pickFolder(String(body.start ?? ""))); }
+        try { const r = await pickFolder(String(body.start ?? "")); if (r?.path) trust(r.path); return send(res, 200, r); }
         catch (err) { return send(res, 500, { error: err.message }); }
       }
       // Skills: list what the project has, search the web, preview one at a fixed commit, install it into the project.
@@ -280,6 +317,28 @@ Using the copy bundled with clearspec.` });
         const body = await readJson(req, 50e6); // 5 files of 6 MB, base64
         try { return send(res, 200, { files: s.saveAttachments(body.files) }); }
         catch (err) { return send(res, 400, { error: err.message }); }
+      }
+
+      // The run's git panel (git.mjs). Changes are refused while the agent is working.
+      const gm = /^\/api\/sessions\/([^/]+)\/git$/.exec(p);
+      if (gm && req.method === "POST") {
+        const s = sessions.get(gm[1]);
+        if (!s) return send(res, 404, { error: "session" });
+        const body = await readJson(req);
+        try { return send(res, 200, await gitOp(s.projectDir, String(body.op ?? ""), body.args, { busy: ["starting", "running"].includes(s.state), agentId: s.agent.id })); }
+        catch (err) { return send(res, 400, { error: err.message, code: err.code ?? "git" }); }
+      }
+
+      // The git panel before a run exists: an environment's folder on this computer, only if this helper serves it.
+      if (p === "/api/env-git" && req.method === "POST") {
+        const body = await readJson(req);
+        const dir = real(body.projectDir ?? "");
+        if (!dir || !trusted.has(key(dir))) {
+          return send(res, 403, { error: "clearspec daemon on this computer doesn't serve that folder. Pick it with Browse on this computer, or start a run in it, then try again.", code: "not-allowed" });
+        }
+        const busy = [...sessions.values()].some((s) => ["starting", "running"].includes(s.state) && real(s.projectDir) && key(real(s.projectDir)) === key(dir));
+        try { return send(res, 200, await gitOp(dir, String(body.op ?? ""), body.args, { busy })); }
+        catch (err) { return send(res, 400, { error: err.message, code: err.code ?? "git" }); }
       }
 
       const sm = /^\/api\/sessions\/([^/]+)\/(stop|interrupt|message|answer|model|rewind)$/.exec(p);

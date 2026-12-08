@@ -114,3 +114,9 @@ export const deviceCapabilities = (deviceId: string) => api<DeviceCapsT>(`/api/d
 export const pickFolder = (deviceId: string, start: string) =>
   api<{ path?: string }>(`/api/connectors/${deviceId}/pick-folder`, { start })
 export const removeConnector = (deviceId: string) => api(`/api/connectors/${deviceId}/remove`, {})
+
+export type RemovedDevice = { id: string; name: string; platform: string; removedAt: number }
+/** Computers removed from clearspec, newest removal first. */
+export const listRemovedDevices = () => api<RemovedDevice[]>("/api/devices/removed")
+/** Deletes a removed computer for good. The server refuses (409) a computer that is not removed. */
+export const deleteRemovedDevice = (deviceId: string) => api(`/api/devices/${deviceId}/delete`, {})

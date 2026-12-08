@@ -5,6 +5,25 @@ import { createRequire } from "node:module";
 
 export const isWin = process.platform === "win32";
 
+/** End a spawned agent and everything it started. On Windows agents run under cmd.exe (shell: true), so kill() alone
+ *  would end only cmd.exe and leave the agent (and any wrapper such as cursor-agent's PowerShell script) running. */
+export function killTree(proc) {
+  if (!proc || proc.exitCode !== null || !proc.pid) return;
+  if (isWin) spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+  else proc.kill();
+}
+
+// Agents still running when this process exits normally (process.exit, Ctrl+C) are ended with it. A hard kill of this
+// process skips "exit"; the service supervisor ends the whole tree in that case.
+const live = new Set();
+process.once("exit", () => { for (const p of live) killTree(p); });
+/** Track a spawned agent so it is ended with this process; untracked again when it exits. */
+export function track(proc) {
+  live.add(proc);
+  proc.once("exit", () => live.delete(proc));
+  return proc;
+}
+
 /**
  * kind: "claude-sdk" uses the Claude Agent SDK; "acp" speaks the Agent Client Protocol over stdio.
  * detect: binaries to look for on PATH; the first one found counts as installed (and is the one launched
@@ -99,7 +118,8 @@ function runStatus(bin, args, timeoutMs = 12_000) {
     let proc;
     try { proc = spawn(bin, args, { shell: isWin, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); }
     catch { return resolve(null); }
-    const timer = setTimeout(() => { try { proc.kill(); } catch { /* gone */ } done(null); }, timeoutMs);
+    track(proc);
+    const timer = setTimeout(() => { killTree(proc); done(null); }, timeoutMs);
     proc.stdout.on("data", (d) => { out += d; });
     proc.stderr.on("data", (d) => { out += d; });
     proc.on("error", () => done(null));
